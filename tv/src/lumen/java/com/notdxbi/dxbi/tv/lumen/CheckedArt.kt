@@ -186,3 +186,13 @@ private val IMDB_IN_URL = Regex("""/(tt\d+)/img""")
 
 /** A picture asked for at its biggest (the billboard's): see [CheckedArt.Swap] */
 const val BIG = "#big"
+
+/**
+ * A full-screen billboard picture at the size of the screen: a TMDB backdrop at its original size (1920 wide or more)
+ * rather than the 1280 the rows use, which looked soft filling a 1080p TV. (It's decoded at the screen's size, so no more memory)
+ */
+fun billboardSize(url: String?): String? = url?.let {
+    if ("image.tmdb.org/t/p/w1280/" in it) it.replace("image.tmdb.org/t/p/w1280/", "image.tmdb.org/t/p/original/")
+    // (a Cinemeta picture: swapped for the checked TMDB one as it loads, at its biggest)
+    else if (it.contains("metahub.space") && !it.endsWith(BIG)) it + BIG else it
+}

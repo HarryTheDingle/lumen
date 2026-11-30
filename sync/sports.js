@@ -498,25 +498,58 @@ export function matchUkBroadcasterForFixture(fixture, ukProgrammes) {
   return best;
 }
 
-async function loadUkSportProgrammesWindow(env, minStartMs, maxStartMs) {
+export async function loadUkSportProgrammesWindow(env, minStartMs, maxStartMs, now = Date.now(), epgLast = null) {
   if (!env || !env.DB) return [];
   const from = Math.floor(minStartMs - EPG_LOOKBACK_MS - 2 * HOUR_MS);
-  const to = Math.floor(maxStartMs + EPG_LOOKAHEAD_MS + 2 * HOUR_MS);
-  const rows = (await env.DB.prepare(
-    `SELECT p.channel_id, p.start_ms, p.end_ms, p.title, p.subtitle, p.description, c.name AS channel_name
-     FROM lumos_epg_programmes p
-     JOIN lumos_epg_channels c ON c.id = p.channel_id
-     WHERE p.end_ms >= ? AND p.start_ms <= ?`
-  ).bind(from, to).all()).results || [];
-  return rows.filter((r) => UK_SPORT_CHANNEL_ID_RE.test(r.channel_id) || UK_SPORT_CHANNEL_NAME_RE.test(r.channel_name || ""));
+  const to = Math.floor(Math.min(maxStartMs + EPG_LOOKAHEAD_MS + 2 * HOUR_MS, now + 7 * DAY_MS));
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return [];
+
+  const resolvedEpgLast = epgLast == null
+    ? Number((await env.DB.prepare("SELECT v FROM lumos_meta WHERE k = 'epg:uk:last'").all()).results?.[0]?.v) || 0
+    : Number(epgLast) || 0;
+  const fromBucket = Math.floor(from / (6 * HOUR_MS));
+  const toBucket = Math.floor(to / (6 * HOUR_MS));
+  const bucketFrom = fromBucket * 6 * HOUR_MS;
+  const bucketTo = (toBucket + 1) * 6 * HOUR_MS - 1;
+
+  const rows = await edgeCached(
+    `uk-sport-epg:${resolvedEpgLast}:${fromBucket}:${toBucket}`,
+    43200,
+    async () => {
+      const channels = (await env.DB.prepare("SELECT id, name FROM lumos_epg_channels").all()).results || [];
+      const sportChannelNames = new Map();
+      for (const c of channels) {
+        if (UK_SPORT_CHANNEL_ID_RE.test(c.id) || UK_SPORT_CHANNEL_NAME_RE.test(c.name || "")) {
+          sportChannelNames.set(c.id, c.name || "");
+        }
+      }
+      if (!sportChannelNames.size) return [];
+
+      const ids = [...sportChannelNames.keys()];
+      const out = [];
+      for (let i = 0; i < ids.length; i += 50) {
+        const chunk = ids.slice(i, i + 50);
+        const ph = chunk.map(() => "?").join(",");
+        const ps = (await env.DB.prepare(
+          `SELECT channel_id, start_ms, end_ms, title, subtitle, description FROM lumos_epg_programmes WHERE channel_id IN (${ph}) AND start_ms >= ? AND start_ms <= ? AND end_ms >= ?`
+        ).bind(...chunk, bucketFrom - 12 * HOUR_MS, bucketTo, bucketFrom).all()).results || [];
+        for (const r of ps) {
+          out.push({ ...r, channel_name: sportChannelNames.get(r.channel_id) || "" });
+        }
+      }
+      return out;
+    }
+  );
+
+  return (rows || []).filter((r) => Number(r.end_ms) >= from && Number(r.start_ms) <= to);
 }
 
-async function attachUkBroadcasters(env, fixtures) {
+async function attachUkBroadcasters(env, fixtures, now = Date.now(), epgLast = null) {
   if (!fixtures.length) return fixtures;
   const starts = fixtures.map((f) => f.startMs);
   const minStart = Math.min(...starts);
   const maxStart = Math.max(...starts);
-  const ukProgs = await loadUkSportProgrammesWindow(env, minStart, maxStart);
+  const ukProgs = await loadUkSportProgrammesWindow(env, minStart, maxStart, now, epgLast);
   if (!ukProgs.length) return fixtures;
 
   return fixtures.map((f) => {
@@ -599,11 +632,14 @@ export async function handleSportsFixtures(body = {}, env, now = Date.now(), fet
     if (now - Number(cached.at || 0) < ttl) {
       const epgLastRaw = (await env.DB.prepare("SELECT v FROM lumos_meta WHERE k = 'epg:uk:last'").all()).results?.[0]?.v;
       const epgLast = Number(epgLastRaw) || 0;
-      const fixtures = epgLast > Number(cached.at || 0)
-        ? await attachUkBroadcasters(env, cached.fixtures)
-        : cached.fixtures;
+      const updatedAt = Number(cached.updatedAt || cached.at || now);
+      let fixtures = cached.fixtures;
+      if (epgLast > Number(cached.at || 0)) {
+        fixtures = await attachUkBroadcasters(env, cached.fixtures, now, epgLast);
+        await writeMetaJson(env, cacheKey, { at: now, updatedAt, fixtures });
+      }
       return {
-        updatedAt: Number(cached.updatedAt || cached.at || now),
+        updatedAt,
         fixtures: filterBySport(fixtures, body && body.sport),
       };
     }
@@ -625,7 +661,7 @@ export async function handleSportsFixtures(body = {}, env, now = Date.now(), fet
     }
   }
 
-  const enriched = sortFixtures(await attachUkBroadcasters(env, rawFixtures));
+  const enriched = sortFixtures(await attachUkBroadcasters(env, rawFixtures, now));
   if (enriched.length || !cached) {
     await writeMetaJson(env, cacheKey, { at: now, updatedAt: now, fixtures: enriched });
   }
@@ -786,7 +822,7 @@ export async function handleTeamsSchedule(body = {}, env, now = Date.now(), fetc
   const toMatch = validGroups.flatMap((g) => [...g.live, ...g.upcoming]);
   let matchedById = new Map();
   if (toMatch.length) {
-    const matched = await attachUkBroadcasters(env, toMatch);
+    const matched = await attachUkBroadcasters(env, toMatch, now);
     matchedById = new Map(matched.map((f) => [`${f.league}:${f.id}`, f]));
   }
 

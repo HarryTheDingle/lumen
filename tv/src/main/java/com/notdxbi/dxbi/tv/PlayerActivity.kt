@@ -587,7 +587,9 @@ class PlayerActivity : AppCompatActivity() {
         val exo = player ?: return super.dispatchKeyEvent(event)
         // (the loading screen's up: only Back works, to stop and go back)
         if (loading?.showing == true) {
-            if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) return super.dispatchKeyEvent(event)
+            if (loading?.allowKeys == true || event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                return super.dispatchKeyEvent(event)
+            }
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN) {

@@ -1,6 +1,8 @@
 // Checks the Lumos sync Worker without Cloudflare: Node's SQLite stands in for D1, and Stremio's API
 // is answered here (session "key-u1" is account u1).
 //   node sync/test.mjs
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import worker, { convertLibrary, pruneCaches } from "./worker.js";
 import { seedsOf, becauseOrder, becauseRows, likeness } from "./picks.js";
 import { sealStored } from "./seal.js";
@@ -191,6 +193,123 @@ check(!factKeys.has("ttFactOld") && factKeys.has("ttFactNew"), "pruneCaches prun
   const w = sd.find((s) => s.id === "tt111"), sv = sd.find((s) => s.id === "tt222");
   check(sv && sv.how === "saved" && sv.name === "Saved One" && w.weight > sv.weight, "picks: a saved title is a lighter seed than a watched one");
   check(!sd.some((s) => s.id === "tt333"), "picks: a title taken out of the Library isn't a seed");
+}
+
+// EXPLAIN QUERY PLAN on lumos_titleart & lumos_facts + scheduled() 24h gating
+{
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
+  const queries = [];
+  const stmt = (sql, args = []) => ({
+    bind: (...values) => stmt(sql, values),
+    async all() {
+      queries.push({ sql, args });
+      return { results: raw.prepare(sql).all(...args) };
+    },
+    async run() {
+      queries.push({ sql, args });
+      raw.prepare(sql).run(...args);
+      return { success: true };
+    },
+    _run() {
+      queries.push({ sql, args });
+      raw.prepare(sql).run(...args);
+    },
+  });
+  const schedDb = {
+    prepare: (sql) => stmt(sql),
+    async batch(list) {
+      raw.exec("BEGIN");
+      try {
+        for (const s of list) s._run();
+        raw.exec("COMMIT");
+      } catch (err) {
+        raw.exec("ROLLBACK");
+        throw err;
+      }
+      return list.map(() => ({ success: true }));
+    },
+  };
+  const schedEnv = { DB: schedDb, LUMOS_ENTRY_KEY: "a-long-test-phrase-for-sealing" };
+  const t0 = Date.now();
+  await schedDb.batch([
+    schedDb.prepare("INSERT INTO entries (account, k, t, v, s) VALUES (?, 'iptvSources', 1, ?, 1)").bind("acc1", JSON.stringify([{ user: "u", pass: "PLAIN1" }])),
+    schedDb.prepare("INSERT INTO lumos_meta (k, v) VALUES (?, ?)").bind("scores:ttOld", JSON.stringify({ at: t0 - 20 * day, scores: [] })),
+    schedDb.prepare("INSERT INTO lumos_meta (k, v) VALUES (?, ?)").bind("iptv:pres:acc1:src1", JSON.stringify({ dev1: { at: t0 - 10 * 60_000, deviceName: "TV" } })),
+    schedDb.prepare("INSERT INTO lumos_titleart (imdb, poster, background, logo, ok, at) VALUES (?, '', '', '', 1, ?)").bind("ttArtOld", t0 - 70 * day),
+    schedDb.prepare("INSERT INTO lumos_facts (imdb, facts, at) VALUES (?, 'null', ?)").bind("ttFactOld", t0 - 10 * day),
+  ]);
+
+  const runScheduled = async (at) => {
+    const pending = [];
+    await worker.scheduled({ scheduledTime: at }, schedEnv, { waitUntil: (p) => pending.push(p) });
+    await Promise.all(pending);
+  };
+
+  queries.length = 0;
+  await runScheduled(t0);
+  const artDel = queries.find((q) => q.sql.includes("DELETE FROM lumos_titleart"));
+  const factsDel = queries.find((q) => q.sql.includes("DELETE FROM lumos_facts"));
+  const artPlan = artDel ? raw.prepare(`EXPLAIN QUERY PLAN ${artDel.sql}`).all(...artDel.args).map((r) => r.detail).join(" | ") : "";
+  const factsPlan = factsDel ? raw.prepare(`EXPLAIN QUERY PLAN ${factsDel.sql}`).all(...factsDel.args).map((r) => r.detail).join(" | ") : "";
+  check(
+    /SEARCH lumos_titleart USING INDEX lumos_titleart_at/.test(artPlan) &&
+      !/\bSCAN lumos_titleart\b/.test(artPlan) &&
+      /SEARCH lumos_facts USING INDEX lumos_facts_at/.test(factsPlan) &&
+      !/\bSCAN lumos_facts\b/.test(factsPlan),
+    "EXPLAIN QUERY PLAN: lumos_titleart and lumos_facts prunes use _at indexes without full table scan"
+  );
+
+  const sealed1 = raw.prepare("SELECT v FROM entries WHERE account = 'acc1' AND k = 'iptvSources'").get()?.v;
+  const metaAfter1 = new Map(raw.prepare("SELECT k, v FROM lumos_meta").all().map((r) => [r.k, r.v]));
+  check(
+    sealed1?.startsWith("enc1:") &&
+      !metaAfter1.has("scores:ttOld") &&
+      !metaAfter1.has("iptv:pres:acc1:src1") &&
+      !raw.prepare("SELECT 1 FROM lumos_titleart WHERE imdb = 'ttArtOld'").get() &&
+      !raw.prepare("SELECT 1 FROM lumos_facts WHERE imdb = 'ttFactOld'").get() &&
+      metaAfter1.get("cron:seal:last") === String(t0) &&
+      metaAfter1.get("cron:prune:last") === String(t0),
+    "scheduled() runs sealStored, pruneCaches, and pruneIptvPresence on first tick and records cron timestamps"
+  );
+
+  const t1 = t0 + 15 * 60_000;
+  await schedDb.batch([
+    schedDb.prepare("INSERT INTO entries (account, k, t, v, s) VALUES (?, 'addons', 1, ?, 1)").bind("acc1", JSON.stringify([{ url: "PLAIN2" }])),
+    schedDb.prepare("INSERT INTO lumos_meta (k, v) VALUES (?, ?)").bind("scores:ttOld2", JSON.stringify({ at: t1 - 20 * day, scores: [] })),
+    schedDb.prepare("INSERT INTO lumos_meta (k, v) VALUES (?, ?)").bind("iptv:pres:acc1:src2", JSON.stringify({ dev1: { at: t1 - 6 * 60_000, deviceName: "TV" } })),
+    schedDb.prepare("INSERT INTO lumos_titleart (imdb, poster, background, logo, ok, at) VALUES (?, '', '', '', 1, ?)").bind("ttArtOld2", t1 - 70 * day),
+    schedDb.prepare("INSERT INTO lumos_facts (imdb, facts, at) VALUES (?, 'null', ?)").bind("ttFactOld2", t1 - 10 * day),
+  ]);
+
+  queries.length = 0;
+  await runScheduled(t1);
+  const plainAddons = raw.prepare("SELECT v FROM entries WHERE account = 'acc1' AND k = 'addons'").get()?.v;
+  const ranSealSql = queries.some((q) => q.sql.includes("FROM entries"));
+  const ranPruneSql = queries.some((q) => q.sql.includes("DELETE FROM lumos_titleart") || q.sql.includes("DELETE FROM lumos_facts"));
+  check(
+    plainAddons?.includes("PLAIN2") &&
+      !ranSealSql &&
+      !ranPruneSql &&
+      Boolean(raw.prepare("SELECT 1 FROM lumos_meta WHERE k = 'scores:ttOld2'").get()) &&
+      Boolean(raw.prepare("SELECT 1 FROM lumos_titleart WHERE imdb = 'ttArtOld2'").get()) &&
+      Boolean(raw.prepare("SELECT 1 FROM lumos_facts WHERE imdb = 'ttFactOld2'").get()) &&
+      !raw.prepare("SELECT 1 FROM lumos_meta WHERE k = 'iptv:pres:acc1:src2'").get(),
+    "scheduled() skips sealStored and pruneCaches on 15m tick while still running pruneIptvPresence"
+  );
+
+  const t2 = t0 + day;
+  await runScheduled(t2);
+  const sealedAddons = raw.prepare("SELECT v FROM entries WHERE account = 'acc1' AND k = 'addons'").get()?.v;
+  check(
+    sealedAddons?.startsWith("enc1:") &&
+      !raw.prepare("SELECT 1 FROM lumos_meta WHERE k = 'scores:ttOld2'").get() &&
+      !raw.prepare("SELECT 1 FROM lumos_titleart WHERE imdb = 'ttArtOld2'").get() &&
+      !raw.prepare("SELECT 1 FROM lumos_facts WHERE imdb = 'ttFactOld2'").get() &&
+      raw.prepare("SELECT v FROM lumos_meta WHERE k = 'cron:seal:last'").get()?.v === String(t2) &&
+      raw.prepare("SELECT v FROM lumos_meta WHERE k = 'cron:prune:last'").get()?.v === String(t2),
+    "scheduled() runs sealStored and pruneCaches again after 24h"
+  );
 }
 
 console.log(failures.length ? `\n${failures.length} failed` : "\nall passed");

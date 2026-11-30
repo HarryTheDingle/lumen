@@ -377,22 +377,45 @@ export async function pruneCaches(env, now = Date.now()) {
   await pruneIptvPresence(env, now);
 }
 
+async function dueDaily(env, key, now) {
+  const raw = (await env.DB.prepare("SELECT v FROM lumos_meta WHERE k = ?").bind(key).all()).results?.[0]?.v;
+  const last = Number(raw) || 0;
+  return !last || now - last >= DAY;
+}
+
+async function markDaily(env, key, now) {
+  await env.DB.prepare("INSERT OR REPLACE INTO lumos_meta (k, v) VALUES (?, ?)").bind(key, String(now)).run();
+}
+
 // ---- Routes ----
 
 export default {
   // (the cron: the Home lists, a little at a time)
   async scheduled(_event, env, ctx) {
+    if (!env.DB) return;
+    const now = _event && Number.isFinite(_event.scheduledTime) ? _event.scheduledTime : Date.now();
     // (sealing what's still plain, apart from the lists: a slow or failed list run mustn't hold it up)
-    if (env.DB) ctx.waitUntil(sealStored(env).then((n) => n && console.log("sealed", n)).catch((e) => console.log("seal failed", e.message)));
+    ctx.waitUntil((async () => {
+      if (await dueDaily(env, "cron:seal:last", now)) {
+        const n = await sealStored(env);
+        if (n) console.log("sealed", n);
+        await markDaily(env, "cron:seal:last", now);
+      }
+    })().catch((e) => console.log("seal failed", e.message)));
     // (a run with no list to remake checks the lists' pictures ahead instead: each run has 50 outside requests)
-    if (env.DB) ctx.waitUntil(refreshLists(env)
+    ctx.waitUntil(refreshLists(env)
       .then(async (r) => {
         console.log("lists", r.join("; ") || "nothing due");
         const epgRes = !r.length
           ? await refreshUkEpg(env).catch((e) => { console.log("epg failed", e.message); return { skipped: true }; })
           : { skipped: true };
         if (!r.length && epgRes?.skipped) console.log("art warmed", await warmArt(env));
-        await pruneCaches(env);
+        if (await dueDaily(env, "cron:prune:last", now)) {
+          await pruneCaches(env, now);
+          await markDaily(env, "cron:prune:last", now);
+        } else {
+          await pruneIptvPresence(env, now);
+        }
       })
       .catch((e) => console.log("lists failed", e.message)));
   },

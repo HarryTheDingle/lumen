@@ -484,6 +484,14 @@ fun LoadingContent(title: Title, episode: String?, step: Launcher.Step, modifier
                         },
                 )
             }
+            if (step.failed) {
+                val actionFocus = androidx.compose.runtime.remember { FocusRequester() }
+                UkFreeAppsSection(
+                    title = title,
+                    focusRequester = actionFocus,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
         }
     }
 }

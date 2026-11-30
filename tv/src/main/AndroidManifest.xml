@@ -5,13 +5,22 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Updating itself (Updates.kt: from the sync server's release.json) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 
     <!-- Ask AI in Search: speaking what they're after -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <!-- (Android 11+ hides other apps' services unless asked for: the speech recogniser) -->
+    <!-- (Android 11+ hides other apps' services unless asked for: the speech recogniser and free UK streaming apps) -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <package android:name="com.nvidia.bbciplayer" />
+        <package android:name="bbc.iplayer.android" />
+        <package android:name="uk.co.bbc.iplayer" />
+        <package android:name="com.channel4.ondemand" />
+        <package android:name="air.ITVMobilePlayer" />
+        <package android:name="com.channel5.my5" />
+        <package android:name="uk.co.uktv.dave" />
+        <package android:name="com.uktv.uktvplay" />
     </queries>
 
     <!-- A TV app first, but it installs on any Android device -->
@@ -38,6 +47,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lumen" />
             </intent-filter>
         </activity>
 

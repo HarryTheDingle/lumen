@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The corner picture in Live TV. A SurfaceView, not a TextureView: on the Mi Box (Amlogic, Mali GPU) a TextureView pulls
+     every decoded frame into the app's own GPU work, and after a while that faulted (Mali "Unhandled Page fault") and the
+     whole screen flashed between old and new frames. A SurfaceView hands the picture to the display hardware instead,
+     as the full-screen player does. -->
 <androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/live_mini_player_view"
@@ -7,5 +11,5 @@
     android:background="@android:color/black"
     app:resize_mode="zoom"
     app:show_buffering="never"
-    app:surface_type="texture_view"
+    app:surface_type="surface_view"
     app:use_controller="false" />

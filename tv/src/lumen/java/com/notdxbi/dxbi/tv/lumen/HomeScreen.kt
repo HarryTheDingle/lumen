@@ -811,16 +811,6 @@ private val BillboardEase = androidx.compose.animation.core.CubicBezierEasing(0.
 private val LeftShade = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f to Color.Black.copy(alpha = 0.2f), 0.7f to Color.Transparent)
 private val TopShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.18f to Color.Transparent)
 
-/**
- * The billboard's picture at the size of the screen: a TMDB backdrop at its original size (1920 wide or more) rather than
- * the 1280 the rows use, which looked soft filling a 1080p TV. (It's decoded at the screen's size, so no more memory)
- */
-private fun billboardSize(url: String?): String? = url?.let {
-    if ("image.tmdb.org/t/p/w1280/" in it) it.replace("image.tmdb.org/t/p/w1280/", "image.tmdb.org/t/p/original/")
-    // (a Cinemeta picture: swapped for the checked TMDB one as it loads, at its biggest)
-    else if (it.contains("metahub.space") && !it.endsWith(BIG)) it + BIG else it
-}
-
 /** When rows that came late (skeletons) may be built: after the remote has been still, one at a time */
 private object RowBuilder {
     val turn = kotlinx.coroutines.sync.Mutex()

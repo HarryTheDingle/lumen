@@ -6,6 +6,8 @@ import com.notdxbi.dxbi.tv.lumen.LoadingHandoff
 import com.notdxbi.dxbi.tv.lumen.LumenApp
 import com.notdxbi.dxbi.tv.lumen.PlayerLoading
 import com.notdxbi.dxbi.tv.phone.Engine
+import com.notdxbi.dxbi.tv.phone.Title
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -15,6 +17,10 @@ import org.json.JSONObject
  * apps. Playing goes to the original TV app's player, which is already made for a remote.
  */
 object Phone {
+
+    val pendingTitle = MutableStateFlow<Title?>(null)
+    val pendingSports = MutableStateFlow<String?>(null)
+    val pendingSearch = MutableStateFlow<String?>(null)
 
     private var engine: Engine? = null
 

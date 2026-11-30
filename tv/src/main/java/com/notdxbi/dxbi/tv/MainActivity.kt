@@ -57,6 +57,43 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+
+        handleDeepLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    private fun handleDeepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "lumen") return
+        val segments = data.pathSegments
+        when (data.host) {
+            "title" -> {
+                val type = segments.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return
+                val id = segments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return
+                val name = data.getQueryParameter("name")?.takeIf { it.isNotBlank() } ?: id
+                val poster = data.getQueryParameter("poster")?.takeIf { it.isNotBlank() }
+                val backdrop = data.getQueryParameter("backdrop")?.takeIf { it.isNotBlank() }
+                Phone.pendingTitle.value = com.notdxbi.dxbi.tv.phone.Title(
+                    id = id,
+                    type = type,
+                    name = name,
+                    poster = poster,
+                    background = backdrop,
+                )
+            }
+            "sports" -> {
+                Phone.pendingSports.value = segments.firstOrNull()?.takeIf { it.isNotBlank() }.orEmpty()
+            }
+            "search" -> {
+                val q = data.getQueryParameter("q")?.trim().orEmpty()
+                Phone.pendingSearch.value = q
+            }
+        }
     }
 
     /**

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,7 +96,27 @@ fun TitleInfo(
                 modifier = Modifier.glass(RoundedCornerShape(Dx.RCard)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             TitleLogo(t, maxHeight = 110.dp, maxWidth = 380.dp, textSize = 40.sp, modifier = Modifier.padding(bottom = 4.dp))
-            Text(kindLine(t), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detailed) {
+                val cacheLoaded = Tmdb.originCacheLoaded
+                var network by remember(t.id, t.imdb, t.type) { mutableStateOf(Tmdb.cachedOriginNetwork(t)) }
+                LaunchedEffect(t.id, t.imdb, t.type, cacheLoaded) {
+                    if (network == null) network = Tmdb.cachedOriginNetwork(t) ?: Tmdb.originNetwork(t)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        kindLine(t),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    network?.let { PlatformFaviconBadge(it, size = 18.dp) }
+                }
+            } else {
+                Text(kindLine(t), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (detailed) {
                 val lead = episode?.let(::episodeLead)?.takeIf { episode.overview != null }
                 val body = if (lead != null) episode.overview else t.description

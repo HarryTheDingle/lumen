@@ -1006,6 +1006,16 @@ export async function readUkEpg(env, opts = {}, now = Date.now()) {
     ? [...new Set(opts.channels.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim()))].slice(0, 200)
     : [];
 
+  const updatedAt = await readMetaTimestamp(env, META_LAST_KEY);
+  const cache = !filterChannels.length && typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cacheReq = cache
+    ? new Request(`https://lumen-cache.internal/${encodeURIComponent(`epg-uk:${updatedAt}:${Math.floor(fromMs / HOUR_MS)}:${Math.floor(toMs / HOUR_MS)}`)}`)
+    : null;
+  if (cacheReq) {
+    const hit = await cache.match(cacheReq).catch(() => null);
+    if (hit) return hit.json();
+  }
+
   let chanRows = [];
   let progRows = [];
 
@@ -1028,15 +1038,14 @@ export async function readUkEpg(env, opts = {}, now = Date.now()) {
       "SELECT id, name, category, number, logo, source_id, at FROM lumos_epg_channels ORDER BY COALESCE(number, 9999) ASC, name ASC"
     ).all()).results || [];
     progRows = (await env.DB.prepare(
-      "SELECT channel_id, start_ms, end_ms, title, subtitle, description, category, icon, is_sport, sport_tag FROM lumos_epg_programmes WHERE end_ms > ? AND start_ms < ? ORDER BY channel_id ASC, start_ms ASC"
+      "SELECT channel_id, start_ms, end_ms, title, subtitle, description, category, icon, is_sport, sport_tag FROM lumos_epg_programmes WHERE end_ms > ? AND start_ms < ?"
     ).bind(fromMs, toMs).all()).results || [];
   }
 
   chanRows.sort((a, b) => (a.number ?? 9999) - (b.number ?? 9999) || String(a.name).localeCompare(String(b.name)));
   progRows.sort((a, b) => String(a.channel_id).localeCompare(String(b.channel_id)) || a.start_ms - b.start_ms);
 
-  const updatedAt = await readMetaTimestamp(env, META_LAST_KEY);
-  return {
+  const payload = {
     updatedAt,
     fromMs,
     toMs,
@@ -1066,6 +1075,12 @@ export async function readUkEpg(env, opts = {}, now = Date.now()) {
       sportTag: r.sport_tag || null,
     })),
   };
+  if (cacheReq) {
+    await cache.put(cacheReq, new Response(JSON.stringify(payload), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=43200" },
+    })).catch(() => {});
+  }
+  return payload;
 }
 
 function cleanTitleForTmdb(raw) {

@@ -88,7 +88,12 @@ fun LumenApp(engine: Engine) {
     // pictures come up with a soft fade as they arrive, not a pop
     // (with an app's own name as its user agent: Wikimedia turns away OkHttp's default one, and every cast photo from
     // Wikipedia came back refused, leaving only initials)
-    remember { CheckedArt.start(context.applicationContext, engine.core.sync); Labels.start(engine.core.sync) }
+    remember {
+        Tmdb.init(context.applicationContext.cacheDir)
+        CheckedArt.start(context.applicationContext, engine.core.sync)
+        Labels.start(engine.core.sync)
+    }
+    LaunchedEffect(Unit) { Tmdb.warmOriginCache() }
     coil3.compose.setSingletonImageLoaderFactory { ctx ->
         val client = okhttp3.OkHttpClient.Builder()
             .addNetworkInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "Lumen/1.0 (Android TV)").build()) }
@@ -113,14 +118,21 @@ fun LumenApp(engine: Engine) {
         val ready by stremio.ready.collectAsState()
         val viewers by stremio.viewers.collectAsState()
         val chosen by stremio.profileChosen.collectAsState()
+        val pendingDeepLink by com.notdxbi.dxbi.tv.Phone.pendingTitle.collectAsState()
+        val pendingSportsLink by com.notdxbi.dxbi.tv.Phone.pendingSports.collectAsState()
+        val pendingSearchLink by com.notdxbi.dxbi.tv.Phone.pendingSearch.collectAsState()
+        val hasDeepLink = pendingDeepLink != null || pendingSportsLink != null || pendingSearchLink != null
         val needsAddons by engine.needsAddons.collectAsState()
+        LaunchedEffect(hasDeepLink) {
+            if (hasDeepLink && !chosen) stremio.profileChosen.value = true
+        }
         val a = account
         when {
             a == null && !ready -> Starting()
             // (Lumos: its own sign-in, a code approved on a signed-in device)
             a != null && !a.signedIn -> LumosSignIn(stremio)
             needsAddons -> LumosAddons(stremio)
-            viewers.size > 1 && !chosen -> ProfilePicker(stremio) { stremio.profileChosen.value = true }
+            viewers.size > 1 && !chosen && !hasDeepLink -> ProfilePicker(stremio) { stremio.profileChosen.value = true }
             else -> {
                 Screens(stremio, scope)
                 // (once in, after a crash: offer to send Harry what happened)
@@ -137,6 +149,17 @@ fun LumenApp(engine: Engine) {
 private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     val context = LocalContext.current
     val watching by stremio.continueWatching.collectAsState()
+    val watchSig = remember(watching) { WatchNextSync.signature(watching) }
+    LaunchedEffect(watchSig) {
+        withContext(Dispatchers.IO) { WatchNextSync.sync(context.applicationContext, watching) }
+    }
+    val liveStore = remember { com.notdxbi.dxbi.tv.live.LiveTvRuntime.store(context.applicationContext, stremio.engine) }
+    LaunchedEffect(Unit) {
+        delay(3_500)
+        if (stremio.engine.core.signedIn && liveStore.sportsFixtures.value.isEmpty()) {
+            liveStore.loadSportsFixtures()
+        }
+    }
     val account by stremio.account.collectAsState()
     val nav = remember { Nav() }
     val feed = remember { DiscoverFeed(context.cacheDir) }
@@ -249,6 +272,30 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         com.notdxbi.dxbi.tv.live.LumenHandoff.pending.value = null
         nav.pages.clear()
         nav.pages += Page.Details(com.notdxbi.dxbi.tv.phone.Title(id = r.id, type = r.type, name = r.name, background = r.background), play = true, videoId = r.videoId)
+    }
+    val pendingTitle by com.notdxbi.dxbi.tv.Phone.pendingTitle.collectAsState()
+    LaunchedEffect(pendingTitle) {
+        val pending = pendingTitle ?: return@LaunchedEffect
+        com.notdxbi.dxbi.tv.Phone.pendingTitle.value = null
+        val matched = watching.firstOrNull { it.title.id == pending.id }?.title ?: pending
+        nav.open(matched, play = false)
+    }
+    val pendingSports by com.notdxbi.dxbi.tv.Phone.pendingSports.collectAsState()
+    LaunchedEffect(pendingSports) {
+        pendingSports ?: return@LaunchedEffect
+        com.notdxbi.dxbi.tv.Phone.pendingSports.value = null
+        nav.pages.clear()
+        nav.leaving = false
+        nav.menuOpen = false
+        nav.liveSection = com.notdxbi.dxbi.tv.lumen.live.LiveSection.SPORTS
+        nav.tab = Tab.LiveTV
+    }
+    val pendingSearch by com.notdxbi.dxbi.tv.Phone.pendingSearch.collectAsState()
+    LaunchedEffect(pendingSearch) {
+        val query = pendingSearch ?: return@LaunchedEffect
+        com.notdxbi.dxbi.tv.Phone.pendingSearch.value = null
+        nav.menuOpen = false
+        nav.search(query)
     }
     com.notdxbi.dxbi.tv.lumen.live.BackToChannelCard(stremio.engine)
 

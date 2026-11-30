@@ -157,6 +157,7 @@ class LiveTvStore(
     private val fixtureResolutionGeneration = AtomicLong(0L)
     private var derivedEpgJob: Job? = null
     private var sportsJob: Job? = null
+    private var sportsSyncJob: Job? = null
     private var teamsJob: Job? = null
     private var fixtureResolutionJob: Job? = null
     private var pairingJob: Job? = null
@@ -472,6 +473,7 @@ class LiveTvStore(
                 if (sportsGeneration.get() == gen) {
                     _sportsFixtures.value = fixtures
                     scheduleFixtureStreamResolution()
+                    syncSportsChannel()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -541,6 +543,7 @@ class LiveTvStore(
             _teamSchedules.value = emptyList()
             _teamsLoading.value = false
             scheduleFixtureStreamResolution()
+            syncSportsChannel()
             return
         }
         if (!engine.core.signedIn) {
@@ -554,6 +557,7 @@ class LiveTvStore(
                 if (teamsGeneration.get() == gen) {
                     _teamSchedules.value = groups
                     scheduleFixtureStreamResolution()
+                    syncSportsChannel()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -564,6 +568,26 @@ class LiveTvStore(
                     _teamsLoading.value = false
                 }
             }
+        }
+    }
+
+    private fun syncSportsChannel() {
+        val fixturesSnapshot = _sportsFixtures.value
+        val schedulesSnapshot = _teamSchedules.value
+        sportsSyncJob?.cancel()
+        sportsSyncJob = scope.launch {
+            val favTeams = _prefs.value.favouriteTeams.ifEmpty {
+                val prefsJson = runCatching { engine.withIptvCore { it.iptvPrefsJson() } }.getOrNull()
+                prefsJson?.let(IptvCodec::decodePrefs)?.favouriteTeams.orEmpty()
+            }
+            val extraSchedules = if (favTeams.isNotEmpty() && schedulesSnapshot.isEmpty() && engine.core.signedIn) {
+                runCatching { engine.savedTeamsSchedule(favTeams) }.getOrDefault(emptyList())
+            } else {
+                schedulesSnapshot
+            }
+            val teamIds = favTeams.mapTo(HashSet()) { it.teamId }
+            val combined = (fixturesSnapshot + extraSchedules.flatMap { it.live + it.upcoming }).distinctBy { it.id }
+            com.notdxbi.dxbi.tv.lumen.WatchNextSync.syncSports(appContext, combined, teamIds)
         }
     }
 

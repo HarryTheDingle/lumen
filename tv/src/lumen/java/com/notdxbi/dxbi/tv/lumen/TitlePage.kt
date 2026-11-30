@@ -483,7 +483,14 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                 if (trailerOn) title.trailer?.let { Trailer(it, Modifier.fillMaxSize(), muted = hushed || menu != null, onPlaying = { if (atTop) trailerShowing = true }) }
                 // (alphas read as it draws, not as it composes: the page's scroll moved them, and rebuilt the page every frame)
                 BlurredArt(title.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = 1f - trailerSeen })
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - covering) * (1f - trailerSeen) }) { Art(title.backdrop, Modifier.fillMaxSize()) }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - covering) * (1f - trailerSeen) }) {
+                    AsyncImage(
+                        model = billboardSize(fresh(title.backdrop)),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 // the shade the words at the top sit on, going with the sharp picture (and with the words, while the trailer plays on its own)
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - covering) * uiAlpha }) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.2f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
@@ -683,6 +690,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
 
         if (streamsOpen) {
             StreamsPanel(
+                title = title,
                 choices = currentChoices(),
                 heading = title.name,
                 subheading = notice?.second ?: d?.let(::episodeLine),

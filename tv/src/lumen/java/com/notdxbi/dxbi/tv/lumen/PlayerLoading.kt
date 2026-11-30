@@ -71,6 +71,9 @@ class PlayerLoading(private val info: LoadingHandoff.Info, private val onGone: (
     override var showing = true
         private set
 
+    override val allowKeys: Boolean
+        get() = step.failed
+
     override fun detail(text: String) {
         if (!ready && !step.failed) step = step.copy(detail = text)
     }

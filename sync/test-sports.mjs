@@ -1,13 +1,17 @@
 // Checks UK & US sports fixtures, team search, team schedules, D1 EPG broadcaster matching,
 // and Worker routes (/iptv/sports/fixtures, /iptv/sports/teams/search, /iptv/sports/teams/schedule).
 //   node sync/test-sports.mjs
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import worker, { pruneCaches } from "./worker.js";
 import { handleIptvPresence, pruneIptvPresence } from "./presence.js";
+import { readUkEpg } from "./epg.js";
 import {
   FIXTURE_LEAGUES,
   handleSportsFixtures,
   handleTeamsSchedule,
   handleTeamsSearch,
+  loadUkSportProgrammesWindow,
   matchUkBroadcasterForFixture,
   parseEspnScoreboard,
   parseEspnTeamSchedule,
@@ -515,6 +519,212 @@ check(
   !env.DB.dump("lumos_meta").some((m) => m.k === `iptv:pres:${acc.body.account}:xtream-cron`),
   "pruneCaches invokes pruneIptvPresence"
 );
+
+// 6. D1 read-reduction regressions: query plans, channel filtering, stale EPG persistence, edge caching
+{
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
+  const queries = [];
+  const stmt = (sql, args = []) => ({
+    bind: (...values) => stmt(sql, values),
+    async all() {
+      queries.push({ sql, args });
+      return { results: raw.prepare(sql).all(...args) };
+    },
+    async run() {
+      queries.push({ sql, args });
+      raw.prepare(sql).run(...args);
+      return { success: true };
+    },
+    _run() {
+      queries.push({ sql, args });
+      raw.prepare(sql).run(...args);
+    },
+  });
+  const spyDb = {
+    prepare: (sql) => stmt(sql),
+    async batch(list) {
+      raw.exec("BEGIN");
+      try {
+        for (const s of list) s._run();
+        raw.exec("COMMIT");
+      } catch (err) {
+        raw.exec("ROLLBACK");
+        throw err;
+      }
+      return list.map(() => ({ success: true }));
+    },
+  };
+  const spyEnv = { DB: spyDb };
+
+  const baseNow = Date.UTC(2026, 10, 22, 16, 0, 0);
+  await spyDb.batch([
+    spyDb.prepare("INSERT INTO lumos_meta (k, v) VALUES (?, ?)").bind("epg:uk:last", String(baseNow - 1000)),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.sky.sports.pl", "Sky Sports Premier League", "Sports", 302, null, "4010", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.tnt.sports.1", "TNT Sports 1", "Sports", 314, null, "3625", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.bbc.one", "BBC One", "Entertainment", 101, null, "3000", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.itv.one", "ITV1", "Entertainment", 103, null, "6504", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.ch4", "Channel 4", "Entertainment", 104, null, "4075", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.sky.atlantic", "Sky Atlantic", "Entertainment", 203, null, "4053", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_channels (id, name, category, number, logo, source_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind("uk.dave", "Dave", "Entertainment", 119, null, "3809", baseNow),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.sky.sports.pl", baseNow - 30 * MIN, baseNow + 2 * HOUR, "Live PL: Arsenal v Chelsea", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.tnt.sports.1", baseNow + HOUR, baseNow + 3 * HOUR, "Live NBA: Boston Celtics at New York Knicks", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.bbc.one", baseNow + 2 * HOUR, baseNow + 4 * HOUR, "FA Cup Live: Liverpool v Everton", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.itv.one", baseNow + 3 * HOUR, baseNow + 5 * HOUR, "England Live: England v France", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.ch4", baseNow + 4 * HOUR, baseNow + 6 * HOUR, "Channel 4 F1: British Grand Prix", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 0)").bind("uk.sky.atlantic", baseNow, baseNow + 2 * HOUR, "Arsenal v Chelsea Fake Drama", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 0)").bind("uk.dave", baseNow, baseNow + 2 * HOUR, "Taskmaster", null, null),
+    spyDb.prepare("INSERT INTO lumos_epg_programmes (channel_id, start_ms, end_ms, title, subtitle, description, is_sport) VALUES (?, ?, ?, ?, ?, ?, 1)").bind("uk.sky.sports.pl", baseNow + 10 * 24 * HOUR, baseNow + 10 * 24 * HOUR + 2 * HOUR, "Future Arsenal v Chelsea", null, null),
+  ]);
+
+  queries.length = 0;
+  const sportProgs = await loadUkSportProgrammesWindow(spyEnv, baseNow, baseNow + 14 * 24 * HOUR, baseNow);
+  const progSelects = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes"));
+  const plans = progSelects.map((q) => raw.prepare(`EXPLAIN QUERY PLAN ${q.sql}`).all(...q.args).map((r) => r.detail).join(" | "));
+  check(
+    progSelects.length === 1 &&
+      !progSelects[0].sql.includes("JOIN lumos_epg_channels") &&
+      !progSelects[0].args.includes("uk.sky.atlantic") &&
+      !progSelects[0].args.includes("uk.dave") &&
+      plans.every((p) => !/\bSCAN lumos_epg_programmes\b/.test(p) && /SEARCH lumos_epg_programmes/.test(p)),
+    "loadUkSportProgrammesWindow seeks PK by UK sport channel IDs without joining or scanning non-sport channels"
+  );
+
+  const mkTeamFix = (id, home, away, startMs, sport = "Football") => ({
+    id,
+    sport,
+    league: "eng.1",
+    leagueName: "Premier League",
+    name: `${home} v ${away}`,
+    startMs,
+    home: { name: home, shortName: home },
+    away: { name: away, shortName: away },
+  });
+  const mSky = matchUkBroadcasterForFixture(mkTeamFix("f1", "Arsenal", "Chelsea", baseNow), sportProgs);
+  const mTnt = matchUkBroadcasterForFixture(mkTeamFix("f2", "New York Knicks", "Boston Celtics", baseNow + HOUR + 15 * MIN, "NBA"), sportProgs);
+  const mBbc = matchUkBroadcasterForFixture(mkTeamFix("f3", "Liverpool", "Everton", baseNow + 2 * HOUR + 15 * MIN), sportProgs);
+  const mItv = matchUkBroadcasterForFixture(mkTeamFix("f4", "England", "France", baseNow + 3 * HOUR + 15 * MIN), sportProgs);
+  const mCh4 = matchUkBroadcasterForFixture({ id: "f5", sport: "Formula 1", name: "British Grand Prix", startMs: baseNow + 4 * HOUR + 15 * MIN }, sportProgs);
+  check(
+    mSky?.channelId === "uk.sky.sports.pl" &&
+      mTnt?.channelId === "uk.tnt.sports.1" &&
+      mBbc?.channelId === "uk.bbc.one" &&
+      mItv?.channelId === "uk.itv.one" &&
+      mCh4?.channelId === "uk.ch4" &&
+      !sportProgs.some((p) => p.channel_id === "uk.sky.atlantic" || p.channel_id === "uk.dave" || p.title.startsWith("Future")),
+    "loadUkSportProgrammesWindow matches Sky/TNT and BBC/ITV/Channel 4 identically while excluding non-sport and >7d rows"
+  );
+
+  // readUkEpg EXPLAIN QUERY PLAN & edge cache invalidation
+  queries.length = 0;
+  const epgUnfiltered = await readUkEpg(spyEnv, { fromMs: baseNow - HOUR, toMs: baseNow + 6 * HOUR }, baseNow);
+  const epgSelects = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes"));
+  const epgPlans = epgSelects.map((q) => raw.prepare(`EXPLAIN QUERY PLAN ${q.sql}`).all(...q.args).map((r) => r.detail).join(" | "));
+  check(
+    epgUnfiltered.programmes.length >= 6 &&
+      epgSelects.length === 1 &&
+      !/ORDER BY/.test(epgSelects[0].sql) &&
+      epgPlans.every((p) => !/\bSCAN lumos_epg_programmes\b/.test(p) && /SEARCH lumos_epg_programmes USING INDEX lumos_epg_prog_window/.test(p)),
+    "readUkEpg uses lumos_epg_prog_window index search without SQL ORDER BY full table scan"
+  );
+
+  // handleSportsFixtures persists updated cached.at when epg:uk:last > cached.at
+  const cachedDate = "2026-11-22";
+  const staleAt = baseNow - 60 * 1000;
+  await spyDb.prepare("INSERT OR REPLACE INTO lumos_meta (k, v) VALUES (?, ?)").bind(
+    `sports:fixtures:${cachedDate}`,
+    JSON.stringify({
+      at: staleAt,
+      updatedAt: staleAt,
+      fixtures: [
+        {
+          id: "701001",
+          sport: "Football",
+          league: "eng.1",
+          leagueName: "Premier League",
+          name: "Arsenal v Chelsea",
+          shortName: "Arsenal v Chelsea",
+          startMs: baseNow,
+          status: "UPCOMING",
+          home: { name: "Arsenal", shortName: "Arsenal" },
+          away: { name: "Chelsea", shortName: "Chelsea" },
+          ukChannelId: null,
+          ukChannelName: null,
+        },
+      ],
+    })
+  ).run();
+  await spyDb.prepare("INSERT OR REPLACE INTO lumos_meta (k, v) VALUES (?, ?)").bind("epg:uk:last", String(staleAt + 5000)).run();
+
+  const noopFetch = async () => { throw new Error("should not fetch ESPN when cached"); };
+  queries.length = 0;
+  const resRefresh1 = await handleSportsFixtures({ date: cachedDate }, spyEnv, baseNow, noopFetch);
+  const progReads1 = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+  const persistedMeta = JSON.parse(raw.prepare("SELECT v FROM lumos_meta WHERE k = ?").get(`sports:fixtures:${cachedDate}`).v);
+
+  queries.length = 0;
+  const resRefresh2 = await handleSportsFixtures({ date: cachedDate }, spyEnv, baseNow + 1000, noopFetch);
+  const progReads2 = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+  check(
+    resRefresh1.fixtures[0]?.ukChannelId === "uk.sky.sports.pl" &&
+      resRefresh1.updatedAt === staleAt &&
+      progReads1 === 1 &&
+      persistedMeta.at === baseNow &&
+      persistedMeta.updatedAt === staleAt &&
+      resRefresh2.fixtures[0]?.ukChannelId === "uk.sky.sports.pl" &&
+      progReads2 === 0,
+    "handleSportsFixtures persists refreshed at when epg:uk:last > cached.at so second request skips EPG re-query"
+  );
+
+  // caches.default hit & invalidation verification for both readUkEpg and loadUkSportProgrammesWindow
+  const prevCaches = globalThis.caches;
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      async match(req) {
+        const entry = store.get(req.url);
+        return entry ? entry.clone() : undefined;
+      },
+      async put(req, res) {
+        store.set(req.url, res.clone());
+      },
+    },
+  };
+  try {
+    queries.length = 0;
+    await loadUkSportProgrammesWindow(spyEnv, baseNow, baseNow + 2 * HOUR, baseNow);
+    const missReads = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+    queries.length = 0;
+    const hitProgs = await loadUkSportProgrammesWindow(spyEnv, baseNow, baseNow + 2 * HOUR, baseNow);
+    const hitReads = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+
+    queries.length = 0;
+    await readUkEpg(spyEnv, { fromMs: baseNow - HOUR, toMs: baseNow + 6 * HOUR }, baseNow);
+    const epgMissReads = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+    queries.length = 0;
+    const epgHit = await readUkEpg(spyEnv, { fromMs: baseNow - HOUR, toMs: baseNow + 6 * HOUR }, baseNow);
+    const epgHitReads = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+
+    await spyDb.prepare("INSERT OR REPLACE INTO lumos_meta (k, v) VALUES (?, ?)").bind("epg:uk:last", String(baseNow + 10000)).run();
+    queries.length = 0;
+    await readUkEpg(spyEnv, { fromMs: baseNow - HOUR, toMs: baseNow + 6 * HOUR }, baseNow);
+    const epgAfterRefreshReads = queries.filter((q) => q.sql.includes("FROM lumos_epg_programmes")).length;
+
+    check(
+      missReads === 1 &&
+        hitReads === 0 &&
+        hitProgs.length > 0 &&
+        epgMissReads === 1 &&
+        epgHitReads === 0 &&
+        epgHit.programmes.length === epgUnfiltered.programmes.length &&
+        epgAfterRefreshReads === 1,
+      "caches.default caches loadUkSportProgrammesWindow & readUkEpg and invalidates on epg:uk:last update"
+    );
+  } finally {
+    if (prevCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = prevCaches;
+  }
+}
 
 console.log(failures.length ? `\n${failures.length} failed` : "\nall passed");
 process.exit(failures.length ? 1 : 0);

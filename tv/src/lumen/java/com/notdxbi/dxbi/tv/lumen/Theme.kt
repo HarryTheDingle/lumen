@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -205,47 +206,60 @@ fun Art(asked: String?, modifier: Modifier = Modifier, contentScale: ContentScal
 
 /**
  * A title's logo (its name drawn as on the poster), or its name in large type when it has none.
- * Shown at a size over about 90 dp tall, the catalogue's small logo (which blurs on a 4K screen) is only there to start with: TMDB's
- * sharp one, at the size it was uploaded, fades in over it when it's loaded, and the page never waits for it. Shown smaller,
- * the small one is all there is, and sharp enough.
+ * On billboards (90 dp and taller), only TMDB's high-resolution logo is shown (decoded near display
+ * size with high-quality filtering to prevent downscale aliasing); the low-res catalogue logo is never
+ * flashed underneath.
  */
 @Composable
 fun TitleLogo(title: Title, maxHeight: Dp, maxWidth: Dp, textSize: TextUnit, modifier: Modifier = Modifier, centred: Boolean = false) {
     val wantSharp = maxHeight >= 90.dp && title.id.startsWith("tt")
-    // (null until TMDB has answered; then its logo, or "" for none)
     val sharper by androidx.compose.runtime.produceState<String?>(null, title.id, wantSharp) {
         value = if (wantSharp) Tmdb.logo(title.id) ?: "" else ""
     }
-    val sharpUrl = sharper?.takeIf { it.isNotEmpty() }
-    var sharpFailed by remember(sharpUrl) { mutableStateOf(false) }
-    var sharpShown by remember(sharpUrl) { mutableStateOf(false) }
-    var lowFailed by remember(title.logoUrl) { mutableStateOf(title.logoUrl == null) }
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (sharpShown) 1f else 0f, androidx.compose.animation.core.tween(350), label = "logo-sharp")
+    val logoUrl = if (wantSharp) sharper?.takeIf { it.isNotEmpty() } else fresh(title.logoUrl)
+    var failed by remember(logoUrl) { mutableStateOf(false) }
+    var shown by remember(logoUrl) { mutableStateOf(false) }
+    val fade by androidx.compose.animation.core.animateFloatAsState(
+        if (shown) 1f else 0f,
+        androidx.compose.animation.core.tween(220, easing = Dx.Ease),
+        label = "logo-fade",
+    )
     val align = if (centred) Alignment.Center else Alignment.CenterStart
-    // (the name in type only once nothing is coming: TMDB has answered with nothing, or its picture failed, and the small one is no use)
     val waiting = wantSharp && sharper == null
-    val noLogo = lowFailed && !waiting && (sharpUrl == null || sharpFailed)
-    Box(modifier.fillMaxWidth(), contentAlignment = if (centred) Alignment.Center else Alignment.CenterStart) {
-        if (!noLogo) {
-            // (the small one stays under the sharp one until it has fully faded in)
-            if (!lowFailed && fade < 1f) AsyncImage(
-                model = fresh(title.logoUrl),
+    val noLogo = !waiting && (logoUrl == null || failed)
+    val context = LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val targetW = with(density) { (maxWidth * 1.5f).roundToPx().coerceAtLeast(512) }
+    val targetH = with(density) { (maxHeight * 1.5f).roundToPx().coerceAtLeast(160) }
+    val request = remember(logoUrl, targetW, targetH) {
+        logoUrl?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(targetW, targetH)
+                .precision(coil3.size.Precision.INEXACT)
+                .build()
+        }
+    }
+    Box(
+        modifier.fillMaxWidth().height(maxHeight),
+        contentAlignment = if (centred) Alignment.Center else Alignment.CenterStart,
+    ) {
+        if (!noLogo && request != null) {
+            AsyncImage(
+                model = request,
                 contentDescription = title.name,
                 contentScale = ContentScale.Fit,
                 alignment = align,
-                onError = { lowFailed = true },
-                modifier = Modifier.height(maxHeight).fillMaxWidth(),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                onSuccess = { shown = true },
+                onError = { failed = true },
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = fade },
             )
-            if (sharpUrl != null && !sharpFailed) AsyncImage(
-                model = sharpUrl,
-                contentDescription = title.name,
-                contentScale = ContentScale.Fit,
-                alignment = align,
-                onSuccess = { sharpShown = true },
-                onError = { sharpFailed = true },
-                modifier = Modifier.height(maxHeight).fillMaxWidth().graphicsLayer { alpha = fade },
-            )
-        } else {
+        } else if (noLogo) {
             Text(
                 title.name,
                 style = TextStyle(

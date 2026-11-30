@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS lumos_titleart (
   ok INTEGER NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS lumos_titleart_at ON lumos_titleart (at);
 
 -- Pictures someone said were wrong for a title: never picked for it again
 CREATE TABLE IF NOT EXISTS lumos_artbad (
@@ -105,6 +106,7 @@ CREATE TABLE IF NOT EXISTS lumos_facts (
   facts TEXT,
   at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS lumos_facts_at ON lumos_facts (at);
 
 -- UK EPG channels (epg.js): canonical channel registry populated from XMLTV / Freeview guide refreshes
 CREATE TABLE IF NOT EXISTS lumos_epg_channels (

@@ -4,6 +4,8 @@ package com.notdxbi.dxbi.tv
 interface LoadingCover {
     /** Still up (the player keeps the remote's keys from the controls under it) */
     val showing: Boolean
+    /** True when the error overlay offers interactive recovery actions */
+    val allowKeys: Boolean get() = false
     /** More to say on the screen */
     fun detail(text: String)
     /** The first picture is on: the screen fades away */

@@ -46,6 +46,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.phone.StreamChoices
 import com.notdxbi.dxbi.tv.phone.StreamOption
+import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.delay
 
 private enum class Sort(val label: String) { Best("Best quality"), Seeds("Most seeds"), Largest("Largest first"), Smallest("Smallest first"), Addon("Addon order") }
@@ -57,7 +58,7 @@ private enum class Sort(val label: String) { Best("Best quality"), Seeds("Most s
  * The filters change with each press of OK, as there's no menu to open on a remote.
  */
 @Composable
-fun StreamsPanel(choices: StreamChoices?, heading: String, subheading: String?, onPlay: (StreamOption) -> Unit, onDismiss: () -> Unit) {
+fun StreamsPanel(title: Title, choices: StreamChoices?, heading: String, subheading: String?, onPlay: (StreamOption) -> Unit, onDismiss: () -> Unit) {
     var sort by remember { mutableStateOf(Sort.Best) }
     var quality by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<String?>(null) }
@@ -140,6 +141,16 @@ fun StreamsPanel(choices: StreamChoices?, heading: String, subheading: String?, 
                         ) { onPlay(s) }
                     }
                     item(key = "status") { Status(choices, all.isEmpty(), shown.isEmpty()) }
+                    if (choices != null && choices.settled && all.isEmpty()) {
+                        item(key = "uk-free-apps") {
+                            val fallbackFocus = remember { FocusRequester() }
+                            UkFreeAppsSection(
+                                title = title,
+                                focusRequester = fallbackFocus,
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

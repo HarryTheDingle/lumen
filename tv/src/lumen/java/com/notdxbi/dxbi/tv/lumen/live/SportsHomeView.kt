@@ -290,6 +290,10 @@ fun SportsHomeView(
     fun toggleFavouriteSport(t: SportTile) {
         favouriteSports = if (t.name in favouriteSports) favouriteSports - t.name else favouriteSports + t.name
         sportPrefs.edit().putStringSet("favourites", favouriteSports).apply()
+        val combined = (rawFixtures + schedules.flatMap { it.live + it.upcoming }).distinctBy { it.id }
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.notdxbi.dxbi.tv.lumen.WatchNextSync.syncSports(context.applicationContext, combined, favTeamIds)
+        }
     }
 
     // ---- What's on the page for the chosen sport (worked out here, so the page is one list of rows)

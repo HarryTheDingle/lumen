@@ -1,8 +1,12 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.notdxbi.dxbi.tv.BuildConfig
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.objects
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -10,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -33,8 +38,50 @@ object Tmdb {
         }.getOrNull()
     }
 
+    private const val ORIGIN_CACHE_FILE = "tmdb_origin_networks.json"
+    private const val ORIGIN_HIT_TTL_MS = 14L * 86_400_000L
+    private const val ORIGIN_MISS_TTL_MS = 1L * 86_400_000L
+    private const val ORIGIN_MAX_ENTRIES = 500
+
     private val found = ConcurrentHashMap<String, Any>()
+    private val gbProviders = ConcurrentHashMap<String, Any>()
+    private val originNetworks = ConcurrentHashMap<String, String>()
+    private val inFlightOrigins = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     private val MISS = Any()
+    private val diskLock = Any()
+
+    @Volatile private var cacheDir: File? = null
+    @Volatile private var diskLoaded = false
+    var originCacheLoaded by mutableStateOf(false)
+        private set
+
+    fun init(dir: File) {
+        if (cacheDir == null) cacheDir = dir
+    }
+
+    suspend fun warmOriginCache() {
+        if (!diskLoaded) withContext(Dispatchers.IO) { ensureOriginDiskLoaded() }
+        if (diskLoaded && !originCacheLoaded) withContext(Dispatchers.Main.immediate) { originCacheLoaded = true }
+    }
+
+    fun imdbIdFor(title: Title): String? =
+        title.imdb?.takeIf { it.startsWith("tt") } ?: title.id.takeIf { it.startsWith("tt") }
+
+    private fun originKey(imdbId: String, type: String): String {
+        val preferTv = type == "series" || type == "tv"
+        return "${if (preferTv) "tv" else "movie"}:$imdbId"
+    }
+
+    fun cachedOriginNetwork(imdbId: String, type: String): String? {
+        if (!imdbId.startsWith("tt")) return null
+        return originNetworks[originKey(imdbId, type)]?.ifEmpty { null }
+    }
+
+    fun cachedOriginNetwork(title: Title): String? =
+        imdbIdFor(title)?.let { cachedOriginNetwork(it, title.type) }
+
+    suspend fun originNetwork(title: Title): String? =
+        imdbIdFor(title)?.let { originNetwork(it, title.type) }
 
     private fun JSONObject.str(k: String): String? = optString(k).takeIf { it.isNotBlank() && it != "null" }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -43,13 +90,177 @@ object Tmdb {
 
     /** TMDB's own id for an IMDb one: (the kind, the id) */
     @Suppress("UNCHECKED_CAST")
-    internal suspend fun find(imdb: String): Pair<String, Int>? {
-        found[imdb]?.let { return if (it === MISS) null else it as Pair<String, Int> }
+    internal suspend fun find(imdb: String, typeHint: String? = null): Pair<String, Int>? {
+        val preferTv = typeHint == "series" || typeHint == "tv"
+        val cacheKey = if (typeHint == null) imdb else "${if (preferTv) "tv" else "movie"}:$imdb"
+        found[cacheKey]?.let { return if (it === MISS) null else it as Pair<String, Int> }
         val r = get("/find/$imdb", "&external_source=imdb_id") ?: return null
-        val hit = r.optJSONArray("movie_results").objects().firstOrNull()?.let { "movie" to it.optInt("id") }
-            ?: r.optJSONArray("tv_results").objects().firstOrNull()?.let { "tv" to it.optInt("id") }
-        found[imdb] = hit ?: MISS
+        val movieHit = r.optJSONArray("movie_results").objects().firstOrNull()?.let { "movie" to it.optInt("id") }
+        val tvHit = r.optJSONArray("tv_results").objects().firstOrNull()?.let { "tv" to it.optInt("id") }
+        val hit = if (preferTv) (tvHit ?: movieHit) else (movieHit ?: tvHit)
+        found[cacheKey] = hit ?: MISS
+        if (typeHint == null) found[imdb] = hit ?: MISS
         return hit
+    }
+
+    private suspend fun gbProvidersFor(kind: String, id: Int): JSONObject? {
+        val key = "$kind:$id"
+        gbProviders[key]?.let { return if (it === MISS) null else it as JSONObject }
+        val r = get("/$kind/$id/watch/providers") ?: return null
+        val gb = r.optJSONObject("results")?.optJSONObject("GB")
+        gbProviders[key] = gb ?: MISS
+        return gb
+    }
+
+    /** TMDB's GB watch/providers object (`flatrate`, `free`, `ads`, ...), cached per TMDB title. */
+    suspend fun watchProvidersGb(imdb: String, typeHint: String? = null): JSONObject? {
+        if (!imdb.startsWith("tt") || BuildConfig.TMDB_KEY.isBlank()) return null
+        val (k, id) = find(imdb, typeHint) ?: return null
+        return gbProvidersFor(k, id)
+    }
+
+    /**
+     * Originating streaming network or channel name (e.g. "Apple TV+", "Netflix", "BBC") for an IMDb title,
+     * cached in memory and on disk when [init] has been called.
+     */
+    suspend fun originNetwork(imdbId: String, type: String): String? {
+        if (!imdbId.startsWith("tt") || BuildConfig.TMDB_KEY.isBlank()) return null
+        val cacheKey = originKey(imdbId, type)
+        originNetworks[cacheKey]?.let { return it.ifEmpty { null } }
+        warmOriginCache()
+        originNetworks[cacheKey]?.let { return it.ifEmpty { null } }
+
+        val fresh = CompletableDeferred<String?>()
+        val existing = inFlightOrigins.putIfAbsent(cacheKey, fresh)
+        if (existing != null) return existing.await()
+
+        var value: String? = null
+        try {
+            val match = find(imdbId, type)
+            if (match == null) {
+                if (found[cacheKey] === MISS) cacheOriginNetwork(cacheKey, "")
+                return null
+            }
+
+            val (k, id) = match
+            val resolved = if (k == "tv") {
+                val tv = get("/tv/$id", "&append_to_response=watch/providers") ?: return null
+                val gb = tv.optJSONObject("watch/providers")?.optJSONObject("results")?.optJSONObject("GB")
+                gbProviders["tv:$id"] = gb ?: MISS
+                tv.optJSONArray("networks").objects().firstNotNullOfOrNull { it.str("name")?.let(::normalizeNetworkName) }
+                    ?: firstGbProvider(gb)
+            } else {
+                val gb = gbProvidersFor("movie", id)
+                if (gb == null && !gbProviders.containsKey("movie:$id")) return null
+                firstGbProvider(gb)
+            }
+
+            val stored = resolved?.takeIf { it.isNotBlank() }.orEmpty()
+            cacheOriginNetwork(cacheKey, stored)
+            value = stored.ifEmpty { null }
+            return value
+        } finally {
+            inFlightOrigins.remove(cacheKey, fresh)
+            fresh.complete(value)
+        }
+    }
+
+    private fun firstGbProvider(gb: JSONObject?): String? {
+        if (gb == null) return null
+        for (bucket in arrayOf("flatrate", "free", "ads")) {
+            val items = gb.optJSONArray(bucket).objects()
+            for (item in items) {
+                val name = item.str("provider_name")?.let(::normalizeNetworkName)
+                if (!name.isNullOrBlank()) return name
+            }
+        }
+        return null
+    }
+
+    private fun normalizeNetworkName(raw: String): String {
+        val cleaned = raw.trim()
+            .replace(Regex("""\s+(?:Amazon|Apple TV|Roku Premium)\s+Channel$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+(?:basic\s+)?with\s+Ads$""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val low = cleaned.lowercase()
+        return when {
+            low == "apple tv" || low == "apple tv+" || low == "apple tv plus" -> "Apple TV+"
+            low == "netflix" || low.startsWith("netflix ") -> "Netflix"
+            low == "amazon" || low == "prime video" || low.startsWith("amazon prime") -> "Prime Video"
+            low == "disney+" || low == "disney plus" -> "Disney+"
+            low == "paramount+" || low == "paramount plus" -> "Paramount+"
+            low == "hbo" || low == "hbo max" -> "HBO"
+            low == "max" -> "Max"
+            low == "bbc" || low.startsWith("bbc ") -> "BBC"
+            low == "itv" || low == "itvx" || low == "itv hub" || low.startsWith("itv") && low.length <= 5 -> "ITVX"
+            low == "channel 4" || low == "all 4" || low == "e4" || low == "more4" -> "Channel 4"
+            low == "channel 5" || low == "my5" -> "My5"
+            low == "sky" || low.startsWith("sky ") -> "Sky"
+            low == "uktv play" || low == "u" || low.startsWith("u&") -> "U"
+            low == "amc" || low == "amc+" -> "AMC"
+            low == "fx" || low == "fxx" -> "FX"
+            low == "hulu" -> "Hulu"
+            low == "peacock" || low.startsWith("peacock ") -> "Peacock"
+            low == "starz" -> "Starz"
+            low == "showtime" -> "Showtime"
+            low == "crunchyroll" -> "Crunchyroll"
+            else -> cleaned
+        }
+    }
+
+    private fun ensureOriginDiskLoaded() {
+        if (diskLoaded) return
+        val dir = cacheDir ?: return
+        synchronized(diskLock) {
+            if (diskLoaded) return
+            diskLoaded = true
+            val file = File(dir, ORIGIN_CACHE_FILE)
+            if (!file.exists()) return
+            val now = System.currentTimeMillis()
+            val root = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
+            for (k in root.keys()) {
+                val entry = root.optJSONObject(k) ?: continue
+                val value = entry.optString("v", "")
+                val at = entry.optLong("at", 0L)
+                val ttl = if (value.isNotEmpty()) ORIGIN_HIT_TTL_MS else ORIGIN_MISS_TTL_MS
+                if (now - at in 0 until ttl) originNetworks.putIfAbsent(k, value)
+            }
+        }
+    }
+
+    private suspend fun cacheOriginNetwork(key: String, value: String) {
+        originNetworks[key] = value
+        val dir = cacheDir ?: return
+        withContext(Dispatchers.IO) {
+            synchronized(diskLock) {
+                runCatching {
+                    val file = File(dir, ORIGIN_CACHE_FILE)
+                    val now = System.currentTimeMillis()
+                    val root = if (file.exists()) runCatching { JSONObject(file.readText()) }.getOrNull() ?: JSONObject() else JSONObject()
+                    root.put(key, JSONObject().put("v", value).put("at", now))
+                    if (root.length() > ORIGIN_MAX_ENTRIES) {
+                        val entries = root.keys().asSequence().mapNotNull { k ->
+                            root.optJSONObject(k)?.let { k to it.optLong("at", 0L) }
+                        }.sortedByDescending { it.second }.take(ORIGIN_MAX_ENTRIES - 50)
+                        val pruned = JSONObject()
+                        entries.forEach { (k, _) -> pruned.put(k, root.optJSONObject(k)) }
+                        writeFileAtomically(file, pruned.toString())
+                    } else {
+                        writeFileAtomically(file, root.toString())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun writeFileAtomically(file: File, text: String) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(file)) {
+            file.writeText(text)
+            tmp.delete()
+        }
     }
 
     private val logos = ConcurrentHashMap<String, Any>()
