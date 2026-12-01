@@ -64,13 +64,17 @@ fun StreamsPanel(title: Title, choices: StreamChoices?, heading: String, subhead
     var provider by remember { mutableStateOf<String?>(null) }
     var instantOnly by remember { mutableStateOf(false) }
     var format by remember { mutableStateOf<String?>(null) }
+    // "Fits my speed": hides the streams that need more than the connection gives (the same 75% headroom Play's pick uses)
+    var fitsSpeed by remember { mutableStateOf(false) }
 
     // The same file from more than one torrent (same name, same size, same addon) is listed once: the copy with the most
     // seeds, or the one Lumen picked (a list of 30 had the same episode four times in a row)
     val all = choices?.items.orEmpty().sortedWith(compareByDescending<StreamOption> { it.index == choices?.pick }.thenByDescending { it.seeds })
         .distinctBy { if (it.filename.isEmpty() || it.size <= 0) it.index.toString() else "${it.addon}|${it.filename}|${it.size}|${it.instant}" }
         .sortedBy { it.index }
-    val kept = all.filter { (quality == null || it.quality == quality) && (provider == null || it.provider == provider) && (!instantOnly || it.instant) && (format == null || format in it.formats) }
+    val limit = (choices?.speed ?: 0.0) * 0.75
+    fun fits(o: StreamOption) = limit <= 0 || o.mbps <= 0 || o.mbps <= limit
+    val kept = all.filter { (quality == null || it.quality == quality) && (provider == null || it.provider == provider) && (!instantOnly || it.instant) && (format == null || format in it.formats) && (!fitsSpeed || fits(it)) }
     val shown = when (sort) {
         Sort.Best -> kept.sortedWith(StreamOption.BEST)
         Sort.Seeds -> kept.sortedByDescending { it.seeds }
@@ -126,6 +130,10 @@ fun StreamsPanel(title: Title, choices: StreamChoices?, heading: String, subhead
                                 }
                                 if (providers.size > 1) item {
                                     Pill(provider ?: "Any source", selected = provider != null, onClick = { provider = cycle(providers, provider) })
+                                }
+                                // (only when the connection's speed is known and some stream needs more than it gives)
+                                if (limit > 0 && all.any { !fits(it) }) item {
+                                    Pill("Fits my speed", selected = fitsSpeed, onClick = { fitsSpeed = !fitsSpeed })
                                 }
                                 if (all.any { it.instant } && all.any { !it.instant }) item {
                                     Pill("Instant only", selected = instantOnly, onClick = { instantOnly = !instantOnly })
