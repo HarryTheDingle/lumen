@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -555,11 +554,12 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                     ) { run {
                         // (the chosen name eases a few points right as the pill comes under it, as the mock-up)
-                        val shift by androidx.compose.animation.core.animateDpAsState(if (rowFocused) 4.dp else 0.dp, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
+                        // (read only while drawing: easing it here doesn't re-lay-out the menu every frame, which slowed it on the box)
+                        val shift = androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 4f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
                         Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(t.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(x = shift))
+                            Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
                         }
                     } }
                     // In Live TV, its pages open out underneath it: one menu for all of Lumen

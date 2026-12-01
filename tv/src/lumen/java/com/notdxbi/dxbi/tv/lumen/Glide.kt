@@ -67,6 +67,19 @@ class GlideState {
     internal class Shape(val rect: Rect, val corner: Float, val alpha: Float)
 
     /**
+     * The whole stretch this glide covers, from where it set off to where it's going (a little wider, for its stretch and
+     * overshoot), read WITHOUT following the spring: a label outside it needn't be redrawn every frame of the glide, so on the
+     * box's slow chip only the one or two names the white actually passes over are.
+     */
+    internal fun sweep(): Rect? {
+        val to = rect ?: return null
+        val f = if (moves != drawnMove) (shown ?: to) else from
+        val r = Rect(minOf(f.left, to.left), minOf(f.top, to.top), maxOf(f.right, to.right), maxOf(f.bottom, to.bottom))
+        val pad = maxOf(r.width, r.height) * 0.1f
+        return r.inflate(pad)
+    }
+
+    /**
      * Where the white shape is this frame, in the group's coordinates. The group (drawing the shape) and every label (drawing
      * its dark half) ask in the same frame and get the same answer, so the mask sits exactly on the shape's edge.
      */
@@ -152,10 +165,10 @@ fun Modifier.glideGroup(state: GlideState, dampingRatio: Float = 0.85f, stiffnes
 @Composable
 fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
     val g = LocalGlide.current ?: return this
-    var focused by remember { mutableStateOf(false) }
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // (plain fields, not state: they change on every layout and nothing redraws from them)
+    val box = remember { object { var focused = false; var coords: LayoutCoordinates? = null } }
     fun report() {
-        val c = coords ?: return
+        val c = box.coords ?: return
         val group = g.group ?: return
         if (!c.isAttached || !group.isAttached) return
         // (in the group's own space, so the page growing in or sliding up moves the shape with everything else, not twice)
@@ -168,11 +181,11 @@ fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
         g.corner = if (corner == null) -1f else corner * scale
     }
     return this
-        .onGloballyPositioned { coords = it; if (focused) report() }
+        .onGloballyPositioned { box.coords = it; if (box.focused) report() }
         .onFocusChanged {
             val on = it.isFocused || it.hasFocus
-            if (on != focused) {
-                focused = on
+            if (on != box.focused) {
+                box.focused = on
                 g.holding += if (on) 1 else -1
                 if (on) { g.moves++; report() }
             }
@@ -194,10 +207,13 @@ fun Modifier.glideInk(): Modifier {
         .onGloballyPositioned { me[0] = it }
         .drawWithContent {
             drawContent()
-            val s = g.shape() ?: return@drawWithContent
             val mine = me[0] ?: return@drawWithContent
             val group = g.group ?: return@drawWithContent
             if (!mine.isAttached || !group.isAttached) return@drawWithContent
+            // (nowhere near where the white is going: drawn once, not every frame of the glide)
+            val sweep = g.sweep() ?: return@drawWithContent
+            if (!sweep.overlaps(group.localBoundingBoxOf(mine, clipBounds = false))) return@drawWithContent
+            val s = g.shape() ?: return@drawWithContent
             // (the shape, from the group's space into this label's, scales and all: the chosen button is drawn bigger)
             val tl = mine.localPositionOf(group, s.rect.topLeft)
             val br = mine.localPositionOf(group, s.rect.bottomRight)
