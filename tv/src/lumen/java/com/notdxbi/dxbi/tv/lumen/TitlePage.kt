@@ -513,7 +513,10 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                 verticalArrangement = Arrangement.spacedBy(30.dp),
             ) {
                     item(key = "header") {
-                        Box(Modifier.onFocusChanged { if (it.hasFocus) currentStop = "header" }) {
+                        Box(Modifier.graphicsLayer {
+                            // (the words clear early as the page glides down, the picture staying: Apple TV's first press down)
+                            alpha = if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / (screenPx * 0.28f)).coerceIn(0f, 1f)
+                        }.onFocusChanged { if (it.hasFocus) currentStop = "header" }) {
                         Header(
                             title = title,
                             details = d,

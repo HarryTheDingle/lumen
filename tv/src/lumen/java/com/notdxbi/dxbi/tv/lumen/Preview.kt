@@ -153,7 +153,8 @@ fun PreviewPosterCard(title: Title, onClick: () -> Unit, rank: Int? = null, widt
     var reached by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     if (held) TitleHoldMenu(title, onOpen = onClick, onDismiss = { held = false })
-    val growAnim = animateFloatAsState(if (focused) 1f else 0f, tween(Dx.Fast, easing = Dx.Ease), label = "grow")
+    // (a spring a little softer than the lift, so the strip follows the card up and settles a beat after it)
+    val growAnim = animateFloatAsState(if (focused) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 220f), label = "grow")
     // what it is for the caption: "Movie · Drama", the genre looked up once it's chosen if its row had none
     var genres by remember(title.id) { mutableStateOf(title.genres.ifEmpty { genreMemory[title.id].orEmpty() }) }
     LaunchedEffect(focused) {

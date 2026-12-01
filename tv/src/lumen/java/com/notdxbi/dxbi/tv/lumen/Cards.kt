@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import coil3.toBitmap
 import coil3.request.allowHardware
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.runtime.produceState
@@ -115,6 +116,8 @@ fun FocusCard(
     androidx.compose.runtime.LaunchedEffect(focused) { if (focused) glass.arrived() }
     // (chosen: its row's name knows where it is, and moves up out of its way when it's under it)
     val rowLift = LocalRowLift.current
+    // (the others in the row it is in step back a little: a veil drawn over them, read while drawing)
+    val dim = androidx.compose.animation.core.animateFloatAsState(if (rowLift?.active == true && !focused) 1f else 0f, androidx.compose.animation.core.tween(Dx.Med, easing = Dx.Ease), label = "dim")
     // (a plain focusable box, not the TV library's Card: that one brings its own scale, border, glow and colour animations,
     // interaction state and a surface of layers for every poster, all switched off here, and building a row of them was
     // the main thread's biggest cost as Home's rows came on screen on a Mi Box)
@@ -160,6 +163,8 @@ fun FocusCard(
                     rowLift?.left = at.x
                     // (the column the remote is in: a row that isn't built yet puts its stop there, so going down keeps it)
                     FocusColumn.x = at.x + it.size.width / 2f
+                    CardOrigin.x = at.x + it.size.width / 2f
+                    CardOrigin.y = at.y + it.size.height / 2f
                 } else Modifier)
                 .graphicsLayer {
                     val s = 1f + 0.13f * lift
@@ -171,7 +176,12 @@ fun FocusCard(
                 }
                 .glassEdge(cutShape ?: shape, glass, tracked = focused) { lift }
                 // (no background of its own: what's in it (a picture, with its own while it loads) covers it)
-                .then(if (cutShape != null) Modifier.graphicsLayer { clip = true; this.shape = cutShape.now() } else Modifier.clip(shape)),
+                .then(if (cutShape != null) Modifier.graphicsLayer { clip = true; this.shape = cutShape.now() } else Modifier.clip(shape))
+                .drawWithContent {
+                    drawContent()
+                    val d = dim.value
+                    if (d > 0f) drawRect(Color.Black.copy(alpha = 0.26f * d))
+                },
         ) {
             CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides Color.White) { content() }
         }
@@ -877,6 +887,16 @@ object FocusColumn {
 /** Where the chosen card of a row is (its left edge, in the window): its row's name moves up when it's under it */
 class RowLift {
     var left by androidx.compose.runtime.mutableFloatStateOf(Float.MAX_VALUE)
+    /** The remote is in this row: its other cards step back a little, so the chosen one has depth */
+    var active by mutableStateOf(false)
+}
+
+/** Where the last chosen card was (its middle, in the window): the page it opens grows out of that spot, and Back returns to it */
+object CardOrigin {
+    var x = -1f
+    var y = -1f
+    /** Taken once, by the page that opens from it */
+    fun take(): androidx.compose.ui.geometry.Offset? = if (x < 0f) null else androidx.compose.ui.geometry.Offset(x, y).also { x = -1f; y = -1f }
 }
 
 val LocalRowLift = androidx.compose.runtime.staticCompositionLocalOf<RowLift?> { null }
@@ -923,7 +943,7 @@ fun Shelf(
     val rowLift = remember { RowLift() }
     val rowScrolling = rememberRowScrolling(Dx.Gutter, spacing)
     Column(
-        modifier.fillMaxWidth().then(if (centre) Modifier.centredWhenFocused() else Modifier.rowOwnsScrolling()).onFocusChanged { rowFocused.value = it.hasFocus },
+        modifier.fillMaxWidth().then(if (centre) Modifier.centredWhenFocused() else Modifier.rowOwnsScrolling()).onFocusChanged { rowFocused.value = it.hasFocus; rowLift.active = it.hasFocus },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ShelfTitle(title, rowLift) { rowFocused.value }

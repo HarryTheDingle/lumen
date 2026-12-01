@@ -253,6 +253,8 @@ fun PageWindow(
         }
         // the page comes up once it's had a moment to get its pictures, fading in (smooth rather than quick: nothing
         // is seen arriving); Back plays it the other way. Only alpha and scale move (no re-layout)
+        // (a page opened from a card grows out of that card and Back returns to it; the spot is taken once, by this page)
+        val origin = remember { if (fadeIn) CardOrigin.take() else null }
         val rise = remember { androidx.compose.animation.core.Animatable(if (fadeIn) 0f else 1f) }
         val soft = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
         val leaving = fadeIn && LocalLeaving.current
@@ -295,9 +297,10 @@ fun PageWindow(
             Modifier.fillMaxSize().graphicsLayer {
                 // in: 1.03 down to 1; out (Back): 1 up to 1.03; under another page: 1 down to 0.97
                 val r = rise.value
-                val sc = (1.03f - 0.03f * r) * (1f - 0.03f * recede)
+                val sc = (if (origin != null) 0.9f + 0.1f * r else 1.03f - 0.03f * r) * (1f - 0.03f * recede)
                 scaleX = sc
                 scaleY = sc
+                if (origin != null && size.width > 0f) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(origin.x / size.width, origin.y / size.height)
             }.onFocusChanged { hasFocus = it.hasFocus }.holdBackForMenu()) { content() }
         // (the clock stays still over the page as it fades in and out: it's the one under it, in the same place)
         if (clock) Box(Modifier.fillMaxSize()) { LumenClock(Modifier.align(Alignment.TopEnd)) }

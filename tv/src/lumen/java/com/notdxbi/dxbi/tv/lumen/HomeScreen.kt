@@ -531,7 +531,7 @@ private fun RevealFromSkeleton(index: Int, chosen: Boolean, settled: Boolean, ar
         )
         // (faded without a layer of its own: a layer is the size of the card at rest, and the lifted card is larger, so its sides were
         // cut off while it faded and came back when it finished)
-        Box(Modifier.graphicsLayer { alpha = shown.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) { content() }
+        Box(Modifier.graphicsLayer { alpha = shown.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; if (!chosen) { val s = 1.04f - 0.04f * shown.value; scaleX = s; scaleY = s } }) { content() }
     }
 }
 
