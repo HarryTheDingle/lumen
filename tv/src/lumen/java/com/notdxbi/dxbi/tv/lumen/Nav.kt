@@ -501,17 +501,21 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         )
                     },
             ) {
+            val menuGlide = rememberGlide()
+            androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides menuGlide) {
             Column(
                 Modifier
                     .graphicsLayer { alpha = ((t - 0.3f) / 0.45f).coerceIn(0f, 1f) }
+                    .glideGroup(menuGlide)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // who's watching: OK opens the profiles
                 Surface(
                     onClick = { close(); nav.push(Page.Profiles) },
+                    modifier = Modifier.glideChild(Dx.FocusRow),
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.Black),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -536,12 +540,12 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             nav.tab = t
                             close()
                         },
-                        modifier = Modifier.fillMaxWidth().then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
+                        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
                         shape = ClickableSurfaceDefaults.shape(shape),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                             contentColor = Color.White,
-                            focusedContainerColor = Color.White,
+                            focusedContainerColor = Color.Transparent,
                             focusedContentColor = Color.Black,
                         ),
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
@@ -559,6 +563,7 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         close()
                     }
                 }
+            }
             }
             }
         }
@@ -627,12 +632,12 @@ fun Pill(
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
+        modifier = modifier.glideChild(Dx.FocusButton).onFocusChanged { focused = it.isFocused || it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) (tint?.copy(alpha = 0.45f) ?: Color.White.copy(alpha = 0.18f)) else Color.Transparent,
             contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
-            focusedContainerColor = Color.White,
+            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color.White,
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),

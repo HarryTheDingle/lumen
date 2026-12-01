@@ -155,12 +155,16 @@ fun TitleInfo(
         // (the same title with something changed, as when it's added to the Library, keeps its words where they are)
         contentKey = { it.id }) { info(it) }
         else info(title)
-        Row(
-            Modifier.padding(top = 18.dp).rises(enterButtons, 330).then(buttonsModifier),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = buttons,
-        )
+        // (the highlight is one pill gliding between the buttons: Glide.kt)
+        val glide = rememberGlide()
+        androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides glide) {
+            Row(
+                Modifier.padding(top = 18.dp).rises(enterButtons, 330).then(buttonsModifier).glideGroup(glide),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = buttons,
+            )
+        }
     }
     if (full) {
         val lead = episode?.let(::episodeLead)?.takeIf { episode.overview != null }
@@ -272,7 +276,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val padX by androidx.compose.animation.core.animateDpAsState(if (open) 16.dp else 10.dp, ButtonMotion.springDp, label = "pad")
     Button(
         onClick = onClick,
-        modifier = modifier.onFocusChanged {
+        modifier = modifier.glideChild(Dx.FocusButton).onFocusChanged {
             val f = it.isFocused || it.hasFocus
             focused = f
             if (f) everFocused = true
@@ -282,7 +286,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             // Apple TV's: frosted glass at rest (light enough to see on black), a soft white when the remote's on it
             containerColor = Glass.Fill,
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFFE8E8E8),
+            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
         scale = ButtonDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
@@ -366,14 +370,14 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
     val shape = RoundedCornerShape(50)
     androidx.tv.material3.Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus }
+        modifier = modifier.glideChild(if (expands) 1.04f else 1.1f).onFocusChanged { focused = it.isFocused || it.hasFocus }
             // (where it is while chosen: the box its press opens comes up by it and grows out of it)
             .then(if (focused) Modifier.onGloballyPositioned { Anchors.focused = it.boundsInWindow() } else Modifier),
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Glass.Fill,
             contentColor = tint,
-            focusedContainerColor = Color(0xFFE8E8E8),
+            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = if (expands) 1.04f else 1.1f),

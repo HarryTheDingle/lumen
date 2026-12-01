@@ -1076,9 +1076,11 @@ private fun Episodes(
         // the show's name over its seasons, as on Apple TV (the art it was on has gone by now)
         NameOverRows(title, Modifier.padding(top = NAME_TOP))
         if (seasons.size > 1) {
+            val pillGlide = rememberGlide()
+            CompositionLocalProvider(LocalGlide provides pillGlide) {
             LazyRow(
                 state = rememberShelfState(),
-                modifier = Modifier.onFocusChanged { onTabs(it.hasFocus) }.keepsSideways(left = true).onPreviewKeyEvent {
+                modifier = Modifier.glideGroup(pillGlide).onFocusChanged { onTabs(it.hasFocus) }.keepsSideways(left = true).onPreviewKeyEvent {
                     if (it.key != Key.DirectionDown || aimId == null) return@onPreviewKeyEvent false
                     if (it.type == KeyEventType.KeyDown) runCatching { aim.requestFocus() }.isSuccess else true
                 },
@@ -1092,6 +1094,7 @@ private fun Episodes(
                         scope.launch { row.scrollToItem(all.indexOfFirst { it.id == v?.id }.coerceAtLeast(0)) }
                     })
                 }
+            }
             }
         } else {
             Text(if (season == 0) "Specials" else "Season ${season ?: 1}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = Dx.Gutter))
