@@ -378,7 +378,7 @@ private fun SourceHealthRow(
                 focusedContainerColor = Color.White,
                 focusedContentColor = Color.Black,
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
         ) {
             Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove source", modifier = Modifier.size(18.dp))

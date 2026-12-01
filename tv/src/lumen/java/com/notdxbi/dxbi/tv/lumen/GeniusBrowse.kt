@@ -230,7 +230,7 @@ private fun DropdownPill(label: String, options: List<String>, chosen: Int, onCh
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -267,7 +267,7 @@ private fun DropdownPill(label: String, options: List<String>, chosen: Int, onCh
                                 containerColor = if (i == chosen) Glass.Fill else Color.Transparent, contentColor = Color.White,
                                 focusedContainerColor = Color.White, focusedContentColor = Color.Black,
                             ),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

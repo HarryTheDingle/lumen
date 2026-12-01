@@ -918,7 +918,7 @@ private fun SportTileButton(
             focusedContainerColor = Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
-        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = 1.04f),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
             border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, com.notdxbi.dxbi.tv.lumen.Glass.Edge), shape = shape),
             focusedBorder = androidx.tv.material3.Border.None,

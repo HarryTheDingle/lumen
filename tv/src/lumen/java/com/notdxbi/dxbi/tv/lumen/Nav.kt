@@ -385,7 +385,7 @@ fun ScreenTag(nav: Nav) {
                 focusedContainerColor = Color.White,
                 focusedContentColor = Color.Black,
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
         ) {
             Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
@@ -512,7 +512,7 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                     onClick = { close(); nav.push(Page.Profiles) },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (viewer != null) ProfileAvatar(viewer.name, viewer.colour, 28.dp) else Avatar(email, 28.dp)
@@ -544,7 +544,7 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             focusedContainerColor = Color.White,
                             focusedContentColor = Color.Black,
                         ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(t.icon, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -595,7 +595,7 @@ private fun LiveSubItems(nav: Nav, chosen: FocusRequester, onPicked: () -> Unit)
                         focusedContainerColor = Color.White,
                         focusedContentColor = Color.Black,
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -635,7 +635,7 @@ fun Pill(
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
         Row(
             Modifier.padding(start = if (leading != null) 8.dp else 16.dp, end = if (compact && !focused && !selected && leading != null) 8.dp else 16.dp, top = 7.dp, bottom = 7.dp)
@@ -652,58 +652,38 @@ fun Pill(
 /** One thing a menu can do */
 data class Action(val label: String, val icon: ImageVector? = null, val run: () -> Unit)
 
-/** A long-press or … menu: its things to do, in a column in the middle of the screen */
+/** A long-press or … menu: a small box that pops out of what was held (or the button), its things to do in a column */
 @Composable
 fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    // A long press opens it while OK's still held: letting go mustn't choose the first thing in it. OK
-    // counts only once it's been pressed afresh here.
-    var armed by remember { mutableStateOf(false) }
-    PageWindow(onBack = onDismiss, dim = 0.7f, fadeIn = false) {
+    val anchor = remember { Anchors.focused }
+    PopoverWindow(anchor = anchor, width = 300.dp, onDismiss = onDismiss) { dismiss ->
         FocusOnOpen(first)
-        Box(
-            Modifier.fillMaxSize().onPreviewKeyEvent {
-                val ok = it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter
-                if (!ok || armed) return@onPreviewKeyEvent false
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
-                    armed = true
-                    false
-                } else true
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier
-                    .width(380.dp)
-                    .background(Dx.Raised, RoundedCornerShape(Dx.RPanel))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(heading, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
-                actions.forEachIndexed { i, a ->
-                    val shape = RoundedCornerShape(Dx.RCard)
-                    Surface(
-                        onClick = {
-                            onDismiss()
-                            a.run()
-                        },
-                        modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                        shape = ClickableSurfaceDefaults.shape(shape),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = Color.Black,
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
-                    ) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            a.icon?.let {
-                                Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(14.dp))
-                            }
-                            Text(a.label, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(heading, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, bottom = 6.dp))
+            actions.forEachIndexed { i, a ->
+                val shape = RoundedCornerShape(Dx.RCard)
+                Surface(
+                    onClick = {
+                        dismiss()
+                        a.run()
+                    },
+                    modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    shape = ClickableSurfaceDefaults.shape(shape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        a.icon?.let {
+                            Icon(it, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
                         }
+                        Text(a.label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

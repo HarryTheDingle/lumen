@@ -196,7 +196,7 @@ fun UkFreeAppButton(
             focusedContainerColor = Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
-        scale = ButtonDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ButtonDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(1.dp, Glass.Edge), shape = shape),
             focusedBorder = Border.None,

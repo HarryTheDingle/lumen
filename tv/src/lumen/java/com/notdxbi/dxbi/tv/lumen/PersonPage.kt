@@ -126,7 +126,7 @@ fun PersonPage(stremio: Stremio, nav: Nav, page: Page.Person) {
                                         focusedContentColor = Color.White,
                                     ),
                                     border = androidx.tv.material3.ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Glass.Edge), shape = androidx.compose.foundation.shape.RoundedCornerShape(Dx.RPanel))),
-                                    scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                                    scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                                 ) {
                                     Text(
                                         bio,

@@ -60,7 +60,7 @@ internal fun LinkRow(title: String, note: String, onClick: () -> Unit) {
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         val ink = LocalContentColor.current
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

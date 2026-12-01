@@ -444,7 +444,7 @@ private fun ChannelCard(ch: CanonicalChannel, now: String?, onClick: () -> Unit,
             modifier = Modifier.size(156.dp, 88.dp),
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
             colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(
                 focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(Dx.RCard)),
             ),

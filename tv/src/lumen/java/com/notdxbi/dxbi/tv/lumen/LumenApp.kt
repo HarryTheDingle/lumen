@@ -455,7 +455,7 @@ fun Field(
                 focusedContentColor = Color.Black,
             ),
             
-            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
         ) {
             val shown = if (password) "•".repeat(value.length) else value
             androidx.compose.foundation.layout.Row(

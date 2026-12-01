@@ -4,6 +4,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -206,7 +208,7 @@ private fun Synopsis(lead: String?, body: String, onMore: () -> Unit) {
                     focusedContainerColor = Color.White,
                     focusedContentColor = Color.Black,
                 ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
             ) {
                 Text("MORE", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
@@ -283,7 +285,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             focusedContainerColor = Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
-        scale = ButtonDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ButtonDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
         border = ButtonDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(50)), focusedBorder = androidx.tv.material3.Border.None),
     ) {
         AnimatedContent(
@@ -364,7 +366,9 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
     val shape = RoundedCornerShape(50)
     androidx.tv.material3.Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
+        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus }
+            // (where it is while chosen: the box its press opens comes up by it and grows out of it)
+            .then(if (focused) Modifier.onGloballyPositioned { Anchors.focused = it.boundsInWindow() } else Modifier),
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Glass.Fill,
@@ -372,7 +376,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
             focusedContainerColor = Color(0xFFE8E8E8),
             focusedContentColor = Color.Black,
         ),
-        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = if (expands) 1.04f else 1.1f),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = if (expands) 1.04f else 1.1f),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape), focusedBorder = androidx.tv.material3.Border.None),
     ) {
         androidx.compose.foundation.layout.Row(
@@ -380,7 +384,15 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            // (+ turning into ✓ and the like: the new icon pops in on a springy scale as the old one shrinks away, not a plain swap)
+            androidx.compose.animation.AnimatedContent(
+                targetState = icon,
+                transitionSpec = {
+                    (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 400f), initialScale = 0.5f) + fadeIn(tween(120))) togetherWith
+                        (androidx.compose.animation.scaleOut(tween(100), targetScale = 0.6f) + fadeOut(tween(100)))
+                },
+                label = "round-icon",
+            ) { ic -> Icon(ic, contentDescription = label, modifier = Modifier.size(20.dp)) }
             if (expands) androidx.compose.animation.AnimatedVisibility(
                 visible = focused,
                 enter = ButtonMotion.open,

@@ -67,7 +67,7 @@ fun AskAiButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
             Text("✨  Ask AI", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -111,7 +111,7 @@ private fun Status(line: String, hint: String? = null, spinner: Boolean = false,
                 shape = ClickableSurfaceDefaults.shape(shape),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
                 border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape), focusedBorder = androidx.tv.material3.Border.None),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
             ) { Text("Retry", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) }
         }
     }

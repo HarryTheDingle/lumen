@@ -71,7 +71,7 @@ private fun Circle(onClick: () -> Unit, modifier: Modifier = Modifier, selected:
             border = if (selected) Border(BorderStroke(2.dp, Color.White.copy(alpha = 0.5f))) else Border.None,
             focusedBorder = Border(BorderStroke(4.dp, Color.White)),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRound),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRound),
     ) { content() }
 }
 

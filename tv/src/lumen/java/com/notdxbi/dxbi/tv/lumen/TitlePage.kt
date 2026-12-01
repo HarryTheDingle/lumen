@@ -4,6 +4,10 @@ package com.notdxbi.dxbi.tv.lumen
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
@@ -1231,7 +1235,7 @@ fun Person(name: String, role: String?, photo: String?, size: Dp = 96.dp, onClic
             shape = ClickableSurfaceDefaults.shape(CircleShape),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF555555), focusedContainerColor = Color(0xFF666666)),
             border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.5.dp, Color.White), shape = CircleShape)),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRound),
+            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRound),
         ) {
             var waiting by remember(photo) { mutableStateOf(photo != null) }
             var failed by remember(photo) { mutableStateOf(photo == null) }
@@ -1266,7 +1270,7 @@ private fun About(title: Title, d: Details?, facts: TitleFacts?, entry: FocusReq
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RPanel)),
             colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White.copy(alpha = 0.32f), focusedContentColor = Color.White),
             border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(Dx.RPanel))),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1345,123 +1349,144 @@ private val RatingYellow = Dx.Amber
 @Composable
 private fun ScoresSheet(name: String, reviews: Reviews, onDismiss: () -> Unit) {
     val close = remember { FocusRequester() }
-    // (opened with OK: letting go of it mustn't press Done, which has the remote, and close it at once)
-    var armed by remember { mutableStateOf(false) }
-    PageWindow(onBack = onDismiss, dim = 0.75f, fadeIn = false) {
+    val anchor = remember { Anchors.focused }
+    // (a small box by the Scores button, which it grows out of)
+    PopoverWindow(anchor = anchor, width = 330.dp, onDismiss = onDismiss) { dismiss ->
         FocusOnOpen(close)
-        Box(
-            Modifier.fillMaxSize().onPreviewKeyEvent {
-                val ok = it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter
-                if (!ok || armed) return@onPreviewKeyEvent false
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) { armed = true; false } else true
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier.width(560.dp).background(Dx.Raised, RoundedCornerShape(Dx.RPanel)).padding(horizontal = 30.dp, vertical = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                reviews.scores.forEach { sc ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Box(Modifier.width(52.dp), contentAlignment = Alignment.CenterStart) { ScoreMark(sc.source, sc.value, 24.dp) }
-                        Column(Modifier.weight(1f)) {
-                            Text(sc.name.ifEmpty { sc.source }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (sc.votes > 0) Text("${java.text.NumberFormat.getIntegerInstance().format(sc.votes)} votes", style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Dx.Muted, fontFeatureSettings = "tnum"))
-                        }
-                        Text(sc.value, style = androidx.compose.ui.text.TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFeatureSettings = "tnum"))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            reviews.scores.forEach { sc ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterStart) { ScoreMark(sc.source, sc.value, 22.dp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(sc.name.ifEmpty { sc.source }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sc.votes > 0) Text("${java.text.NumberFormat.getIntegerInstance().format(sc.votes)} votes", style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = Dx.Muted, fontFeatureSettings = "tnum"))
                     }
+                    Text(sc.value, style = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFeatureSettings = "tnum"))
                 }
-                reviews.scoresFrom?.let { Text("Scores from $it", fontSize = 12.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Surface(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).focusRequester(close),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
-                ) { Text("Done", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 26.dp, vertical = 9.dp)) }
             }
+            reviews.scoresFrom?.let { Text("Scores from $it", fontSize = 11.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Surface(
+                onClick = dismiss,
+                modifier = Modifier.align(Alignment.CenterHorizontally).focusRequester(close),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
+            ) { Text("Done", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 7.dp)) }
         }
     }
 }
+
+/** Stars and slider: the Rate card (5 stars filling in half steps over a track with a thumb; left and right move it, OK rates) */
+private const val STAR_PATH = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"
 
 @Composable
 private fun RatingSheet(name: String, current: Int?, onDismiss: () -> Unit, onRate: (Int?) -> Unit) {
     val tiers = mapOf(10 to "Masterpiece", 9 to "Outstanding", 8 to "Great", 7 to "Good", 6 to "Decent", 5 to "Average", 4 to "Mediocre", 3 to "Bad", 2 to "Terrible", 1 to "Unwatchable")
     val start = remember { FocusRequester() }
-    // the score the remote's on, shown big as it moves (what OK would give)
-    var showing by remember { mutableStateOf(current) }
-    var armed by remember { mutableStateOf(false) }
-    PageWindow(onBack = onDismiss, dim = 0.75f, fadeIn = false) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val anchor = remember { Anchors.focused }
+    var score by remember { mutableStateOf(current ?: 5) }
+    // (one spring value drives the stars, the thumb and the number, so they all move as one)
+    val v = remember { androidx.compose.animation.core.Animatable((current ?: 5).toFloat()) }
+    val yellow = remember { androidx.compose.animation.core.Animatable(0f) }
+    var sliderFocused by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(score) { v.animateTo(score.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 380f)) }
+    val shown by remember { androidx.compose.runtime.derivedStateOf { v.value.roundToInt().coerceIn(1, 10) } }
+    val starPath = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(STAR_PATH).toPath() }
+    var dismissCard: (() -> Unit)? = null
+    fun rate(s: Int?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            // (a yellow flash on what was chosen, then the card folds back into the button)
+            if (s != null) { yellow.animateTo(1f, tween(200)); kotlinx.coroutines.delay(300) }
+            onRate(s)
+            dismissCard?.invoke()
+        }
+    }
+    PopoverWindow(
+        anchor = anchor, width = 360.dp, onDismiss = onDismiss,
+        onKey = { e ->
+            val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            when {
+                !sliderFocused -> false
+                ok -> { if (e.type == KeyEventType.KeyUp) rate(score); true }
+                e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight -> { if (!busy) score = (score + 1).coerceAtMost(10); true }
+                e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft -> { if (!busy) score = (score - 1).coerceAtLeast(1); true }
+                else -> false
+            }
+        },
+    ) { dismiss ->
+        dismissCard = dismiss
         FocusOnOpen(start)
-        Box(
-            Modifier.fillMaxSize().onPreviewKeyEvent {
-                // (opened with OK held: letting go mustn't rate)
-                val ok = it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter
-                if (!ok || armed) return@onPreviewKeyEvent false
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) { armed = true; false } else true
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier.width(520.dp).background(Dx.Raised, RoundedCornerShape(Dx.RPanel)).padding(horizontal = 28.dp, vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Text("Rate $name", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.height(96.dp), verticalArrangement = Arrangement.Center) {
-                    val n = showing
-                    if (n != null) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("$n", style = androidx.compose.ui.text.TextStyle(fontSize = 54.sp, fontWeight = FontWeight.Bold, color = RatingYellow, fontFeatureSettings = "tnum"))
-                            Text("/10", style = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Dx.Muted, fontFeatureSettings = "tnum"), modifier = Modifier.padding(bottom = 10.dp, start = 4.dp))
-                        }
-                        Text(tiers[n].orEmpty(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    } else {
-                        Text("Not Rated", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Dx.Muted)
-                    }
-                }
-                listOf(1..5, 6..10).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { score ->
-                            val mine = score == current
-                            Surface(
-                                onClick = { onRate(score); onDismiss() },
-                                modifier = Modifier.size(width = 80.dp, height = 52.dp)
-                                    .then(if (score == (current ?: 5)) Modifier.focusRequester(start) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) showing = score },
-                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
-                                colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = if (mine) RatingYellow else Color.White.copy(alpha = 0.12f),
-                                    contentColor = if (mine) Color.Black else Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black,
-                                ),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("$score", style = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, fontFeatureSettings = "tnum"))
-                                }
+        val amber = RatingYellow
+        fun tint(): Color = androidx.compose.ui.graphics.lerp(Color.White, amber, yellow.value)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                // the stars: each fills as the value passes it (half a star is a point), the one it's on lifting a little
+                Box(
+                    Modifier.size(width = 170.dp, height = 30.dp).drawBehind {
+                        val s = size.height
+                        val g = 5.dp.toPx()
+                        for (i in 0 until 5) {
+                            val f = ((v.value - 2 * i) / 2f).coerceIn(0f, 1f)
+                            val bump = 1f + 0.12f * (1f - (kotlin.math.abs(v.value - (2 * i + 1)) / 1.5f).coerceIn(0f, 1f))
+                            val k = s / 24f * bump
+                            withTransform({
+                                translate(i * (s + g) + s / 2f, s / 2f)
+                                scale(k, k, androidx.compose.ui.geometry.Offset.Zero)
+                                translate(-12f, -12f)
+                            }) {
+                                drawPath(starPath, Color.White.copy(alpha = 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f))
+                                clipRect(0f, 0f, 24f * f, 24f) { drawPath(starPath, tint()) }
                             }
                         }
-                    }
+                    },
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append("$shown")
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 13.sp, color = Dx.Muted, fontWeight = FontWeight.SemiBold))
+                            append("/10")
+                            pop()
+                        },
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = tint(), fontFeatureSettings = "tnum"),
+                    )
+                    Text(tiers[shown].orEmpty(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Dx.Muted)
                 }
-                if (current != null) {
-                    Surface(
-                        onClick = { onRate(null); onDismiss() },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = Dx.Danger,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = Color(0xFFD70015),
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
-                        modifier = Modifier.onFocusChanged { if (it.isFocused) showing = null },
-                    ) {
-                        Text("Remove rating", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-                    }
-                }
+            }
+            // the slider: a track filling to a thumb, which is what the remote is on
+            Box(
+                Modifier.fillMaxWidth().height(34.dp)
+                    .focusRequester(start)
+                    .onFocusChanged { sliderFocused = it.isFocused }
+                    .focusable()
+                    .drawBehind {
+                        val r = 14.dp.toPx()
+                        val trackH = 10.dp.toPx()
+                        val cy = size.height / 2f
+                        val x = r + (size.width - 2 * r) * ((v.value - 1f) / 9f)
+                        drawRoundRect(Color.White.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, cy - trackH / 2f), androidx.compose.ui.geometry.Size(size.width, trackH), androidx.compose.ui.geometry.CornerRadius(trackH / 2f))
+                        drawRoundRect(tint(), androidx.compose.ui.geometry.Offset(0f, cy - trackH / 2f), androidx.compose.ui.geometry.Size(x, trackH), androidx.compose.ui.geometry.CornerRadius(trackH / 2f))
+                        drawCircle(Color.Black.copy(alpha = 0.3f), r + 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, cy + 1.dp.toPx()))
+                        drawCircle(tint(), r, androidx.compose.ui.geometry.Offset(x, cy))
+                    },
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Unwatchable", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Dx.Muted)
+                Text("Masterpiece", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Dx.Muted)
+            }
+            if (current != null) {
+                Surface(
+                    onClick = { rate(null) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Dx.Danger, focusedContainerColor = Color.White, focusedContentColor = Color(0xFFD70015)),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
+                ) { Text("Remove rating", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
             }
         }
     }

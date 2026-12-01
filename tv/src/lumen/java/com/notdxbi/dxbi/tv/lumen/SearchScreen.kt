@@ -254,7 +254,7 @@ internal fun MicButton(listening: Boolean, onClick: () -> Unit, modifier: Modifi
             focusedContentColor = Color.Black,
         ),
         border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = androidx.compose.foundation.shape.CircleShape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRound),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRound),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Mic, contentDescription = if (listening) "Stop listening" else "Search by voice", modifier = Modifier.size(24.dp))
@@ -314,7 +314,7 @@ private fun KeyButton(label: String, modifier: Modifier, selected: Boolean = fal
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRound),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRound),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (icon) Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Delete", modifier = Modifier.size(20.dp))
@@ -400,7 +400,7 @@ private fun Suggestion(text: String, typed: String, onFocus: () -> Unit, onClick
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -433,7 +433,7 @@ private fun TabPill(name: String, chosen: Boolean, onFocus: () -> Unit, modifier
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
     }
@@ -455,7 +455,7 @@ private fun ResultTile(t: Title, modifier: Modifier = Modifier, onClick: () -> U
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = androidx.tv.material3.Glow(Color.White.copy(alpha = 0.22f), 10.dp),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusButton),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
         Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Art(t.art, Modifier.width(48.dp).height(72.dp).clip(RoundedCornerShape(Dx.RSmall)))

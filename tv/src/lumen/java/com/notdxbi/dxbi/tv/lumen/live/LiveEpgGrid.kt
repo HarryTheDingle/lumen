@@ -1498,7 +1498,7 @@ private fun StreamFeedPickerDialog(
                                 focusedContainerColor = Color.White,
                                 focusedContentColor = Color.Black,
                             ),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                            scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                         ) {
                             val ink = LocalContentColor.current
                             Row(
@@ -1610,7 +1610,7 @@ internal fun CatchupModal(
                                     focusedContainerColor = Color.White,
                                     focusedContentColor = Color.Black,
                                 ),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                             ) {
                                 val ink = LocalContentColor.current
                                 Row(
@@ -1705,7 +1705,7 @@ private fun FilterRail(
                         focusedContainerColor = Color.White,
                         focusedContentColor = Color.Black,
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = 1.03f),
                 ) {
                     Row(
                         Modifier.fillMaxSize().padding(horizontal = 16.dp),

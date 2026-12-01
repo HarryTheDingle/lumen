@@ -155,7 +155,7 @@ internal fun AddSportsTeamDialog(
                                         focusedContainerColor = Color.White,
                                         focusedContentColor = Color.Black,
                                     ),
-                                    scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                                 ) {
                                     val ink = LocalContentColor.current
                                     Row(

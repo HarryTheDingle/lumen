@@ -208,7 +208,7 @@ private fun DayCell(n: Int, isToday: Boolean, past: Boolean, items: List<Entry>,
             focusedContainerColor = Color.White.copy(alpha = 0.22f),
         ),
         border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(Dx.RCard))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         Box(Modifier.fillMaxSize().padding(5.dp)) {
             Box(
@@ -257,7 +257,7 @@ private fun DayList(day: Long, today: Long, items: List<Entry>, loading: Boolean
                         containerColor = Color.White.copy(alpha = 0.05f), contentColor = Color.White,
                         focusedContainerColor = Color.White, focusedContentColor = Color.Black,
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                    scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Art(e.poster, Modifier.width(36.dp).height(54.dp).clip(RoundedCornerShape(Dx.RSmall)))

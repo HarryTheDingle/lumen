@@ -637,7 +637,7 @@ private fun ChannelStrip(
                     focusedContainerColor = Color.White,
                     focusedContentColor = Color.Black,
                 ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
             ) {
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(22.dp), tint = LocalContentColor.current)
@@ -1255,7 +1255,7 @@ private fun FeedsPanel(
                             focusedContainerColor = Color.White,
                             focusedContentColor = Color.Black,
                         ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+                        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                     ) {
                         Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
                             Icon(
@@ -1533,7 +1533,7 @@ private fun PanelActionPill(
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         Text(
             text = label,
@@ -1563,7 +1563,7 @@ private fun PanelRow(
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         val ink = LocalContentColor.current
         Row(

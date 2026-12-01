@@ -164,6 +164,7 @@ fun FocusCard(
                     // (the column the remote is in: a row that isn't built yet puts its stop there, so going down keeps it)
                     FocusColumn.x = at.x + it.size.width / 2f
                     CardOrigin.x = at.x + it.size.width / 2f
+                    Anchors.focused = androidx.compose.ui.geometry.Rect(at, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
                     CardOrigin.y = at.y + it.size.height / 2f
                 } else Modifier)
                 .graphicsLayer {

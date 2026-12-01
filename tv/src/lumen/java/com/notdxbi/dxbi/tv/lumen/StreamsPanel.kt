@@ -185,7 +185,7 @@ private fun Best(best: StreamOption, sameAsLastTime: Boolean, modifier: Modifier
             focusedContentColor = Color.Black,
         ),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border.None),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(Icons.Filled.PlayArrow, contentDescription = "Play", modifier = Modifier.size(30.dp))
@@ -223,7 +223,7 @@ private fun StreamRow(s: StreamOption, picked: Boolean, modifier: Modifier, onCl
             border = if (picked) Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)), shape = shape) else Border.None,
             focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = shape),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = Dx.FocusRow),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
