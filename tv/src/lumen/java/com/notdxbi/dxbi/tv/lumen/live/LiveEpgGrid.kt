@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
+import com.notdxbi.dxbi.tv.lumen.glideChild
+import com.notdxbi.dxbi.tv.lumen.glideInk
 import com.notdxbi.dxbi.tv.lumen.centredWhenFocused
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.widget.Toast
@@ -1481,7 +1483,9 @@ private fun StreamFeedPickerDialog(
                     Text("${channel.name} · Feeds", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Pill(text = "Close", selected = false, onClick = onClose)
                 }
+                com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
                 LazyColumn(
+                    modifier = group,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 ) {
@@ -1490,19 +1494,20 @@ private fun StreamFeedPickerDialog(
                             onClick = { onSelect(stream) },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() })
                                 .then(if (idx == 0) Modifier.focusRequester(firstFocus) else Modifier),
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = LivePalette.GlassFill,
                                 contentColor = Color.White,
-                                focusedContainerColor = Color.White,
-                                focusedContentColor = Color.Black,
+                                focusedContainerColor = LivePalette.GlassFill,
+                                focusedContentColor = Color.White,
                             ),
                             scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                         ) {
                             val ink = LocalContentColor.current
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                modifier = Modifier.glideInk().then(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1520,6 +1525,7 @@ private fun StreamFeedPickerDialog(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -1593,7 +1599,9 @@ internal fun CatchupModal(
                         color = Dx.Muted,
                     )
                 } else {
+                    com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
                     LazyColumn(
+                        modifier = group,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
@@ -1602,19 +1610,20 @@ internal fun CatchupModal(
                                 onClick = { onPlayProgramme(prog) },
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() })
                                     .then(if (idx == 0) Modifier.focusRequester(episodeFocus) else Modifier),
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
                                 colors = ClickableSurfaceDefaults.colors(
                                     containerColor = LivePalette.GlassFill,
                                     contentColor = Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black,
+                                    focusedContainerColor = LivePalette.GlassFill,
+                                    focusedContentColor = Color.White,
                                 ),
                                 scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                             ) {
                                 val ink = LocalContentColor.current
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    modifier = Modifier.glideInk().then(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
@@ -1637,6 +1646,7 @@ internal fun CatchupModal(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -1673,12 +1683,15 @@ private fun FilterRail(
         exit = fadeOut(tween(LIVE_MS, easing = Dx.Ease)),
         modifier = modifier,
     ) {
+        com.notdxbi.dxbi.tv.lumen.GlideScope(dampingRatio = 0.9f, stiffness = 420f) { group ->
         Column(
             modifier = Modifier
                 // (scrolls if a short screen still can't fit them all: the chosen one is brought into view)
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(start = 40.dp, top = 4.dp, bottom = 24.dp)
-                .width(180.dp),
+                .width(180.dp)
+                // (one white shape glides from filter to filter, as the side menu)
+                .then(group),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Show", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Dx.Muted, modifier = Modifier.padding(start = 16.dp, bottom = 2.dp))
@@ -1688,6 +1701,7 @@ private fun FilterRail(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(40.dp)
+                        .then(Modifier.glideChild(1.03f))
                         .focusRequester(requesters.getValue(f))
                         .onPreviewKeyEvent { ev ->
                             if (ev.type != KeyEventType.KeyDown) false
@@ -1702,13 +1716,13 @@ private fun FilterRail(
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (f == active) Color.White.copy(alpha = 0.16f) else Color.Transparent,
                         contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black,
+                        focusedContainerColor = if (f == active) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+                        focusedContentColor = Color.White,
                     ),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = 1.03f),
                 ) {
                     Row(
-                        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        Modifier.fillMaxSize().glideInk().padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -1717,6 +1731,7 @@ private fun FilterRail(
                     }
                 }
             }
+        }
         }
     }
 }

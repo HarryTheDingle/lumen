@@ -216,3 +216,19 @@ fun Modifier.glideInk(): Modifier {
             }
         }
 }
+
+/**
+ * Gives [content] a glide of its own: put the modifier it's handed on the row or column holding the buttons (after any
+ * background, so the white is drawn over that and under the buttons). The side menu uses spring(0.9, 420), as the mock-up.
+ */
+@Composable
+fun GlideScope(dampingRatio: Float = 0.85f, stiffness: Float = 380f, content: @Composable (group: Modifier) -> Unit) {
+    val g = rememberGlide()
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides g) {
+        content(Modifier.glideGroup(g, dampingRatio, stiffness))
+    }
+}
+
+/** Whether this button is in a glide group: if so it keeps its resting look when chosen and the white moves behind it */
+@Composable
+fun glides() = LocalGlide.current != null

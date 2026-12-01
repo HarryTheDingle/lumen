@@ -211,9 +211,11 @@ private fun GeniusHeader(kind: Int, onKind: (Int) -> Unit, genre: String?, onGen
     Column(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Genius Browse", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        GlideScope { group ->
+        Row(group, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             DropdownPill(KINDS[kind], KINDS, kind) { onKind(it) }
             DropdownPill(genre ?: "All Genres", listOf("All Genres") + GENIUS_GENRES, if (genre == null) 0 else GENIUS_GENRES.indexOf(genre) + 1) { onGenre(if (it == 0) null else GENIUS_GENRES[it - 1]) }
+        }
         }
     }
 }
@@ -226,13 +228,13 @@ private fun DropdownPill(label: String, options: List<String>, chosen: Int, onCh
     val shape = RoundedCornerShape(50)
     Surface(
         onClick = { open = true },
-        modifier = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() },
+        modifier = Modifier.glideChild(Dx.FocusButton).onGloballyPositioned { bounds = it.boundsInWindow() },
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Glass.Fill, focusedContentColor = Color.White),
         border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape)),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.glideInk().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))

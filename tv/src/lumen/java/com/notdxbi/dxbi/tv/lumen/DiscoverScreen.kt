@@ -179,7 +179,8 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
                 item(key = "top") { ScreenTag(nav) }
                 item(key = "services") {
                     // (each service its icon until the remote's on it: the whole row fits across the screen)
-                    Row(Modifier.padding(horizontal = Dx.Gutter, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlideScope { group ->
+                    Row(Modifier.padding(horizontal = Dx.Gutter, vertical = 6.dp).then(group), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill("For You", selected = forYou, onClick = { choose("") }, compact = true, modifier = if (forYou) Modifier.focusRequester(chosenPill) else Modifier, leading = {
                             Image(painterResource(com.notdxbi.dxbi.tv.R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(24.dp).clip(RoundedCornerShape(Dx.RCard)))
                         })
@@ -189,6 +190,7 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
                             })
                         }
                         if (loadedFor != selected && loadedFor != null) Text("Loading titles…", fontSize = 14.sp, color = Dx.Muted, modifier = Modifier.padding(start = 8.dp))
+                    }
                     }
                 }
                 // For You: what's on the page, each a press away (so the Genres, Franchises and digital rows are found)

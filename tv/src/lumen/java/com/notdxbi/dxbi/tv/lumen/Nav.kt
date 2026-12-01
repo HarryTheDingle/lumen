@@ -596,19 +596,21 @@ private fun LiveSubItems(nav: Nav, chosen: FocusRequester, onPicked: () -> Unit)
         ) {
             items.forEach { (section, label, icon) ->
                 val on = nav.liveSection == section
+                // (part of the side menu's glide: the white slides down into them from Live TV and back)
+                val g = glides()
                 Surface(
                     onClick = { nav.liveSection = section; onPicked() },
-                    modifier = Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(chosen) else Modifier),
+                    modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).then(if (on) Modifier.focusRequester(chosen) else Modifier),
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                         contentColor = Color.White.copy(alpha = if (on) 1f else 0.75f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black,
+                        focusedContainerColor = if (g) (if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent) else Color.White,
+                        focusedContentColor = if (g) Color.White else Color.Black,
                     ),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -671,7 +673,8 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
     val anchor = remember { Anchors.focused }
     PopoverWindow(anchor = anchor, width = 300.dp, onDismiss = onDismiss) { dismiss ->
         FocusOnOpen(first)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        GlideScope { group ->
+        Column(group, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(heading, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, bottom = 6.dp))
             actions.forEachIndexed { i, a ->
                 val shape = RoundedCornerShape(Dx.RCard)
@@ -680,17 +683,17 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
                         dismiss()
                         a.run()
                     },
-                    modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() }).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black,
+                        focusedContainerColor = Color.Transparent,
+                        focusedContentColor = Color.White,
                     ),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         a.icon?.let {
                             Icon(it, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
@@ -699,6 +702,7 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }
