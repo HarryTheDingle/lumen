@@ -324,6 +324,27 @@ object Tmdb {
         }
     }
 
+    private val summaries = java.util.concurrent.ConcurrentHashMap<String, Title>()
+
+    /**
+     * What a title is, from TMDB, for a billboard whose title came without it (Continue Watching's don't keep it): its
+     * overview, genres and year, on a Title with just those set. null when TMDB hasn't it
+     */
+    suspend fun summary(imdb: String, typeHint: String? = null): Title? {
+        summaries[imdb]?.let { return it }
+        val (k, id) = find(imdb, typeHint) ?: return null
+        val j = get("/$k/$id") ?: return null
+        val date = j.str(if (k == "tv") "first_air_date" else "release_date")
+        val t = Title(
+            id = imdb, type = if (k == "tv") "series" else "movie", name = j.str(if (k == "tv") "name" else "title") ?: "",
+            year = date?.take(4),
+            genres = j.optJSONArray("genres").objects().mapNotNull { it.str("name") }.take(3),
+            description = j.str("overview"),
+        )
+        summaries[imdb] = t
+        return t
+    }
+
     /**
      * A series' episodes as TMDB has them, for the seasons asked: "season:episode" → {title, thumbnail, overview}, for a
      * show whose addon gives only "Episode 1", "Episode 2" and the show's own picture. Empty when TMDB hasn't it

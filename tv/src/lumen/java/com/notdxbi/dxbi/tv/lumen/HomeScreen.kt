@@ -222,7 +222,9 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
         .sortedBy { it.id in upcoming }
     val newFilms = myList.flatMap { it.items }.filter { it.type == "movie" && Labels.known[it.id] == "New Movie" && !it.watched }
     val newOnes = (newEpisodes + newFilms).distinctBy { it.id }.take(4)
-    val billboard = remember(continueWatching, described, suggestions, allPicks, newOnes) {
+    var extras by remember { mutableStateOf<Map<String, Title>>(emptyMap()) }
+    var episodeStories by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+        val billboard = remember(continueWatching, described, suggestions, allPicks, newOnes) {
         val watchingIds = continueWatching.map { it.title.id }.toSet()
         val pickRows = allPicks.map { it.items }
         val pool = buildList {
@@ -237,8 +239,41 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
         val lead = newOnes.map { stremio.filledIn(it) }
         (lead + mixed.filter { m -> lead.none { it.id == m.id } }).take(10).ifEmpty { continueWatching.take(5).map { stremio.filledIn(it.title) } }
     }
+        // (always something to read under the logo: what it's about, its genres and year, from TMDB where the title came without
+        // them, as Continue Watching's do; for a show they're part way through, the next episode's own story)
+        .map { t ->
+            val e = extras[t.id]
+            t.copy(
+                description = episodeStories[t.id] ?: t.description ?: e?.description,
+                genres = t.genres.ifEmpty { e?.genres.orEmpty() },
+                year = t.year ?: e?.year,
+            )
+        }
         // (in the Library: what was just chosen, else what the Library's own list has: Continue Watching's titles don't carry it)
         .map { t -> t.copy(inLibrary = listMarks[t.id] ?: (t.inLibrary || myList.any { r -> r.items.any { it.id == t.id } })) }
+    // the billboard's missing words, looked up once each (TMDB, kept for the session)
+    LaunchedEffect(billboard.map { it.id }) {
+        for (t in billboard) {
+            if (!t.id.startsWith("tt")) continue
+            if (t.id !in extras && (t.description.isNullOrBlank() || t.genres.isEmpty() || t.year == null)) {
+                Tmdb.summary(t.id, t.type)?.let { extras = extras + (t.id to it) }
+            }
+        }
+    }
+    LaunchedEffect(continueWatching.map { it.title.id to it.videoId }) {
+        val found = HashMap<String, String>()
+        for (item in continueWatching.take(8)) {
+            if (item.title.type == "movie") continue
+            val parts = item.videoId?.split(":")?.takeIf { it.size >= 3 } ?: continue
+            val season = parts[1].toIntOrNull() ?: continue
+            val ep = parts[2].toIntOrNull() ?: continue
+            val e = Tmdb.episodes(item.title.id, listOf(season))["$season:$ep"] ?: continue
+            val story = e.optString("overview").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            val name = e.optString("title").takeIf { it.isNotBlank() && it != "null" && !it.startsWith("Episode ") }
+            found[item.title.id] = if (name != null) "$name: $story" else story
+        }
+        episodeStories = found
+    }
     // (an upcoming episode can't be played yet: Play is Episodes, opening the show's page)
     val labels = playLabels(continueWatching) + upcoming.keys.associateWith { "Episodes" }
     val statuses = statusLines(continueWatching, airing) + continueWatching.filter { it.title.id in upcoming }.associate { item ->
