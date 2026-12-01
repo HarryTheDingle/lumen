@@ -198,7 +198,28 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     LaunchedEffect(continueWatching, myList) {
         (continueWatching.map { it.title.id } + myList.flatMap { r -> r.items.map { it.id } }).distinct().forEach { Labels.want(it) }
     }
+    // (a show whose next episode for them hasn't aired yet, as Rivals with tomorrow's: "Upcoming Episode", and when, not
+    // "New Episode", which only means one aired in the last week; by the server's TMDB dates for the show)
+    var upcoming by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(continueWatching.map { it.title.id to it.videoId }) {
+        val found = HashMap<String, String>()
+        for (item in continueWatching.take(8)) {
+            if (item.title.type == "movie") continue
+            val parts = item.videoId?.split(":")?.takeIf { it.size >= 3 } ?: continue
+            val s = parts[1].toIntOrNull() ?: continue
+            val e = parts[2].toIntOrNull() ?: continue
+            val next = Labels.facts(item.title.id)?.optJSONObject("next") ?: continue
+            val date = next.optString("date").takeIf { it.length >= 10 } ?: continue
+            val ns = next.optInt("s"); val ne = next.optInt("e")
+            val notAired = runCatching { java.time.LocalDate.parse(date.take(10)).isAfter(java.time.LocalDate.now()) }.getOrDefault(false)
+            // (theirs is the next one to air, or later)
+            if (notAired && (s > ns || (s == ns && e >= ne))) found[item.title.id] = airDay(date.take(10))
+        }
+        upcoming = found
+        android.util.Log.i("lumen-billboard", "upcoming: $found")
+    }
     val newEpisodes = continueWatching.map { it.title }.filter { it.type != "movie" && Labels.known[it.id] in NewForShows }
+        .sortedBy { it.id in upcoming }
     val newFilms = myList.flatMap { it.items }.filter { it.type == "movie" && Labels.known[it.id] == "New Movie" && !it.watched }
     val newOnes = (newEpisodes + newFilms).distinctBy { it.id }.take(4)
     val billboard = remember(continueWatching, described, suggestions, allPicks, newOnes) {
@@ -218,8 +239,11 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     }
         // (in the Library: what was just chosen, else what the Library's own list has: Continue Watching's titles don't carry it)
         .map { t -> t.copy(inLibrary = listMarks[t.id] ?: (t.inLibrary || myList.any { r -> r.items.any { it.id == t.id } })) }
-    val labels = playLabels(continueWatching)
-    val statuses = statusLines(continueWatching, airing)
+    // (an upcoming episode can't be played yet: Play is Episodes, opening the show's page)
+    val labels = playLabels(continueWatching) + upcoming.keys.associateWith { "Episodes" }
+    val statuses = statusLines(continueWatching, airing) + continueWatching.filter { it.title.id in upcoming }.associate { item ->
+        item.title.id to listOfNotNull(episodeLabel(item.videoId), upcoming[item.title.id]).joinToString(" · ")
+    }
 
     val list = nav.homeList
     // Apple TV keeps the row the remote is in in the middle of the screen as it moves down the page; on the billboard
@@ -296,7 +320,8 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                 Box {
                     if (billboard.isNotEmpty()) {
                         Billboard(
-                            billboard, labels, statuses, height = screen * 0.8f, focus = top, stremio = stremio, onOpen = onOpen, onPlay = onPlay,
+                            billboard, labels, statuses, height = screen * 0.8f, focus = top, stremio = stremio, onOpen = onOpen, onPlay = { t -> if (t.id in upcoming) onOpen(t) else onPlay(t) },
+                            upcoming = upcoming.keys,
                             onShowing = { showing = it },
                             // (trailers fade in on a title's page only, not on Home)
                             trailerAllowed = false,
@@ -591,6 +616,8 @@ private fun Billboard(
     scroll: () -> Float,
     /** The picture's height: the whole screen's, so it runs on under the rows below the words (which sit [height] down) */
     artHeight: androidx.compose.ui.unit.Dp,
+    /** Shows whose next episode for them hasn't aired: tagged Upcoming Episode */
+    upcoming: Set<String> = emptySet(),
     /** The row under it is there to move down to */
     canGoDown: () -> Boolean = { true },
 ) {
@@ -756,7 +783,7 @@ private fun Billboard(
             modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f),
             animated = true,
             // (what's new for them says so over its logo, as Apple TV's "New Episode")
-            tag = Labels.known[current.id]?.takeIf { it in NewForShows || it == "New Movie" },
+            tag = if (current.id in upcoming) "Upcoming Episode" else Labels.known[current.id]?.takeIf { it in NewForShows || it == "New Movie" },
             status = { statuses[it.id] },
             buttonsModifier = Modifier
                 .onFocusChanged {
@@ -868,6 +895,18 @@ fun settle(distance: Float, containerSize: Float): Float = if (kotlin.math.abs(d
 
 
 private val BillboardEase = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.0f, 0.12f, 1f)
+/** "Today", "Tomorrow", the weekday within the week, else "2 Dec": when an episode airs */
+private fun airDay(date: String): String = runCatching {
+    val d = java.time.LocalDate.parse(date)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), d)
+    when {
+        days <= 0L -> "Today"
+        days == 1L -> "Tomorrow"
+        days < 7L -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+        else -> "${d.dayOfMonth} ${d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}"
+    }
+}.getOrDefault(date)
+
 /** The labels that mean a show they're watching has something new to watch */
 private val NewForShows = setOf("New Episode", "New Season")
 
