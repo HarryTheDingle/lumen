@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen TV popover mock-ups</title>
+<style>
+  :root { --bg:#000; --line:rgba(255,255,255,.10); --text:#f5f5f7; --muted:#8e8e93; --yellow:#ffd60a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; letter-spacing:-.02em; margin: 0 0 6px; }
+  .lede { color:var(--muted); max-width: 72ch; margin: 0 0 36px; }
+  .demo { border-top:1px solid var(--line); padding: 28px 0 8px; margin-bottom: 8px; }
+  .demo h2 { font-size: 20px; margin: 0 0 4px; letter-spacing:-.01em; }
+  .demo p { margin: 0 0 14px; color:var(--muted); max-width: 80ch; font-size: 14px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:#1c1c1e; border-radius:999px; padding:3px; }
+  .seg button { all:unset; cursor:pointer; padding:6px 16px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:#000; }
+  .replay { all:unset; cursor:pointer; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; background:#1c1c1e; }
+  .tag { font-size:12px; color:var(--muted); margin-left:auto; }
+  .stage { position:relative; width:100%; height:380px; background:#000; border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .spec { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color:#a1a1a6; margin-top:10px; }
+  .badge { position:absolute; top:10px; left:12px; z-index:60; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:#fff; padding:3px 9px; border-radius:999px; opacity:.9; }
+  /* the page behind the popups */
+  .mock { position:absolute; inset:0; }
+  .mock .t { position:absolute; left:6%; bottom:34%; font-weight:800; font-size:34px; letter-spacing:.05em; }
+  .mock .m { position:absolute; left:6%; bottom:26%; font-size:13px; color:#d0d0d5; }
+  .mock .bs { position:absolute; left:6%; bottom:10%; display:flex; gap:12px; }
+  .mb { height:44px; min-width:44px; border-radius:22px; background:rgba(255,255,255,.16); display:flex; align-items:center; justify-content:center; padding:0 18px; font-weight:700; font-size:15px; }
+  .mb.w { background:#fff; color:#000; }
+  .scrim { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; z-index:10; }
+  /* panels */
+  .panel { position:relative; z-index:20; width:min(440px,88%); border-radius:22px; padding:22px 24px; background:#1c1c1e; }
+  .panel.glass { background:rgba(46,46,50,.62); -webkit-backdrop-filter:blur(34px) saturate(170%); backdrop-filter:blur(34px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 24px 60px rgba(0,0,0,.5); }
+  .panel h3 { margin:0 0 12px; font-size:17px; font-weight:600; }
+  .sr { display:flex; align-items:center; gap:14px; padding:7px 0; }
+  .mk { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#000; }
+  .sr .nm { flex:1; font-weight:600; font-size:15px; } .sr .nm small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .sr .vl { font-weight:700; font-size:24px; font-variant-numeric:tabular-nums; }
+  .done { display:block; margin:14px auto 0; padding:8px 28px; border-radius:999px; background:#fff; color:#000; font-weight:700; font-size:15px; width:max-content; }
+  .fsel { position:absolute; z-index:1; background:#fff; pointer-events:none; }
+  .grid { position:relative; display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .gb { position:relative; z-index:2; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; }
+  .numbox { position:relative; height:96px; margin-bottom:12px; }
+  .numbox .n { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; font-size:54px; color:var(--yellow); font-variant-numeric:tabular-nums; line-height:1; }
+  .numbox .n small { font-size:22px; color:var(--muted); font-weight:600; }
+  .tier { text-align:center; font-weight:600; font-size:16px; height:1.4em; margin:-6px 0 12px; }
+  .menu { position:relative; display:flex; flex-direction:column; gap:4px; }
+  .mi { position:relative; z-index:2; padding:11px 14px; border-radius:12px; font-weight:600; font-size:16px; }
+  /* demo 3 */
+  #d3 .posters { position:absolute; inset:0; }
+  #d3 .pp { position:absolute; width:88px; height:132px; border-radius:10px; top:50%; margin-top:-66px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:20px; font-weight:800; font-size:10px; letter-spacing:.08em; }
+  /* toasts */
+  .toast { position:absolute; left:50%; bottom:22px; z-index:40; color:#fff; font-weight:600; transform:translateX(-50%); opacity:0; white-space:nowrap; }
+  .toast.old { background:rgba(50,50,50,.92); padding:10px 18px; border-radius:6px; font-size:14px; }
+  .toast.new { display:flex; gap:10px; align-items:center; padding:12px 22px 12px 16px; border-radius:999px; font-size:15px; background:rgba(60,60,64,.55); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 12px 30px rgba(0,0,0,.4); }
+  .toast svg { width:20px; height:20px; }
+  .pop { position:absolute; z-index:20; border-radius:20px; padding:18px 20px; background:#1c1c1e; width:290px; }
+  .pop.glass { background:rgba(46,46,50,.62); -webkit-backdrop-filter:blur(34px) saturate(170%); backdrop-filter:blur(34px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.5); }
+  .pop h3 { margin:0 0 10px; font-size:16px; font-weight:600; }
+  .pop.compact .sr { padding:5px 0; gap:12px; } .pop.compact .mk { width:28px; height:28px; font-size:10px; } .pop.compact .sr .nm { font-size:14px; } .pop.compact .sr .vl { font-size:20px; }
+  .pop.compact .done { margin-top:8px; padding:6px 22px; font-size:14px; }
+  .pop.compact .numbox { height:62px; margin-bottom:4px; } .pop.compact .numbox .n { font-size:40px; flex-direction:row; align-items:baseline; justify-content:center; gap:4px; } .pop.compact .numbox .n small { font-size:16px; }
+  .pop.compact .tier { font-size:14px; margin:0 0 10px; } .pop.compact .gb { height:38px; font-size:15px; border-radius:10px; }
+  .pop.compact .mi { padding:10px 12px; font-size:15px; }
+  .pop.bubble { display:flex; gap:8px; align-items:center; width:auto; padding:9px 16px 9px 12px; border-radius:999px; font-weight:600; font-size:14px; white-space:nowrap; }
+  .pop.bubble svg { width:18px; height:18px; }
+  .stage { height:400px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumen TV: small popovers instead of full-screen boxes</h1>
+  <p class="lede">Today a Scores, Rate or long-press box takes over the screen: everything dims to 75% and a big panel sits in the middle. <b>Proposed</b> keeps you on the page. Each box is small, sits right by the thing that opened it, and pops out of it; the page only dips slightly. Compose-wise this is a <code>Popup</code> anchored to the button or card instead of a full-screen window, so the focus never leaves the page's own screen.</p>
+
+  <section class="demo" id="d1">
+    <h2>1 · Scores</h2>
+    <p>Current: the whole screen dims and a wide panel appears in the centre. Proposed: a compact frosted card pops up above the ★ button, rows rising in and numbers counting up. The page behind only dips a little, and Back (or Done) folds it back into the button.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: medium (a small frosted card is far cheaper than a full-screen one)</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div><div class="scrim"></div><div class="pop"></div></div>
+    <div class="spec">card: 290 px wide, 12 px above the button · pop: scale 0.88 → 1 from the button on spring(0.9, 300) · page: 25% dip · rows: 35 ms apart</div>
+  </section>
+
+  <section class="demo" id="d2">
+    <h2>2 · Rating</h2>
+    <p>A small card over the Rate button: the number rolls as you move, one pill glides between the scores, and choosing one drops the card back into the button, which then shows your score in yellow with a little pop.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low to medium</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div><div class="scrim"></div><div class="pop"></div></div>
+    <div class="spec">card: 290 px · number rolls on spring(1.0, 320) · pill: spring(0.85, 380) · button: yellow star pops 1.0 → 1.18 → 1.0 on spring(0.6, 400)</div>
+  </section>
+
+  <section class="demo" id="d3">
+    <h2>3 · Long-press menu on a poster</h2>
+    <p>Instead of a centred box over a dimmed screen, the menu pops out from the side of the poster you held. The poster stays exactly where it is (lifted a touch), its neighbours fall back, and choosing Add to Library puts a tick on the poster itself.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low</span></div>
+    <div class="stage"><span class="badge"></span><div class="posters"></div><div class="scrim"></div><div class="pop"></div></div>
+    <div class="spec">menu: 230 px, 14 px right of the poster · pop: scale 0.88 → 1 from the poster's edge · others: 0.35 opacity · tick: pops on the poster on spring(0.6, 400)</div>
+  </section>
+
+  <section class="demo" id="d4">
+    <h2>4 · A quick confirmation, next to the button</h2>
+    <p>Instead of a grey toast at the bottom of the screen, the answer appears beside what you pressed: a small chip pops out of the + button, the + turns into a tick, and the chip tucks away after two seconds.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div><div class="pop"></div></div>
+    <div class="spec">chip: pops from the button on spring(0.85, 300), tick draws over 300 ms · + to ✓: 1.0 → 1.18 → 1.0 pop · out: 8 px sink and fade over 220 ms</div>
+  </section>
+</main>
+
+<script>
+/* ---------- tiny animation engine (springs use Compose's mass-1 numbers) ---------- */
+const bez = (x1,y1,x2,y2) => t => {
+  let a=t; for (let i=0;i<6;i++){ const cx=3*x1, bx=3*(x2-x1)-cx, ax=1-cx-bx;
+    const x=((ax*a+bx)*a+cx)*a - t, d=(3*ax*a+2*bx)*a+cx; if (Math.abs(x)<1e-5||!d) break; a-=x/d; }
+  const cy=3*y1, by=3*(y2-y1)-cy, ay=1-cy-by; return ((ay*a+by)*a+cy)*a;
+};
+const EASE = bez(.25,.1,.25,1), OUT = bez(.2,.7,.2,1);
+const tween = (ms, ease=EASE, delay=0) => ({k:'t', ms, ease, delay});
+const spring = (stiffness, zeta=1, delay=0) => ({k:'s', stiffness, zeta, delay});
+const live = new Set(); let last = performance.now();
+function frame(now){ const dt=Math.min(.033,(now-last)/1000); last=now; for (const a of [...live]) a.step(dt); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+class A {
+  constructor(v, on){ this.v=v; this.vel=0; this.on=on; }
+  set(v){ this.v=v; this.vel=0; live.delete(this); this._r && this._r(); this._r=null; this.on && this.on(v); }
+  to(target, spec){ // interruptible: a new target starts from where it is now, keeping its speed for springs
+    this._r && this._r(); this.target=target; this.spec=spec; this.from=this.v; this.t=0; live.add(this);
+    return new Promise(r => this._r = r);
+  }
+  step(dt){
+    const s=this.spec; this.t += dt*1000; if (this.t < s.delay) return;
+    if (s.k==='t'){ const p=Math.min(1,(this.t-s.delay)/s.ms); this.v=this.from+(this.target-this.from)*s.ease(p); if (p>=1) this.done(); }
+    else { const c=2*s.zeta*Math.sqrt(s.stiffness); let left=dt; while(left>0){ const h=Math.min(left,1/240); const acc=-s.stiffness*(this.v-this.target)-c*this.vel; this.vel+=acc*h; this.v+=this.vel*h; left-=h; }
+      if (Math.abs(this.v-this.target)<.0005 && Math.abs(this.vel)<.005){ this.v=this.target; this.done(); } }
+    this.on && this.on(this.v);
+  }
+  done(){ live.delete(this); const r=this._r; this._r=null; r && r(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lerp = (a,b,t) => a+(b-a)*t;
+const clamp = (x,a=0,b=1) => Math.min(b,Math.max(a,x));
+const hue = (h,s=55,l=34) => `linear-gradient(160deg, hsl(${h} ${s}% ${l+14}%), hsl(${(h+30)%360} ${s}% ${l-14}%) 70%, hsl(${(h+50)%360} ${s}% ${l-22}%))`;
+const names = ['THE LONG ROAD','NORTH STAR','SPIDER-MAN','HEIST','AFTERGLOW','TENZING','BLACK DOVES','HOLLOW'];
+function poster(h, n){ return `<div class="poster" style="background:${hue(h)}"><div class="logo">${n}</div></div>`; }
+
+/* per-demo harness: mode toggle, replay, token to stop an old loop */
+function harness(id, run){
+  const root = document.getElementById(id); const badge = root.querySelector('.badge');
+  const st = { mode:'proposed', token:0, root };
+  const set = m => { st.mode=m; badge.textContent = m==='current'?'Current':'Proposed'; root.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m)); start(); };
+  const start = () => { const tk=++st.token; st.alive=()=>st.token===tk; run(st); };
+  root.querySelectorAll('.seg button').forEach(b => b.onclick = () => set(b.dataset.m));
+  root.querySelector('.replay').onclick = start;
+  set('proposed'); return st;
+}
+
+
+
+const css = (el, o) => Object.assign(el.style, o);
+const mix = (a,b,t) => a.map((v,i)=>Math.round(lerp(v,b[i],clamp(t)))).join(',');
+const mockPage = (stage, h) => { const m=stage.querySelector('.mock'); m.style.background=hue(h,60,24); m.innerHTML='<div class="t">BLACK DOVES</div><div class="m">TV Show · Thriller · 2023</div><div class="bs"><div class="mb w">▶ Play</div><div class="mb">+</div><div class="mb orig" data-o="scores">★ 8.1</div><div class="mb">i</div></div>'; return m; };
+const originOf=(stage,panel,o)=>{ const sr=stage.getBoundingClientRect(), r=o.getBoundingClientRect(); return `${r.left+r.width/2-sr.left-panel.offsetLeft}px ${r.top+r.height/2-sr.top-panel.offsetTop}px`; };
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="ck" d="M4.5 12.5l5 5L19.5 7" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>';
+
+/* one focus pill for a group of items (the same idea as the button mock-ups) */
+function focusGroup(st, container, items){
+  const sel=document.createElement('div'); sel.className='fsel'; container.prepend(sel);
+  const x=new A(0), y=new A(0), w=new A(10), h=new A(10); let focus=-1;
+  const rad=()=>getComputedStyle(items[Math.max(0,focus)]).borderRadius;
+  const drawSel=()=>css(sel,{left:x.v+'px',top:y.v+'px',width:w.v+'px',height:h.v+'px',borderRadius:rad(),display:st.mode==='proposed'&&focus>=0?'':'none'});
+  [x,y,w,h].forEach(a=>a.on=drawSel);
+  items.forEach(b=>{ b.t=new A(0); b.s=new A(1); const base=(b.dataset.base||'255,255,255').split(',').map(Number), foc=(b.dataset.foc||'0,0,0').split(',').map(Number), bgA=+(b.dataset.bg||0);
+    b.draw=()=>{ b.style.color=`rgb(${mix(base,foc,b.t.v)})`; b.style.transform=`scale(${b.s.v})`; b.style.background= st.mode==='current'?`rgba(255,255,255,${bgA+(1-bgA)*clamp(b.t.v)})`:`rgba(255,255,255,${bgA})`; };
+    b.t.on=b.draw; b.s.on=b.draw; b.draw(); });
+  return { get focus(){return focus;}, sel,
+    choose(n, scale=1.03){ const first=focus<0; focus=n; const it=items[n], g={x:it.offsetLeft,y:it.offsetTop,w:it.offsetWidth,h:it.offsetHeight};
+      items.forEach((b,i)=>{ const on=i===n; if(st.mode==='current'){ b.t.to(on?1:0,tween(200)); b.s.to(on?scale:1,tween(200)); } else { b.t.to(on?1:0,tween(160,EASE,on?50:0)); b.s.to(on?scale:1,spring(320)); } });
+      if(st.mode==='proposed'){ if(first){ x.set(g.x); y.set(g.y); w.set(g.w); h.set(g.h); } else { x.to(g.x,spring(380,.85)); y.to(g.y,spring(380,.85)); w.to(g.w,spring(380,.85)); h.to(g.h,spring(380,.85)); } } },
+    reset(){ focus=-1; sel.style.display='none'; items.forEach(b=>{ b.t.set(0); b.s.set(1); }); } };
+}
+
+/* the confirmation message (shared by demos 2, 3 and 4); resolves once it has gone */
+async function toast(st, stage, text){
+  const tk=st.token; const el=document.createElement('div'); const proposed=st.mode==='proposed';
+  el.className='toast '+(proposed?'new':'old'); el.innerHTML = proposed ? CHECK+'<span>'+text+'</span>' : text; stage.appendChild(el);
+  const a=new A(0), k=new A(1), b=new A(0);
+  if (!proposed){ a.on=v=>el.style.opacity=v; a.to(1,tween(250)); await wait(2000); a.to(0,tween(300)); await wait(320); }
+  else { const ck=el.querySelector('.ck'); const draw=()=>{ el.style.opacity=clamp(a.v*1.5)*(1-b.v); el.style.transform=`translateX(-50%) translateY(${(1-a.v)*22+b.v*10}px) scale(${.96+.04*a.v})`; ck.style.strokeDashoffset=k.v; };
+    a.on=draw; b.on=draw; k.on=draw; a.set(0); k.set(1); a.to(1,spring(260,.85)); k.to(0,tween(300,EASE,120)); await wait(2000); await b.to(1,tween(260)); }
+  el.remove();
+}
+
+const originOfNone=0;
+const focusBtn=(mock,el)=>{ mock.querySelectorAll('.mb').forEach(b=>b.classList.remove('w')); el.classList.add('w'); };
+const place=(stage,panel,anchor,side)=>{ const sr=stage.getBoundingClientRect(), ar=anchor.getBoundingClientRect(); const W=sr.width, w=panel.offsetWidth, h=panel.offsetHeight; const cx=ar.left+ar.width/2-sr.left, cy=ar.top+ar.height/2-sr.top; let left,top,ox,oy;
+  if(side==='above'){ left=clamp(cx-w/2,12,W-w-12); top=ar.top-sr.top-h-12; ox=cx-left; oy=h+12; } else { left=ar.right-sr.left+14; top=clamp(cy-h/2,12,sr.height-h-12); ox=-14; oy=cy-top; }
+  css(panel,{left:left+'px',top:top+'px',transformOrigin:`${ox}px ${oy}px`}); };
+const placeFull=(stage,panel)=>css(panel,{left:(stage.clientWidth-panel.offsetWidth)/2+'px',top:(stage.clientHeight-panel.offsetHeight)/2+'px',transformOrigin:'50% 50%'});
+const shell=(st,root)=>{ const stage=root.querySelector('.stage'), panel=root.querySelector('.pop'), scrim=root.querySelector('.scrim'); const full=st.mode==='current'; panel.className='pop'+(full?'':' glass compact'); panel.style.width=''; return {stage,panel,scrim,full}; };
+const popDraw=(full,panel,scrim,mock,p,sc)=>{ if(full){ scrim.style.opacity=sc.v*.75; panel.style.opacity=p.v>0?1:0; panel.style.transform=''; if(mock) mock.style.filter=''; } else { if(scrim) scrim.style.opacity=0; if(mock) mock.style.filter=`brightness(${1-.25*p.v})`; panel.style.opacity=clamp(p.v*1.6); panel.style.transform=`translateY(${(1-p.v)*6}px) scale(${.88+.12*p.v})`; } };
+
+/* ---------- 1 · scores ---------- */
+harness('d1', (st) => {
+  const root=st.root, {stage,panel,scrim,full}=shell(st,root), mock=mockPage(stage,14), anchor=mock.querySelector('.orig'); focusBtn(mock,anchor);
+  const rows=[['IMDb','1.2M votes',8.1,'#f5c518','',1],['Rotten Tomatoes','Critics',91,'#fa320a','%',0],['Metacritic','Metascore',78,'#66cc33','',0],['TMDB','82K votes',7.9,'#01b4e4','',1]];
+  panel.innerHTML=`<h3>Black Doves</h3>${rows.map(r=>`<div class="sr"><div class="mk" style="background:${r[3]}">${r[0].slice(0,2).toUpperCase()}</div><div class="nm">${r[0]}<small>${r[1]}</small></div><div class="vl"></div></div>`).join('')}<div class="done">Done</div>`;
+  panel.style.width=full?'440px':'290px'; full?placeFull(stage,panel):place(stage,panel,anchor,'above');
+  const vls=[...panel.querySelectorAll('.vl')], items=[...panel.querySelectorAll('.sr'),panel.querySelector('.done')]; items.forEach(e=>e.a=new A(1)); const nums=rows.map(()=>new A(1));
+  const p=new A(0), sc=new A(0); const draw=()=>popDraw(full,panel,scrim,mock,p,sc); p.on=draw; sc.on=draw;
+  items.forEach(e=>e.a.on=()=>{ if(!full){ e.style.opacity=e.a.v; e.style.transform=`translateY(${(1-e.a.v)*8}px)`; } });
+  nums.forEach((n,i)=>n.on=()=>{ const r=rows[i], v=r[2]*n.v; vls[i].textContent=(r[5]?v.toFixed(1):Math.round(v))+r[4]; });
+  const set=on=>{ items.forEach(e=>e.a.set(on?1:0)); nums.forEach(n=>n.set(on?1:0)); };
+  (async()=>{ sc.set(0); p.set(0); set(false); draw(); while(st.alive()){ await wait(1100); if(!st.alive())break;
+    if(full){ sc.set(1); p.set(1); set(true); } else { p.to(1,spring(300,.9)); items.forEach((e,i)=>e.a.to(1,spring(260,1,100+i*35))); nums.forEach((n,i)=>n.to(1,tween(600,OUT,160+i*40))); }
+    await wait(3200); if(!st.alive())break;
+    if(full){ sc.set(0); p.set(0); } else { items.forEach(e=>e.a.set(0)); await p.to(0,spring(340)); } await wait(600); } })();
+});
+
+/* ---------- 2 · rating ---------- */
+harness('d2', (st) => {
+  const root=st.root, {stage,panel,scrim,full}=shell(st,root), mock=mockPage(stage,200), anchor=mock.querySelector('.orig'); anchor.textContent='★ Rate'; focusBtn(mock,anchor);
+  const tiers={10:'Masterpiece',9:'Outstanding',8:'Great',7:'Good',6:'Decent',5:'Average',4:'Mediocre',3:'Bad',2:'Terrible',1:'Unwatchable'};
+  panel.innerHTML=`<h3 style="text-align:center">Rate Black Doves</h3><div class="numbox"></div><div class="tier"></div><div class="grid">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<div class="gb" data-bg=".12">${n}</div>`).join('')}</div>`;
+  panel.style.width=full?'460px':'290px'; full?placeFull(stage,panel):place(stage,panel,anchor,'above');
+  const numBox=panel.querySelector('.numbox'), tier=panel.querySelector('.tier'), grid=panel.querySelector('.grid'), gbs=[...panel.querySelectorAll('.gb')];
+  const fg=focusGroup(st,grid,gbs); const p=new A(0), sc=new A(0), tA=new A(1), pop=new A(1);
+  const draw=()=>popDraw(full,panel,scrim,mock,p,sc); p.on=draw; sc.on=draw; tA.on=()=>tier.style.opacity=tA.v; pop.on=()=>anchor.style.transform=`scale(${pop.v})`;
+  let shown=null;
+  const setNum=n=>{ const dir=shown==null?1:(n>shown?1:-1); const old=numBox.firstChild; const el=document.createElement('div'); el.className='n'; el.innerHTML=`${n}<small>/10</small>`; numBox.appendChild(el);
+    if(full||old==null){ old&&old.remove(); } else { const a=new A(0,v=>{ el.style.opacity=v; el.style.transform=`translateY(${(1-v)*dir*20}px)`; }); a.set(0); a.to(1,spring(320)); const b=new A(0,v=>{ old.style.opacity=1-v; old.style.transform=`translateY(${-v*dir*20}px)`; }); b.to(1,tween(150)).then(()=>old.remove()); }
+    if(!full&&shown!=null){ tA.to(0,tween(90)); setTimeout(()=>{ tier.textContent=tiers[n]; tA.to(1,tween(150)); },90); } else { tier.textContent=tiers[n]; tA.set(1); } shown=n; };
+  const focusOn=n=>{ fg.choose(n-1,1.06); setNum(n); };
+  const reset=()=>{ sc.set(0); p.set(0); shown=null; numBox.innerHTML=''; tier.textContent=''; fg.reset(); anchor.textContent='★ Rate'; anchor.style.color=''; pop.set(1); draw(); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1100); if(!st.alive())break;
+    if(full){ sc.set(1); p.set(1); } else p.to(1,spring(300,.9));
+    await wait(350); focusOn(5); await wait(800); for(const n of [6,7,8,9,8]){ if(!st.alive())break; focusOn(n); await wait(700); }
+    if(!full){ const b=gbs[7]; b.dataset.base='0,0,0'; b.t.set(1); b.style.color='#000'; b.s.to(1.12,spring(500,.6)); fg.sel.style.background='#ffd60a'; numBox.firstChild.style.transform='scale(1.12)'; await wait(320); }
+    if(!st.alive())break;
+    if(full){ sc.set(0); p.set(0); } else { await p.to(0,spring(340)); fg.sel.style.background='#fff'; }
+    anchor.textContent='★ 8'; anchor.style.color='#ffd60a'; if(!full){ pop.set(1.18); pop.to(1,spring(400,.6)); }
+    await wait(2200); reset(); } })();
+});
+
+/* ---------- 3 · long-press menu on a poster ---------- */
+harness('d3', (st) => {
+  const root=st.root, {stage,panel,scrim,full}=shell(st,root), box=root.querySelector('.posters'); const nm=['NORTH STAR','HEIST','SPIDER-MAN','AFTERGLOW','TENZING'];
+  box.innerHTML=nm.map((n,i)=>`<div class="pp" style="background:${hue(i*70+10)}">${n}<span class="tk" style="position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;opacity:0">✓</span></div>`).join('');
+  const pp=[...box.children], F=1, W=()=>stage.clientWidth; const slotX=i=>W()/2+(i-2)*118-44; pp.forEach((e,i)=>e.style.left=slotX(i)+'px');
+  panel.innerHTML=`<div class="menu">${['Play','Add to Library','Not Interested'].map((t,i)=>`<div class="mi" data-bg="0" ${i===2?'data-base="255,69,58" data-foc="215,0,21"':''}>${t}</div>`).join('')}</div>`;
+  panel.style.width=full?'360px':'230px'; full?placeFull(stage,panel):place(stage,panel,pp[F],'right');
+  const menu=panel.querySelector('.menu'), items=[...panel.querySelectorAll('.mi')]; const fg=focusGroup(st,menu,items);
+  const o=new A(0), sc=new A(0), tk=new A(0); items.forEach(e=>e.a=new A(1));
+  const draw=()=>{ popDraw(full,panel,scrim,null,o,sc); if(!full){ pp.forEach((e,i)=>{ if(i===F){ e.style.transform=`scale(${1+.08*o.v})`; e.style.zIndex=15; e.style.opacity=1; } else { e.style.opacity=1-.65*o.v; e.style.transform=''; } }); } else { scrim.style.opacity=sc.v*.7; pp.forEach(e=>{ e.style.opacity=1; e.style.transform=''; }); }
+    const t=pp[F].querySelector('.tk'); t.style.opacity=clamp(tk.v*2); t.style.transform=`scale(${tk.v})`; };
+  o.on=draw; sc.on=draw; tk.on=draw; items.forEach(e=>e.a.on=()=>{ if(!full){ e.style.opacity=e.a.v; e.style.transform=`translateY(${(1-e.a.v)*6}px)`; } });
+  const reset=()=>{ sc.set(0); o.set(0); tk.set(0); items.forEach(e=>e.a.set(1)); fg.reset(); items.forEach(e=>e.style.opacity=''); draw(); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1200); if(!st.alive())break;
+    if(full){ sc.set(1); o.set(1); } else { items.forEach(e=>e.a.set(0)); o.to(1,spring(300,.9)); items.forEach((e,i)=>e.a.to(1,spring(260,1,120+i*40))); }
+    await wait(450); fg.choose(0); await wait(850); fg.choose(1); await wait(1000); if(!st.alive())break;
+    if(full){ sc.set(0); o.set(0); tk.set(1); } else { await o.to(0,spring(340)); tk.set(.001); tk.to(1,spring(400,.6)); }
+    await wait(2000); reset(); } })();
+});
+
+/* ---------- 4 · confirmation beside the button ---------- */
+harness('d4', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), panel=root.querySelector('.pop'), full=st.mode==='current', mock=mockPage(stage,30), anchor=mock.querySelectorAll('.mb')[1]; focusBtn(mock,anchor);
+  panel.className='pop glass bubble'; panel.style.display=full?'none':''; panel.innerHTML=CHECK+'<span>Added to Library</span>'; panel.style.width='auto'; place(stage,panel,anchor,'above');
+  const ck=panel.querySelector('.ck'), p=new A(0), k=new A(1), pop=new A(1);
+  const draw=()=>{ panel.style.opacity=clamp(p.v*1.6); panel.style.transform=`translateY(${(1-p.v)*8}px) scale(${.85+.15*p.v})`; ck.style.strokeDashoffset=k.v; anchor.style.transform=`scale(${pop.v})`; };
+  p.on=draw; k.on=draw; pop.on=draw;
+  (async()=>{ anchor.textContent='+'; p.set(0); k.set(1); pop.set(1); while(st.alive()){ await wait(1200); if(!st.alive())break;
+    anchor.textContent='✓'; if(full){ await toast(st,stage,'Added to Library'); }
+    else { place(stage,panel,anchor,'above'); pop.set(1.18); pop.to(1,spring(400,.6)); p.to(1,spring(300,.85)); k.set(1); k.to(0,tween(300,EASE,120)); await wait(2000); await p.to(0,tween(220)); }
+    await wait(700); anchor.textContent='+'; await wait(300); } })();
+});
+</script>
+</body>
+</html>
