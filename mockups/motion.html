@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen TV motion mock-ups</title>
+<style>
+  :root { --bg:#000; --panel:#0c0c0e; --line:rgba(255,255,255,.10); --text:#f5f5f7; --muted:#8e8e93; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; letter-spacing:-.02em; margin: 0 0 6px; }
+  .lede { color:var(--muted); max-width: 70ch; margin: 0 0 36px; }
+  .demo { border-top:1px solid var(--line); padding: 28px 0 8px; margin-bottom: 8px; }
+  .demo h2 { font-size: 20px; margin: 0 0 4px; letter-spacing:-.01em; }
+  .demo p { margin: 0 0 14px; color:var(--muted); max-width: 78ch; font-size: 14px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:#1c1c1e; border-radius:999px; padding:3px; }
+  .seg button { all:unset; cursor:pointer; padding:6px 16px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:#000; }
+  .replay { all:unset; cursor:pointer; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; background:#1c1c1e; }
+  .tag { font-size:12px; color:var(--muted); margin-left:auto; }
+  .stage { position:relative; width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--line); border-radius:14px; overflow:hidden; outline:none; }
+  .stage:focus-visible { border-color:#fff; }
+  .spec { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color:#a1a1a6; margin-top:10px; }
+  .badge { position:absolute; top:10px; left:12px; z-index:50; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:#fff; padding:3px 9px; border-radius:999px; opacity:.9; }
+  /* shared bits */
+  .poster { position:absolute; inset:0; border-radius:10px; overflow:hidden; }
+  .poster .logo { position:absolute; left:0; right:0; bottom:16%; text-align:center; font-weight:800; letter-spacing:.08em; font-size:clamp(8px,1.1vw,13px); color:rgba(255,255,255,.92); text-shadow:0 1px 6px rgba(0,0,0,.5); }
+  .pill { display:inline-block; padding:.5em 1.4em; border-radius:999px; font-weight:700; font-size:clamp(9px,1.2vw,14px); }
+  .pill.w { background:#fff; color:#000; } .pill.g { background:rgba(255,255,255,.18); color:#fff; }
+  /* demo 1 */
+  #d1 .row { position:absolute; left:4%; right:4%; top:22%; display:flex; gap:2.2%; }
+  #d1 .card { position:relative; flex:1; aspect-ratio:2/3; }
+  #d1 .strip { position:absolute; left:0; right:0; top:100%; overflow:hidden; border-radius:0 0 10px 10px; }
+  #d1 .strip i { position:absolute; inset:0; background:linear-gradient(#0000 0%, #000a 100%); }
+  #d1 .cap { position:absolute; left:8px; bottom:6px; font-size:clamp(8px,1vw,12px); font-weight:600; }
+  #d1 .rim { position:absolute; inset:0; border-radius:10px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); pointer-events:none; }
+  #d1 .heading { position:absolute; left:4%; top:12%; font-weight:700; font-size:clamp(11px,1.5vw,18px); }
+  /* demo 2 */
+  #d2 .page { position:absolute; left:0; top:0; width:100%; will-change:transform; }
+  #d2 .bb { position:relative; height:var(--H); overflow:hidden; }
+  #d2 .art { position:absolute; inset:-8% -4%; }
+  #d2 .words { position:absolute; left:5%; bottom:16%; }
+  #d2 .words b { display:block; font-size:clamp(18px,3.4vw,40px); letter-spacing:.04em; margin-bottom:.4em; }
+  #d2 .rowh { margin: 0 5%; font-weight:700; font-size:clamp(11px,1.5vw,18px); }
+  #d2 .cards { display:flex; gap:2%; margin: 12px 5% 0; }
+  #d2 .cards div { flex:1; aspect-ratio:2/3; border-radius:10px; }
+  #d2 .block { margin-bottom: 7%; }
+  #d2 .clock { position:absolute; right:3%; top:5%; z-index:20; font-size:12px; font-weight:600; padding:5px 12px; border-radius:999px; background:rgba(60,60,64,.7); }
+  /* demo 3 */
+  #d3 .row { position:absolute; left:6%; right:6%; top:26%; display:flex; gap:2.5%; }
+  #d3 .slot { flex:1; aspect-ratio:2/3; position:relative; }
+  #d3 .hero { position:absolute; z-index:10; overflow:hidden; }
+  #d3 .hero .page { position:absolute; left:6%; bottom:14%; }
+  #d3 .hero .page b { display:block; font-size:clamp(18px,3.4vw,40px); letter-spacing:.04em; margin-bottom:.45em; }
+  #d3 .hero .page div { display:flex; gap:10px; margin-top:.5em; }
+  /* demo 4 */
+  #d4 .layer { position:absolute; inset:0; }
+  #d4 .words { position:absolute; left:6%; bottom:16%; }
+  #d4 .words b { display:block; font-size:clamp(18px,3.4vw,40px); letter-spacing:.04em; margin-bottom:.4em; }
+  #d4 .words small { display:block; color:#d0d0d5; margin-bottom:.9em; font-size:clamp(9px,1.1vw,13px); }
+  #d4 .dots { position:absolute; left:50%; bottom:5%; transform:translateX(-50%); display:flex; gap:8px; z-index:5; }
+  #d4 .dots i { width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.35); }
+  #d4 .dots i.on { background:#fff; }
+  /* demo 5 */
+  #d5 .heading { position:absolute; left:4%; top:16%; font-weight:700; font-size:clamp(11px,1.5vw,18px); }
+  #d5 .row { position:absolute; left:4%; right:4%; top:27%; display:flex; gap:2.2%; }
+  #d5 .cell { position:relative; flex:1; aspect-ratio:2/3; }
+  #d5 .sk { position:absolute; inset:0; border-radius:10px; background:#1b1b1e; overflow:hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+  #d5 .sk::after { content:""; position:absolute; inset:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.09) 50%, transparent 70%); transform:translateX(-100%); animation: sweep 2.2s linear infinite; }
+  #d5.still .sk::after { animation-play-state: paused; opacity:0; }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { #d5 .sk::after { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumen TV: motion mock-ups</h1>
+  <p class="lede">Five parts of the app, each with <b>Current</b> (how it moves now) and <b>Proposed</b> beside it. Every demo plays on a loop; use Replay to restart, click a stage and press the arrow keys where noted. Springs here use Compose's own numbers (mass 1, stiffness, damping ratio) so what you see can be carried straight into <code>spring(dampingRatio, stiffness)</code>.</p>
+
+  <section class="demo" id="d1">
+    <h2>1 · Chosen poster</h2>
+    <p>The chosen card lifts on a spring instead of a fixed ease, its strip grows a beat after it, the caption follows last, and the rest of the row dims a touch so the chosen one has depth. Neighbours still never move. The blur strip starts at the poster's foot, so a logo on the poster stays clear.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (scale, alpha, clip only)</span></div>
+    <div class="stage" tabindex="0"><span class="badge"></span><div class="heading">Related</div><div class="row"></div></div>
+    <div class="spec">lift: spring(1.0, 300) · strip: spring(1.0, 220), 40 ms later · caption: fade, 90 ms later · others: 0.78 brightness over 300 ms · ← → to move</div>
+  </section>
+
+  <section class="demo" id="d2">
+    <h2>2 · Down from the billboard</h2>
+    <p>Same glide. What changes is what happens inside it: the art drifts at half speed, blurs and dims as the rows arrive, the words clear out early, and each row's heading and cards rise in one after another as they come into view.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: medium (use a pre-blurred copy of the art, cross-faded by scroll)</span></div>
+    <div class="stage"><span class="badge"></span><div class="clock">9:41</div><div class="page"></div></div>
+    <div class="spec">glide: spring(1.0, 130) · art: 0.5× speed, 0 → 14 px blur, 1 → 0.35 brightness · cards: 40 ms steps, 14 px rise + fade</div>
+  </section>
+
+  <section class="demo" id="d3">
+    <h2>3 · Opening a title and coming back</h2>
+    <p>Now the page fades in over the screen and out again. Proposed: the poster itself grows into the page and Back returns it to the same slot, so you always know where you came from. The rest of the screen recedes while it grows, and the words arrive after the picture has settled.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: medium (card grows in an overlay layer, one at a time)</span></div>
+    <div class="stage"><span class="badge"></span><div class="row"></div><div class="hero"><div class="page"></div></div></div>
+    <div class="spec">open: spring(1.0, 200) on one 0 → 1 value (bounds, corner, dimming all follow it) · words: 220 ms later · Back: words out first (120 ms), then the card returns</div>
+  </section>
+
+  <section class="demo" id="d4">
+    <h2>4 · Billboard changing title</h2>
+    <p>Today the picture and words cross-fade together. Proposed: the old words clear quickly, the new picture arrives with a slow settle (a slight zoom easing out), and the new words rise in after it. Art first, then words, as Apple TV does.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (alpha and scale on layers)</span></div>
+    <div class="stage"><span class="badge"></span><div class="layer" data-i="0"></div><div class="layer" data-i="1"></div><div class="dots"><i></i><i></i><i></i></div></div>
+    <div class="spec">old words: out in 160 ms · art: fade 700 ms, zoom 1.07 → 1 over 1.4 s ease-out · new words: 380 ms later, 14 px rise on spring(1.0, 240)</div>
+  </section>
+
+  <section class="demo" id="d5">
+    <h2>5 · A row finishing loading</h2>
+    <p>Posters fade in over their skeletons in place (the sliding is gone). Proposed: each one also settles from a hair larger and slightly soft, the shimmer stops as the picture arrives, and the row's name comes in first. On a Mi Box the soft-focus would be a pre-blurred copy fading out, not a live blur.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low if the softness is a fading copy; high if it's a live blur</span></div>
+    <div class="stage"><span class="badge"></span><div class="heading">Trending</div><div class="row"></div></div>
+    <div class="spec">poster: fade 420 ms + scale 1.05 → 1 on spring(1.0, 200) + soft → sharp · stagger 55 ms · skeleton: fades out 120 ms behind the poster</div>
+  </section>
+</main>
+
+<script>
+/* ---------- tiny animation engine (springs use Compose's mass-1 numbers) ---------- */
+const bez = (x1,y1,x2,y2) => t => {
+  let a=t; for (let i=0;i<6;i++){ const cx=3*x1, bx=3*(x2-x1)-cx, ax=1-cx-bx;
+    const x=((ax*a+bx)*a+cx)*a - t, d=(3*ax*a+2*bx)*a+cx; if (Math.abs(x)<1e-5||!d) break; a-=x/d; }
+  const cy=3*y1, by=3*(y2-y1)-cy, ay=1-cy-by; return ((ay*a+by)*a+cy)*a;
+};
+const EASE = bez(.25,.1,.25,1), OUT = bez(.2,.7,.2,1);
+const tween = (ms, ease=EASE, delay=0) => ({k:'t', ms, ease, delay});
+const spring = (stiffness, zeta=1, delay=0) => ({k:'s', stiffness, zeta, delay});
+const live = new Set(); let last = performance.now();
+function frame(now){ const dt=Math.min(.033,(now-last)/1000); last=now; for (const a of [...live]) a.step(dt); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+class A {
+  constructor(v, on){ this.v=v; this.vel=0; this.on=on; }
+  set(v){ this.v=v; this.vel=0; live.delete(this); this._r && this._r(); this._r=null; this.on && this.on(v); }
+  to(target, spec){ // interruptible: a new target starts from where it is now, keeping its speed for springs
+    this._r && this._r(); this.target=target; this.spec=spec; this.from=this.v; this.t=0; live.add(this);
+    return new Promise(r => this._r = r);
+  }
+  step(dt){
+    const s=this.spec; this.t += dt*1000; if (this.t < s.delay) return;
+    if (s.k==='t'){ const p=Math.min(1,(this.t-s.delay)/s.ms); this.v=this.from+(this.target-this.from)*s.ease(p); if (p>=1) this.done(); }
+    else { const c=2*s.zeta*Math.sqrt(s.stiffness); let left=dt; while(left>0){ const h=Math.min(left,1/240); const acc=-s.stiffness*(this.v-this.target)-c*this.vel; this.vel+=acc*h; this.v+=this.vel*h; left-=h; }
+      if (Math.abs(this.v-this.target)<.0005 && Math.abs(this.vel)<.005){ this.v=this.target; this.done(); } }
+    this.on && this.on(this.v);
+  }
+  done(){ live.delete(this); const r=this._r; this._r=null; r && r(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lerp = (a,b,t) => a+(b-a)*t;
+const clamp = (x,a=0,b=1) => Math.min(b,Math.max(a,x));
+const hue = (h,s=55,l=34) => `linear-gradient(160deg, hsl(${h} ${s}% ${l+14}%), hsl(${(h+30)%360} ${s}% ${l-14}%) 70%, hsl(${(h+50)%360} ${s}% ${l-22}%))`;
+const names = ['THE LONG ROAD','NORTH STAR','SPIDER-MAN','HEIST','AFTERGLOW','TENZING','BLACK DOVES','HOLLOW'];
+function poster(h, n){ return `<div class="poster" style="background:${hue(h)}"><div class="logo">${n}</div></div>`; }
+
+/* per-demo harness: mode toggle, replay, token to stop an old loop */
+function harness(id, run){
+  const root = document.getElementById(id); const badge = root.querySelector('.badge');
+  const st = { mode:'proposed', token:0, root };
+  const set = m => { st.mode=m; badge.textContent = m==='current'?'Current':'Proposed'; root.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m)); start(); };
+  const start = () => { const tk=++st.token; st.alive=()=>st.token===tk; run(st); };
+  root.querySelectorAll('.seg button').forEach(b => b.onclick = () => set(b.dataset.m));
+  root.querySelector('.replay').onclick = start;
+  set('proposed'); return st;
+}
+
+/* ---------- 1 · chosen poster ---------- */
+harness('d1', (st) => {
+  const root=st.root, row=root.querySelector('.row'); 
+  row.innerHTML=''; const N=6, cards=[];
+  for (let i=0;i<N;i++){
+    const el=document.createElement('div'); el.className='card';
+    el.innerHTML = poster(i*55+10, names[i]) + '<div class="strip"><i></i></div><div class="cap">Movie · Drama</div><div class="rim"></div>';
+    row.appendChild(el);
+    const c={el, strip:el.querySelector('.strip'), cap:el.querySelector('.cap'), rim:el.querySelector('.rim')};
+    const draw=()=>{ const w=el.clientWidth; el.style.transform=`translateY(${c.y.v}px) scale(${c.s.v})`;
+      el.style.zIndex = c.s.v>1.01 ? 5:1;
+      c.strip.style.height=(c.g.v*w*0.2)+'px'; 
+      c.strip.style.backgroundColor=`hsl(${i*55+40} 40% 14%)`; c.strip.style.opacity=clamp(c.g.v);
+      c.cap.style.opacity=clamp(c.c.v); c.cap.style.transform=`translateY(${(1-c.c.v)*6+c.g.v*w*0.1*1.5-6}px)`;
+      c.rim.style.opacity=c.r.v; el.firstChild.style.filter=`brightness(${c.d.v})`; };
+    c.s=new A(1,draw); c.y=new A(0,draw); c.g=new A(0,draw); c.c=new A(0,draw); c.r=new A(0,draw); c.d=new A(1,draw); c.draw=draw; draw();
+    cards.push(c);
+  }
+  let focus=-1;
+  const choose=(n)=>{ focus=n; cards.forEach((c,i)=>{ const on=i===n;
+    if (st.mode==='current'){ c.s.to(on?1.1:1,tween(200)); c.g.to(on?1:0,tween(200)); c.c.to(on?1:0,tween(200)); c.r.to(on?1:0,tween(200)); c.y.to(0,tween(200)); c.d.set(1); }
+    else { c.s.to(on?1.09:1,spring(300)); c.y.to(on?-4:0,spring(300)); c.g.to(on?1:0,spring(220,1,on?40:0)); c.c.to(on?1:0,tween(on?240:90,EASE,on?90:0)); c.r.to(on?1:0,tween(240)); c.d.to(n<0||on?1:0.78,tween(300)); } }); };
+  root.querySelector('.stage').onkeydown = e => { if (e.key==='ArrowRight') choose(Math.min(N-1,focus+1)); if (e.key==='ArrowLeft') choose(Math.max(0,focus-1)); };
+  (async()=>{ await wait(300); const seq=[1,2,3,4,3,2,1,0]; let i=0; choose(seq[0]); while(st.alive()){ await wait(1000); if(!st.alive())break; i=(i+1)%seq.length; choose(seq[i]); } })();
+});
+
+/* ---------- 2 · down from the billboard ---------- */
+harness('d2', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), page=root.querySelector('.page');
+  const H=stage.clientHeight; stage.style.setProperty('--H', H+'px');
+  page.innerHTML = `<div class="bb"><div class="art" style="background:${hue(14,60,30)}"></div>
+      <div class="words"><b>BLACK DOVES</b><span class="pill w">▶ Play</span> <span class="pill g">+</span></div></div>
+    <div class="block" data-b="0" style="margin-top:6%"><div class="rowh">Trailers</div><div class="cards">${[1,2,3,4].map(i=>`<div style="background:${hue(i*40+200,40,30)};aspect-ratio:16/9"></div>`).join('')}</div></div>
+    <div class="block" data-b="1" style="margin-top:10%"><div class="rowh">Related</div><div class="cards">${[1,2,3,4,5,6].map(i=>`<div style="background:${hue(i*50,50,32)}"></div>`).join('')}</div></div>`;
+  const art=page.querySelector('.art'), words=page.querySelector('.words'), blocks=[...page.querySelectorAll('.block')];
+  const items=blocks.map(b=>({head:b.querySelector('.rowh'), cards:[...b.querySelectorAll('.cards div')], a:null}));
+  items.forEach(it=>{ it.head.a=new A(1); it.cards.forEach(c=>c.a=new A(1)); });
+  const paint=(el,v)=>{ el.style.opacity=v; el.style.transform=`translateY(${(1-v)*14}px)`; };
+  const stops=[0, -H*0.62, -H*1.18];
+  const y=new A(0, v=>{ page.style.transform=`translateY(${v}px)`;
+    const p=clamp(-v/(H*0.62)); art.style.transform = st.mode==='proposed' ? `translateY(${-v*0.5}px)` : '';
+    art.style.filter = st.mode==='proposed' ? `blur(${p*14}px) brightness(${1-p*0.65})` : '';
+    words.style.opacity = st.mode==='proposed' ? clamp(1-p*2.6) : 1; });
+  const arrive=(n)=>{ if (st.mode!=='proposed') return; const it=items[n]; if(!it) return; paint(it.head,0); it.head.a.set(0); it.head.a.on=v=>paint(it.head,v); it.head.a.to(1,spring(220,1,120));
+    it.cards.forEach((c,i)=>{ c.a.set(0); paint(c,0); c.a.on=v=>paint(c,v); c.a.to(1,spring(200,1,200+i*40)); }); };
+  const reset=()=>{ y.set(0); items.forEach(it=>{ it.head.a.set(1); paint(it.head,1); it.cards.forEach(c=>{ c.a.set(1); paint(c,1); }); }); if (st.mode!=='proposed'){ items.forEach(it=>{ it.head.style.transform=''; it.cards.forEach(c=>c.style.transform=''); }); } };
+  (async()=>{ reset(); while(st.alive()){ await wait(1300); if(!st.alive())break; arrive(0); await y.to(stops[1],spring(130)); await wait(1100); if(!st.alive())break; arrive(1); await y.to(stops[2],spring(130)); await wait(1500); if(!st.alive())break; reset(); } })();
+});
+
+/* ---------- 3 · open a title, then Back ---------- */
+harness('d3', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), row=root.querySelector('.row'), hero=root.querySelector('.hero'), pg=hero.querySelector('.page');
+  row.innerHTML=''; const N=5, F=2;
+  for (let i=0;i<N;i++){ const s=document.createElement('div'); s.className='slot'; s.innerHTML=poster(i*60+20,names[i]); row.appendChild(s); }
+  pg.innerHTML='<b>SPIDER-MAN</b><span style="font-size:clamp(9px,1.1vw,13px);color:#e4e4e8">Movie · Action · 2002</span><div><span class="pill w">▶ Play</span><span class="pill g">+</span></div>';
+  const slot=row.children[F]; const hh=hue(F*60+20);
+  hero.style.background=hh; const hl=document.createElement('div'); hl.className='logo'; hl.style.cssText='position:absolute;left:0;right:0;bottom:16%;text-align:center;font-weight:800;letter-spacing:.08em;font-size:clamp(8px,1.1vw,13px);color:rgba(255,255,255,.92)'; hl.textContent=names[F]; hero.prepend(hl); const o=new A(0), words=new A(0);
+  const draw=()=>{ const sr=stage.getBoundingClientRect(), r=slot.getBoundingClientRect(); const L=r.left-sr.left, T=r.top-sr.top, W=r.width, Hh=r.height;
+    const t=o.v; const mode=st.mode;
+    if (mode==='proposed'){ hero.style.left=lerp(L,0,t)+'px'; hero.style.top=lerp(T,0,t)+'px'; hero.style.width=lerp(W,sr.width,t)+'px'; hero.style.height=lerp(Hh,sr.height,t)+'px'; hero.style.borderRadius=lerp(10,0,clamp(t*1.5))+'px'; hero.style.opacity=t>0.001?1:0; hero.style.transform='';
+      [...row.children].forEach((s,i)=>{ if(i!==F){ s.style.opacity=1-clamp(t*2); s.style.transform=`scale(${1-0.04*t})`; } }); slot.firstChild.style.opacity=t>0.001?0:1; }
+    else { hero.style.left=0; hero.style.top=0; hero.style.width='100%'; hero.style.height='100%'; hero.style.borderRadius=0; hero.style.opacity=clamp(t); hero.style.transform=`scale(${1.03-0.03*clamp(t)})`; [...row.children].forEach(s=>{ s.style.opacity=1; s.style.transform=''; }); slot.firstChild.style.opacity=1; }
+    hl.style.opacity=clamp(1-o.v*4);
+    pg.style.opacity=words.v; pg.style.transform=`translateY(${(1-words.v)*14}px)`; };
+  o.on=draw; words.on=draw; o.set(0); words.set(0);
+  (async()=>{ while(st.alive()){ await wait(1000); if(!st.alive())break;
+    if (st.mode==='proposed'){ o.to(1,spring(200)); words.to(1,tween(380,EASE,320)); await wait(2400); if(!st.alive())break; words.to(0,tween(120)); await wait(100); await o.to(0,spring(220)); }
+    else { o.to(1,tween(480)); words.to(1,tween(300,EASE,200)); await wait(2400); if(!st.alive())break; words.to(0,tween(120)); await o.to(0,tween(320)); }
+    await wait(900); } })();
+  addEventListener('resize', draw);
+});
+
+/* ---------- 4 · billboard changing title ---------- */
+harness('d4', (st) => {
+  const root=st.root, layers=[...root.querySelectorAll('.layer')], dots=[...root.querySelectorAll('.dots i')];
+  const shows=[['BLACK DOVES','TV Show · Thriller','14,60,30'],['TENZING','Movie · Adventure','200,55,28'],['AFTERGLOW','Movie · Drama','290,45,28']].map(([t,s,c])=>({t,s,h:+c.split(',')[0],sat:+c.split(',')[1],l:+c.split(',')[2]}));
+  layers.forEach(L=>{ L.a={ art:new A(0), z:new A(1), words:new A(0) }; });
+  const build=(L,i)=>{ const s=shows[i]; L.innerHTML=`<div class="a" style="position:absolute;inset:0;background:${hue(s.h,s.sat,s.l)}"><div style="position:absolute;inset:0;background:radial-gradient(60% 70% at 72% 40%,rgba(255,255,255,.16),transparent 70%)"></div></div><div class="words"><b>${s.t}</b><small>${s.s}</small><span class="pill w">▶ Play</span> <span class="pill g">+</span></div>`; L.art=L.firstChild; L.w=L.querySelector('.words'); };
+  const draw=(L)=>{ L.art.style.opacity=L.a.art.v; L.art.style.transform=`scale(${L.a.z.v})`; L.w.style.opacity=L.a.words.v; L.w.style.transform=`translateY(${(1-L.a.words.v)*14}px)`; };
+  layers.forEach(L=>{ L.a.art.on=()=>L.art&&draw(L); L.a.z.on=()=>L.art&&draw(L); L.a.words.on=()=>L.art&&draw(L); });
+  let cur=0, top=0; build(layers[0],0); layers[0].a.art.set(1); layers[0].a.z.set(1); layers[0].a.words.set(1); layers[1].innerHTML='';
+  const show=async(next)=>{ const oldL=layers[top], newL=layers[1-top]; build(newL,next); newL.style.zIndex=2; oldL.style.zIndex=1;
+    dots.forEach((d,i)=>d.classList.toggle('on',i===next)); newL.a.art.set(0); newL.a.words.set(0);
+    if (st.mode==='current'){ newL.a.z.set(1); newL.a.art.to(1,tween(560)); newL.a.words.to(1,tween(560)); oldL.a.words.to(0,tween(560)); }
+    else { newL.a.z.set(1.07); newL.a.z.to(1,tween(1400,OUT)); newL.a.art.to(1,tween(700)); oldL.a.words.to(0,tween(160)); oldL.a.z.to(1.03,tween(1400,OUT)); newL.a.words.to(1,tween(420,EASE,380)); }
+    top=1-top; };
+  dots[0].classList.add('on');
+  (async()=>{ while(st.alive()){ await wait(2800); if(!st.alive())break; cur=(cur+1)%shows.length; await show(cur); } })();
+});
+
+/* ---------- 5 · a row finishing loading ---------- */
+harness('d5', (st) => {
+  const root=st.root, row=root.querySelector('.row'), head=root.querySelector('.heading'); row.innerHTML=''; const N=6, cells=[];
+  for (let i=0;i<N;i++){ const c=document.createElement('div'); c.className='cell'; c.innerHTML=`<div class="sk"></div><div class="pp" style="position:absolute;inset:0">${poster(i*55+10,names[i])}</div>`; row.appendChild(c);
+    const o={c, pp:c.querySelector('.pp'), sk:c.querySelector('.sk')}; o.a=new A(0); o.z=new A(1); o.b=new A(0); o.s=new A(1); o.h=null;
+    const draw=()=>{ o.pp.style.opacity=o.a.v; o.pp.style.transform=`scale(${o.z.v})`; o.pp.style.filter=o.b.v>0.05?`blur(${o.b.v}px)`:''; o.sk.style.opacity=o.s.v; };
+    o.a.on=draw; o.z.on=draw; o.b.on=draw; o.s.on=draw; cells.push(o); }
+  const h=new A(0,v=>{ head.style.opacity=v; head.style.transform=`translateY(${(1-v)*8}px)`; });
+  const reset=()=>{ root.classList.remove('still'); cells.forEach(o=>{ o.a.set(0); o.z.set(1); o.b.set(0); o.s.set(1); }); h.set(st.mode==='proposed'?0:1); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1400); if(!st.alive())break;
+    if (st.mode==='current'){ cells.forEach((o,i)=>{ o.a.to(1,tween(320,EASE,i*70)); o.s.to(0,tween(320,EASE,i*70)); }); }
+    else { h.to(1,tween(300)); cells.forEach((o,i)=>{ const d=160+i*55; o.z.set(1.05); o.b.set(7); o.a.to(1,tween(420,EASE,d)); o.z.to(1,spring(200,1,d)); o.b.to(0,tween(420,EASE,d)); o.s.to(0,tween(160,EASE,d+120)); }); setTimeout(()=>root.classList.add('still'), 700); }
+    await wait(2600); if(!st.alive())break; reset(); } })();
+});
+</script>
+</body>
+</html>
