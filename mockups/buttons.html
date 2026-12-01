@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen TV button motion mock-ups</title>
+<style>
+  :root { --bg:#000; --line:rgba(255,255,255,.10); --text:#f5f5f7; --muted:#8e8e93; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; letter-spacing:-.02em; margin: 0 0 6px; }
+  .lede { color:var(--muted); max-width: 70ch; margin: 0 0 36px; }
+  .demo { border-top:1px solid var(--line); padding: 28px 0 8px; margin-bottom: 8px; }
+  .demo h2 { font-size: 20px; margin: 0 0 4px; letter-spacing:-.01em; }
+  .demo p { margin: 0 0 14px; color:var(--muted); max-width: 78ch; font-size: 14px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:#1c1c1e; border-radius:999px; padding:3px; }
+  .seg button { all:unset; cursor:pointer; padding:6px 16px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:#000; }
+  .replay { all:unset; cursor:pointer; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; background:#1c1c1e; }
+  .tag { font-size:12px; color:var(--muted); margin-left:auto; }
+  .stage { position:relative; width:100%; height:300px; background:#000; border:1px solid var(--line); border-radius:14px; overflow:hidden; outline:none; display:flex; align-items:center; justify-content:center; background-image:radial-gradient(70% 90% at 50% 0%, #26211f 0%, #000 70%); }
+  .stage:focus-visible { border-color:#fff; }
+  .spec { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color:#a1a1a6; margin-top:10px; }
+  .badge { position:absolute; top:10px; left:12px; z-index:50; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:#fff; padding:3px 9px; border-radius:999px; opacity:.9; }
+  .box { position:relative; }
+  /* demo 1: button row */
+  #d1 .box { display:flex; gap:14px; align-items:center; }
+  .btn { position:relative; z-index:2; height:56px; border-radius:28px; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 26px; background:rgba(255,255,255,.16); color:#fff; font-weight:700; font-size:18px; }
+  .btn.round { width:56px; padding:0; font-size:20px; }
+  .sel { position:absolute; z-index:1; background:#fff; border-radius:28px; }
+  /* demo 2: play pressed */
+  #d2 .pbtn { position:relative; height:64px; border-radius:32px; background:#fff; color:#000; font-weight:700; font-size:20px; overflow:hidden; }
+  #d2 .pbtn > * { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap; }
+  #d2 .ring { width:26px; height:26px; border-radius:50%; border:3px solid rgba(0,0,0,.18); border-top-color:#000; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+  /* demo 3: toggle */
+  #d3 .col { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  #d3 .rb { position:relative; width:72px; height:72px; border-radius:50%; background:rgba(255,255,255,.16); }
+  #d3 .rb svg { position:absolute; inset:0; width:100%; height:100%; padding:20px; overflow:visible; }
+  #d3 .pulse { position:absolute; inset:0; border-radius:50%; border:2px solid #fff; opacity:0; }
+  #d3 .lab { font-size:13px; font-weight:600; color:#c8c8cc; height:1.4em; }
+  /* demo 4: pills */
+  #d4 .col { display:flex; flex-direction:column; gap:26px; align-items:flex-start; }
+  #d4 .pills { position:relative; display:flex; gap:10px; }
+  #d4 .pill { position:relative; z-index:2; padding:0 20px; height:42px; display:flex; align-items:center; border-radius:21px; background:rgba(255,255,255,.14); font-weight:700; font-size:15px; color:#fff; }
+  #d4 .sel { border-radius:21px; }
+  #d4 .eps { display:flex; gap:14px; }
+  #d4 .ep { width:150px; height:84px; border-radius:12px; }
+  /* demo 5: menu */
+  #d5 .panel { position:relative; width:260px; padding:14px; border-radius:22px; background:rgba(40,40,44,.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  #d5 .row { position:relative; z-index:2; height:48px; display:flex; align-items:center; gap:14px; padding:0 18px; border-radius:24px; font-weight:600; font-size:17px; color:#fff; }
+  #d5 .row i { font-style:normal; width:22px; text-align:center; opacity:.9; }
+  #d5 .sel { border-radius:24px; left:14px; width:calc(100% - 28px); height:48px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumen TV: button motion mock-ups</h1>
+  <p class="lede">Buttons and pills, <b>Current</b> beside <b>Proposed</b>. They play on a loop; click a stage and use the arrow keys where noted. Focus stays white with dark text (no cyan, no glow), as the Apple TV look you chose. Springs use Compose's numbers (mass 1, stiffness, damping ratio).</p>
+
+  <section class="demo" id="d1">
+    <h2>1 · Focus moving along a button row</h2>
+    <p>Today each button fills white on its own. Proposed: one white pill travels between the buttons on a spring (stretching a touch as it goes) and the labels flip colour just behind it. It's the single biggest "premium" cue, because the eye follows one object instead of two things swapping.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (one moving box)</span></div>
+    <div class="stage" tabindex="0"><span class="badge"></span><div class="box"></div></div>
+    <div class="spec">pill: x and width on spring(0.85, 380) · scale 1.06 on spring(1.0, 320) · label colour: 160 ms, 60 ms behind · ← → to move</div>
+  </section>
+
+  <section class="demo" id="d2">
+    <h2>2 · Pressing Play</h2>
+    <p>Pressing OK gives no physical answer today, the label just swaps. Proposed: the pill presses in, springs back, then folds into a small circle with a spinner while the stream starts, and opens back out afterwards.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (width animates once; the rest is scale and alpha)</span></div>
+    <div class="stage"><span class="badge"></span><div class="box"><div class="pbtn"><span class="lbl">▶&nbsp; Play</span><span class="ring"></span></div></div></div>
+    <div class="spec">press: spring(1.0, 700) to 0.95, 110 ms · release: spring(0.7, 320) to 1.06 · fold: width spring(1.0, 260) · unfold on return</div>
+  </section>
+
+  <section class="demo" id="d3">
+    <h2>3 · Adding to the Library (+ to ✓)</h2>
+    <p>Today the + and ✓ cross-fade. Proposed: the + turns away, the tick draws itself in, the button fills white with a small pop and one soft ring that fades. Removing it plays back without the ring.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (a stroked path, one ring)</span></div>
+    <div class="stage"><span class="badge"></span><div class="box col"></div></div>
+    <div class="spec">plus: turns 90° and fades, 200 ms · tick: draws over 320 ms, 120 ms later · pop: 1.06 → 1.16 → 1.06 on spring(0.6, 300) · ring: 1 → 1.7 scale, fades over 520 ms</div>
+  </section>
+
+  <section class="demo" id="d4">
+    <h2>4 · Season and filter pills</h2>
+    <p>Today the selected pill just swaps and the episodes change underneath. Proposed: the selection slides to the new pill, and the episodes below leave and arrive in the direction you moved, so Season 3 to Season 2 feels like going back.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (alpha and offset on three cards)</span></div>
+    <div class="stage" tabindex="0"><span class="badge"></span><div class="box col"></div></div>
+    <div class="spec">indicator: spring(0.9, 380) · cards: out 100 ms, in on spring(1.0, 260) from 16 px in the travel direction, 40 ms apart · ← → to move</div>
+  </section>
+
+  <section class="demo" id="d5">
+    <h2>5 · The side menu</h2>
+    <p>The same idea vertically. One white pill glides from row to row, stretching slightly with its speed so a long jump feels like travel, and the chosen label eases a few pixels to the right.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low</span></div>
+    <div class="stage" tabindex="0"><span class="badge"></span><div class="box"></div></div>
+    <div class="spec">pill: y on spring(0.9, 420) · stretch: up to 10% from speed · label: 4 px shift on spring(1.0, 300) · ↑ ↓ to move</div>
+  </section>
+</main>
+
+<script>
+/* ---------- tiny animation engine (springs use Compose's mass-1 numbers) ---------- */
+const bez = (x1,y1,x2,y2) => t => {
+  let a=t; for (let i=0;i<6;i++){ const cx=3*x1, bx=3*(x2-x1)-cx, ax=1-cx-bx;
+    const x=((ax*a+bx)*a+cx)*a - t, d=(3*ax*a+2*bx)*a+cx; if (Math.abs(x)<1e-5||!d) break; a-=x/d; }
+  const cy=3*y1, by=3*(y2-y1)-cy, ay=1-cy-by; return ((ay*a+by)*a+cy)*a;
+};
+const EASE = bez(.25,.1,.25,1), OUT = bez(.2,.7,.2,1);
+const tween = (ms, ease=EASE, delay=0) => ({k:'t', ms, ease, delay});
+const spring = (stiffness, zeta=1, delay=0) => ({k:'s', stiffness, zeta, delay});
+const live = new Set(); let last = performance.now();
+function frame(now){ const dt=Math.min(.033,(now-last)/1000); last=now; for (const a of [...live]) a.step(dt); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+class A {
+  constructor(v, on){ this.v=v; this.vel=0; this.on=on; }
+  set(v){ this.v=v; this.vel=0; live.delete(this); this._r && this._r(); this._r=null; this.on && this.on(v); }
+  to(target, spec){ // interruptible: a new target starts from where it is now, keeping its speed for springs
+    this._r && this._r(); this.target=target; this.spec=spec; this.from=this.v; this.t=0; live.add(this);
+    return new Promise(r => this._r = r);
+  }
+  step(dt){
+    const s=this.spec; this.t += dt*1000; if (this.t < s.delay) return;
+    if (s.k==='t'){ const p=Math.min(1,(this.t-s.delay)/s.ms); this.v=this.from+(this.target-this.from)*s.ease(p); if (p>=1) this.done(); }
+    else { const c=2*s.zeta*Math.sqrt(s.stiffness); let left=dt; while(left>0){ const h=Math.min(left,1/240); const acc=-s.stiffness*(this.v-this.target)-c*this.vel; this.vel+=acc*h; this.v+=this.vel*h; left-=h; }
+      if (Math.abs(this.v-this.target)<.0005 && Math.abs(this.vel)<.005){ this.v=this.target; this.done(); } }
+    this.on && this.on(this.v);
+  }
+  done(){ live.delete(this); const r=this._r; this._r=null; r && r(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lerp = (a,b,t) => a+(b-a)*t;
+const clamp = (x,a=0,b=1) => Math.min(b,Math.max(a,x));
+const hue = (h,s=55,l=34) => `linear-gradient(160deg, hsl(${h} ${s}% ${l+14}%), hsl(${(h+30)%360} ${s}% ${l-14}%) 70%, hsl(${(h+50)%360} ${s}% ${l-22}%))`;
+const names = ['THE LONG ROAD','NORTH STAR','SPIDER-MAN','HEIST','AFTERGLOW','TENZING','BLACK DOVES','HOLLOW'];
+function poster(h, n){ return `<div class="poster" style="background:${hue(h)}"><div class="logo">${n}</div></div>`; }
+
+/* per-demo harness: mode toggle, replay, token to stop an old loop */
+function harness(id, run){
+  const root = document.getElementById(id); const badge = root.querySelector('.badge');
+  const st = { mode:'proposed', token:0, root };
+  const set = m => { st.mode=m; badge.textContent = m==='current'?'Current':'Proposed'; root.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m)); start(); };
+  const start = () => { const tk=++st.token; st.alive=()=>st.token===tk; run(st); };
+  root.querySelectorAll('.seg button').forEach(b => b.onclick = () => set(b.dataset.m));
+  root.querySelector('.replay').onclick = start;
+  set('proposed'); return st;
+}
+
+
+
+const css = (el, o) => Object.assign(el.style, o);
+const grey = t => { const v = Math.round(255*(1-clamp(t))); return `rgb(${v},${v},${v})`; };
+
+/* ---------- 1 · button row ---------- */
+harness('d1', (st) => {
+  const root=st.root, box=root.querySelector('.box'); const defs=[['▶','Play'],['+',''],['i',''],['★','']];
+  box.innerHTML='<div class="sel"></div>'+defs.map(d=>`<div class="btn ${d[1]?'':'round'}"><span>${d[0]}</span>${d[1]?'<b>'+d[1]+'</b>':''}</div>`).join('');
+  const sel=box.querySelector('.sel'), btns=[...box.querySelectorAll('.btn')];
+  const R=i=>({x:btns[i].offsetLeft,y:btns[i].offsetTop,w:btns[i].offsetWidth,h:btns[i].offsetHeight});
+  btns.forEach(b=>{ b.t=new A(0); b.s=new A(1); b.draw=()=>{ b.style.color=grey(b.t.v); b.style.transform=`scale(${b.s.v})`; b.style.background = st.mode==='current' ? `rgba(255,255,255,${.16+.84*clamp(b.t.v)})` : 'rgba(255,255,255,.16)'; }; b.t.on=b.draw; b.s.on=b.draw; b.draw(); });
+  const x=new A(0), w=new A(100), ss=new A(1);
+  const drawSel=()=>{ const r=R(Math.max(0,focus)); css(sel,{left:x.v+'px',top:r.y+'px',width:w.v+'px',height:r.h+'px',transform:`scale(${ss.v})`,display:st.mode==='proposed'&&focus>=0?'':'none'}); };
+  x.on=drawSel; w.on=drawSel; ss.on=drawSel;
+  let focus=-1;
+  const choose=n=>{ const first=focus<0; focus=n; const r=R(n);
+    btns.forEach((b,i)=>{ const on=i===n; if (st.mode==='current'){ b.t.to(on?1:0,tween(200)); b.s.to(on?1.06:1,tween(200)); } else { b.t.to(on?1:0,tween(160,EASE,on?60:0)); b.s.to(on?1.06:1,spring(320)); } });
+    if (st.mode==='proposed'){ if (first){ x.set(r.x); w.set(r.w); ss.set(1); } x.to(r.x,spring(380,.85)); w.to(r.w,spring(380,.85)); ss.to(1.06,spring(320)); } };
+  root.querySelector('.stage').onkeydown=e=>{ if(e.key==='ArrowRight')choose(Math.min(3,focus+1)); if(e.key==='ArrowLeft')choose(Math.max(0,focus-1)); };
+  (async()=>{ await wait(400); const seq=[0,1,2,3,1,0,2]; let i=0; choose(0); while(st.alive()){ await wait(1000); if(!st.alive())break; i=(i+1)%seq.length; choose(seq[i]); } })();
+});
+
+/* ---------- 2 · pressing Play ---------- */
+harness('d2', (st) => {
+  const root=st.root, p=root.querySelector('.pbtn'), lbl=p.querySelector('.lbl'), ring=p.querySelector('.ring');
+  lbl.textContent='▶  Play'; lbl.innerHTML='▶&nbsp; Play'; const NAT=150;
+  const w=new A(NAT), s=new A(1.06), l=new A(1), r=new A(0);
+  const draw=()=>{ p.style.width=w.v+'px'; p.style.transform=`scale(${s.v})`; lbl.style.opacity=l.v; ring.style.opacity=r.v; };
+  w.on=draw; s.on=draw; l.on=draw; r.on=draw;
+  const reset=()=>{ w.set(NAT); s.set(1.06); l.set(1); r.set(0); lbl.innerHTML='▶&nbsp; Play'; ring.style.display='none'; draw(); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1200); if(!st.alive())break;
+    if (st.mode==='current'){ lbl.textContent='Starting…'; await wait(1800); if(!st.alive())break; lbl.innerHTML='▶&nbsp; Play'; }
+    else { s.to(.95,spring(700)); await wait(110); s.to(1.06,spring(320,.7)); await wait(120); l.to(0,tween(120)); w.to(64,spring(260)); ring.style.display=''; r.to(1,tween(200,EASE,160)); await wait(1900); if(!st.alive())break; r.to(0,tween(120)); l.to(1,tween(220,EASE,140)); await w.to(NAT,spring(260)); ring.style.display='none'; }
+    await wait(500); } })();
+});
+
+/* ---------- 3 · + to ✓ ---------- */
+harness('d3', (st) => {
+  const root=st.root, col=root.querySelector('.col');
+  col.innerHTML=`<div class="rb"><div class="pulse"></div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><g class="plus" stroke="#fff"><path d="M12 5v14M5 12h14"/></g><path class="chk" d="M4.5 12.5l5 5L19.5 7" stroke="#000" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg></div><div class="lab">Add to Library</div>`;
+  const rb=col.querySelector('.rb'), pulse=col.querySelector('.pulse'), plus=col.querySelector('.plus'), chk=col.querySelector('.chk'), lab=col.querySelector('.lab');
+  const f=new A(0), rot=new A(0), pa=new A(1), ck=new A(1), s=new A(1), pr=new A(0), lb=new A(1);
+  const draw=()=>{ rb.style.background=`rgba(255,255,255,${.16+.84*clamp(f.v)})`; rb.style.transform=`scale(${s.v})`;
+    plus.style.transformOrigin='12px 12px'; plus.style.transform=`rotate(${rot.v}deg)`; plus.style.opacity=pa.v; plus.setAttribute('stroke', grey(f.v)); plus.querySelector('path').setAttribute('stroke', grey(f.v));
+    chk.style.strokeDashoffset=ck.v; pulse.style.opacity=(1-pr.v)*.5*(pr.v>0?1:0); pulse.style.transform=`scale(${1+.7*pr.v})`; lab.style.opacity=lb.v; };
+  [f,rot,pa,ck,s,pr,lb].forEach(a=>a.on=draw);
+  const reset=()=>{ f.set(0); rot.set(0); pa.set(1); ck.set(1); s.set(1.06); pr.set(0); lb.set(1); lab.textContent='Add to Library'; draw(); };
+  let inLib=false;
+  const toggle=async()=>{ inLib=!inLib;
+    if (st.mode==='current'){ f.to(inLib?1:0,tween(200)); pa.to(inLib?0:1,tween(200)); ck.to(inLib?0:1,tween(200)); }
+    else if (inLib){ f.to(1,spring(300)); rot.to(90,tween(200)); pa.to(0,tween(200)); ck.to(0,tween(320,EASE,120)); s.set(1.16); s.to(1.06,spring(300,.6)); pr.set(0.001); pr.to(1,tween(520)); }
+    else { f.to(0,tween(220)); ck.to(1,tween(200)); rot.set(-90); rot.to(0,spring(260)); pa.to(1,tween(220,EASE,80)); s.set(.96); s.to(1.06,spring(300,.7)); }
+    lb.to(0,tween(100)); await wait(110); lab.textContent=inLib?'In Library':'Add to Library'; lb.to(1,tween(160)); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1300); if(!st.alive())break; await toggle(); await wait(1500); if(!st.alive())break; await toggle(); } })();
+});
+
+/* ---------- 4 · season pills ---------- */
+harness('d4', (st) => {
+  const root=st.root, col=root.querySelector('.col'); const names=['Season 1','Season 2','Season 3','Specials'];
+  col.innerHTML=`<div class="pills"><div class="sel"></div>${names.map(n=>`<div class="pill">${n}</div>`).join('')}</div><div class="eps">${[0,1,2].map(()=>'<div class="ep"></div>').join('')}</div>`;
+  const sel=col.querySelector('.sel'), pills=[...col.querySelectorAll('.pill')], eps=[...col.querySelectorAll('.ep')];
+  const R=i=>({x:pills[i].offsetLeft,y:pills[i].offsetTop,w:pills[i].offsetWidth,h:pills[i].offsetHeight});
+  pills.forEach(b=>{ b.t=new A(0); b.draw=()=>{ b.style.color=grey(b.t.v); b.style.background= st.mode==='current'?`rgba(255,255,255,${.14+.86*clamp(b.t.v)})`:'rgba(255,255,255,.14)'; }; b.t.on=b.draw; b.draw(); });
+  const x=new A(0), w=new A(100); let focus=-1;
+  const drawSel=()=>{ const r=R(Math.max(0,focus)); css(sel,{left:x.v+'px',top:r.y+'px',width:w.v+'px',height:r.h+'px',display:st.mode==='proposed'&&focus>=0?'':'none',position:'absolute',background:'#fff'}); }; x.on=drawSel; w.on=drawSel;
+  eps.forEach(e=>{ e.a=new A(1); e.x=new A(0); e.draw=()=>{ e.style.opacity=e.a.v; e.style.transform=`translateX(${e.x.v}px)`; }; e.a.on=e.draw; e.x.on=e.draw; });
+  const paint=n=>eps.forEach((e,i)=>e.style.background=hue(n*70+i*18+10,50,30));
+  const choose=async(n)=>{ const first=focus<0, dir=first?0:Math.sign(n-focus)||1; focus=n; const r=R(n);
+    pills.forEach((b,i)=>b.t.to(i===n?1:0, tween(st.mode==='current'?200:160, EASE, st.mode==='current'?0:(i===n?60:0))));
+    if (st.mode==='proposed'){ if(first){ x.set(r.x); w.set(r.w); } else { x.to(r.x,spring(380,.9)); w.to(r.w,spring(380,.9)); } }
+    if (first){ paint(n); return; }
+    if (st.mode==='current'){ eps.forEach(e=>e.a.to(0,tween(1))); paint(n); eps.forEach(e=>e.a.to(1,tween(200))); }
+    else { eps.forEach(e=>{ e.a.to(0,tween(100)); e.x.to(-dir*10,tween(100)); }); await wait(110); paint(n); eps.forEach((e,i)=>{ e.x.set(dir*16); e.a.set(0); e.a.to(1,tween(220,EASE,i*40)); e.x.to(0,spring(260,1,i*40)); }); } };
+  root.querySelector('.stage').onkeydown=e=>{ if(e.key==='ArrowRight')choose(Math.min(3,focus+1)); if(e.key==='ArrowLeft')choose(Math.max(0,focus-1)); };
+  (async()=>{ await wait(400); const seq=[0,1,2,3,1,0]; let i=0; choose(0); while(st.alive()){ await wait(1250); if(!st.alive())break; i=(i+1)%seq.length; choose(seq[i]); } })();
+});
+
+/* ---------- 5 · side menu ---------- */
+harness('d5', (st) => {
+  const root=st.root, box=root.querySelector('.box'); const items=[['⌂','Home'],['⌕','Search'],['▣','Movies'],['▤','TV Shows'],['◉','Live TV']];
+  box.innerHTML=`<div class="panel"><div class="sel" style="position:absolute;background:#fff;z-index:1"></div>${items.map(([i,n])=>`<div class="row"><i>${i}</i><span>${n}</span></div>`).join('')}</div>`;
+  const panel=box.querySelector('.panel'), sel=panel.querySelector('.sel'), rows=[...panel.querySelectorAll('.row')];
+  const R=i=>({y:rows[i].offsetTop,h:rows[i].offsetHeight});
+  rows.forEach(b=>{ b.t=new A(0); b.sx=new A(0); b.draw=()=>{ b.style.color=grey(b.t.v); b.style.background= st.mode==='current'?`rgba(255,255,255,${clamp(b.t.v)})`:'transparent'; b.querySelector('span').style.transform=`translateX(${b.sx.v}px)`; }; b.t.on=b.draw; b.sx.on=b.draw; b.draw(); });
+  const y=new A(0); let focus=-1;
+  y.on=v=>{ const r=R(Math.max(0,focus)); const stretch=1+Math.min(.1,Math.abs(y.vel)/12000); css(sel,{top:v+'px',height:r.h+'px',display:st.mode==='proposed'&&focus>=0?'':'none',transform:`scaleY(${stretch})`}); };
+  const choose=n=>{ const first=focus<0; focus=n; const r=R(n);
+    rows.forEach((b,i)=>{ const on=i===n; if (st.mode==='current'){ b.t.to(on?1:0,tween(200)); } else { b.t.to(on?1:0,tween(160,EASE,on?50:0)); b.sx.to(on?4:0,spring(300)); } });
+    if (st.mode==='proposed'){ if(first) y.set(r.y); else y.to(r.y,spring(420,.9)); } };
+  root.querySelector('.stage').onkeydown=e=>{ if(e.key==='ArrowDown')choose(Math.min(4,focus+1)); if(e.key==='ArrowUp')choose(Math.max(0,focus-1)); e.preventDefault(); };
+  (async()=>{ await wait(400); const seq=[0,1,2,3,4,2,0,1]; let i=0; choose(0); while(st.alive()){ await wait(950); if(!st.alive())break; i=(i+1)%seq.length; choose(seq[i]); } })();
+});
+</script>
+</body>
+</html>
