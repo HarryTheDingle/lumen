@@ -163,7 +163,17 @@ class Nav {
     fun finishBack() {
         leaving = false
         if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
+        // (opened by a link from the home screen: Back off its page goes back there, as Apple TV's Top Shelf does)
+        if (pages.isEmpty() && fromOutside) {
+            fromOutside = false
+            leaveApp?.invoke()
+        }
     }
+
+    /** What's on screen came from a link (the home screen, its search): Back from it leaves for where it came from */
+    var fromOutside by mutableStateOf(false)
+    /** Puts Lumen behind whatever opened it (set by the screens, which have the activity) */
+    var leaveApp: (() -> Unit)? = null
 
     /** Search for a name, from anywhere */
     fun search(text: String) {

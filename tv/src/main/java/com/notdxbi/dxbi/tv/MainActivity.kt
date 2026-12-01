@@ -78,6 +78,9 @@ class MainActivity : AppCompatActivity() {
                 val name = data.getQueryParameter("name")?.takeIf { it.isNotBlank() } ?: id
                 val poster = data.getQueryParameter("poster")?.takeIf { it.isNotBlank() }
                 val backdrop = data.getQueryParameter("backdrop")?.takeIf { it.isNotBlank() }
+                // (a home screen's Play / Resume asks for play=1; its Watch Next row says which episode)
+                Phone.pendingTitlePlay = data.getQueryParameter("play").let { it == "1" || it == "true" }
+                Phone.pendingVideoId = data.getQueryParameter("videoId")?.takeIf { it.isNotBlank() }
                 Phone.pendingTitle.value = com.notdxbi.dxbi.tv.phone.Title(
                     id = id,
                     type = type,

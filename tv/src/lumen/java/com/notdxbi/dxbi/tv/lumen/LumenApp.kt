@@ -177,6 +177,16 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     // Back on Discover, Search, the Calendar or Settings: the menu, as the Apple TV app's (Home's own Back goes to its top first)
     // (Discover's and the Calendar's own Back takes them to their top first, as Home's does)
     BackHandler(enabled = nav.tab != Tab.Home && !nav.menuOpen) { nav.menuOpen = true }
+    // Opened on Search or Sports by a link from the home screen: Back there goes back to it (the menu is the user's own way in)
+    val activity = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+    }
+    SideEffect { nav.leaveApp = { activity?.moveTaskToBack(true) } }
+    LaunchedEffect(nav.menuOpen) { if (nav.menuOpen) nav.fromOutside = false }
+    BackHandler(enabled = nav.fromOutside && nav.pages.isEmpty() && !nav.menuOpen) {
+        nav.fromOutside = false
+        activity?.moveTaskToBack(true)
+    }
     // a new screen: the remote starts on its name in the corner
     var lastTab by remember { mutableStateOf(nav.tab) }
     LaunchedEffect(nav.tab) {
@@ -279,8 +289,18 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     LaunchedEffect(pendingTitle) {
         val pending = pendingTitle ?: return@LaunchedEffect
         com.notdxbi.dxbi.tv.Phone.pendingTitle.value = null
-        val matched = watching.firstOrNull { it.title.id == pending.id }?.title ?: pending
-        nav.open(matched, play = false)
+        val play = com.notdxbi.dxbi.tv.Phone.pendingTitlePlay
+        val linkedVideo = com.notdxbi.dxbi.tv.Phone.pendingVideoId
+        com.notdxbi.dxbi.tv.Phone.pendingTitlePlay = false
+        com.notdxbi.dxbi.tv.Phone.pendingVideoId = null
+        val kept = watching.firstOrNull { it.title.id == pending.id }
+        val matched = kept?.title ?: pending
+        // (a link starts afresh: the title alone, not on top of pages left from before, so Back goes straight home)
+        nav.pages.clear()
+        nav.leaving = false
+        nav.menuOpen = false
+        nav.pages += Page.Details(matched, play = play, videoId = if (play) linkedVideo ?: kept?.videoId else null)
+        nav.fromOutside = true
     }
     val pendingSports by com.notdxbi.dxbi.tv.Phone.pendingSports.collectAsState()
     LaunchedEffect(pendingSports) {
@@ -291,6 +311,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         nav.menuOpen = false
         nav.liveSection = com.notdxbi.dxbi.tv.lumen.live.LiveSection.SPORTS
         nav.tab = Tab.LiveTV
+        nav.fromOutside = true
     }
     val pendingSearch by com.notdxbi.dxbi.tv.Phone.pendingSearch.collectAsState()
     LaunchedEffect(pendingSearch) {
@@ -298,6 +319,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         com.notdxbi.dxbi.tv.Phone.pendingSearch.value = null
         nav.menuOpen = false
         nav.search(query)
+        nav.fromOutside = true
     }
     com.notdxbi.dxbi.tv.lumen.live.BackToChannelCard(stremio.engine)
 

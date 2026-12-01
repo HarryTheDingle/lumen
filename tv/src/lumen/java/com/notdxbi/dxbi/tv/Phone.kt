@@ -21,6 +21,9 @@ object Phone {
     val pendingTitle = MutableStateFlow<Title?>(null)
     val pendingSports = MutableStateFlow<String?>(null)
     val pendingSearch = MutableStateFlow<String?>(null)
+    /** With [pendingTitle] from a link: play it at once (a home screen's Play / Resume), and which episode */
+    @Volatile var pendingTitlePlay = false
+    @Volatile var pendingVideoId: String? = null
 
     private var engine: Engine? = null
 

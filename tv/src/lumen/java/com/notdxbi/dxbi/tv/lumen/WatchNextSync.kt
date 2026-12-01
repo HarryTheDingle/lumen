@@ -46,6 +46,10 @@ data class WatchNextEntry(
     val author: String? = null,
     val shortDescription: String? = null,
     val isLive: Boolean = false,
+    /** A match's kick-off and its likely end (UTC ms): the home screen works out live / finished from these itself, as
+     * this row is only rewritten while Lumen is open */
+    val startMs: Long = 0L,
+    val endMs: Long = 0L,
 )
 
 object WatchNextSync {
@@ -247,7 +251,23 @@ object WatchNextSync {
             author = league,
             shortDescription = desc,
             isLive = f.status == FixtureStatus.LIVE,
+            startMs = f.startMs,
+            endMs = f.startMs + likelyLengthMs(f),
         )
+    }
+
+    /** How long a match usually runs, kick-off to final whistle with a little over (for the home screen's live / finished) */
+    internal fun likelyLengthMs(f: SportsFixture): Long {
+        val s = (f.sport + " " + f.league).lowercase(Locale.ROOT)
+        val hours = when {
+            "cricket" in s -> 8.0
+            "golf" in s || "tennis" in s -> 6.0
+            "f1" in s || "formula" in s || "motor" in s || "nfl" in s || "american" in s -> 3.5
+            "baseball" in s || "mlb" in s -> 3.5
+            "rugby" in s || "hockey" in s || "nhl" in s || "basketball" in s || "nba" in s -> 2.75
+            else -> 2.25
+        }
+        return (hours * 3_600_000L).toLong()
     }
 
     internal fun formatSportTitle(f: SportsFixture): String {
@@ -403,7 +423,12 @@ object WatchNextSync {
                 entry.toProgramValues().apply {
                     put(TvContract.PreviewPrograms.COLUMN_CHANNEL_ID, channelId)
                     put(TvContract.PreviewPrograms.COLUMN_WEIGHT, entries.size - idx)
-                    if (entry.isLive) put(TvContract.PreviewPrograms.COLUMN_LIVE, 1)
+                    // (always written: a match that was live and isn't now has to lose its LIVE)
+                    put(TvContract.PreviewPrograms.COLUMN_LIVE, if (entry.isLive) 1 else 0)
+                    if (entry.startMs > 0L) {
+                        put(TvContract.PreviewPrograms.COLUMN_START_TIME_UTC_MILLIS, entry.startMs)
+                        put(TvContract.PreviewPrograms.COLUMN_END_TIME_UTC_MILLIS, entry.endMs)
+                    }
                 }
             }
         }
