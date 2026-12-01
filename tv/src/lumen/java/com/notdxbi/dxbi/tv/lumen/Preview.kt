@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import androidx.compose.ui.draw.drawBehind
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.view.View
@@ -230,7 +231,12 @@ fun PreviewContinueCard(item: Continue, onClick: () -> Unit, width: Dp = 270.dp,
     ) {
         Box(Modifier.fillMaxSize()) {
             Art(title.backdrop, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f))))
+            // (the shade only over the part it darkens, from a quarter of the way down: on the Mi Box each card's full-size layer
+            // was a big part of the first move down off the billboard, three wide cards painted four times over)
+            Box(Modifier.fillMaxSize().drawBehind {
+                val top = size.height * 0.25f
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f), startY = top, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, top), size = androidx.compose.ui.geometry.Size(size.width, size.height - top))
+            })
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -238,7 +244,8 @@ fun PreviewContinueCard(item: Continue, onClick: () -> Unit, width: Dp = 270.dp,
                 // (the name in plain type, as the preview cards: a logo this small is hard to read)
                 Text(
                     title.name,
-                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, shadow = Shadow(Color.Black, blurRadius = 8f)),
+                    // (a crisp shadow, not a blurred one: the shade under it already makes it readable, and a blurred shadow is costly to draw)
+                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, shadow = Shadow(Color.Black.copy(alpha = 0.6f), offset = androidx.compose.ui.geometry.Offset(0f, 1.5f), blurRadius = 0f)),
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

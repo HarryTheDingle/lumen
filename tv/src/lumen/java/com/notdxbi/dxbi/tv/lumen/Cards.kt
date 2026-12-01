@@ -226,14 +226,16 @@ val PageGlide: androidx.compose.animation.core.AnimationSpec<Float> = androidx.c
 
 /**
  * The page's glide for a move of [distance] px on a screen [viewport] px tall. A spring takes about as long whatever the
- * distance, so a long move (the billboard down to the first row is twice a row's) went twice as fast as the rest: past a
- * row's worth, the spring softens so every move goes at the same pace, the long ones just taking longer.
+ * distance, so a long move (the billboard down to the first row is over twice a row's) goes faster than the rest: past a
+ * row's worth the spring softens a little, so it isn't a rush, but no softer than 100. (It used to soften with the square
+ * of the distance, down to 38: the move off the billboard then took a second and a half, slowest of any on the page,
+ * and felt sluggish every time.)
  */
 fun glide(distance: Float, viewport: Float): androidx.compose.animation.core.AnimationSpec<Float> {
     val row = (viewport * 0.35f).coerceAtLeast(1f)
     val d = kotlin.math.abs(distance)
     if (d <= row) return PageGlide
-    val k = (130f * (row / d) * (row / d)).coerceIn(38f, 130f)
+    val k = (130f * (row / d)).coerceIn(100f, 130f)
     return androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = k, visibilityThreshold = 0.5f)
 }
 

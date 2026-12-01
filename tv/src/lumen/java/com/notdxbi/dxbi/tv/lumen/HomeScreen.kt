@@ -193,7 +193,15 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     // Watching (it's the row just under) and what's been watched; eight at most. Continue Watching only with nothing else.
     // (It used to lead with Continue Watching and show suggestions only when nothing was in progress: the same titles twice)
     val described by stremio.described.collectAsState()
-    val billboard = remember(continueWatching, described, suggestions, allPicks) {
+    // (first, what's new for them: a show they're watching with a new episode or season out, and a film in My List that's
+    // newly out, by the cards' own labels, which are asked for here rather than only once their cards are drawn)
+    LaunchedEffect(continueWatching, myList) {
+        (continueWatching.map { it.title.id } + myList.flatMap { r -> r.items.map { it.id } }).distinct().forEach { Labels.want(it) }
+    }
+    val newEpisodes = continueWatching.map { it.title }.filter { it.type != "movie" && Labels.known[it.id] in NewForShows }
+    val newFilms = myList.flatMap { it.items }.filter { it.type == "movie" && Labels.known[it.id] == "New Movie" && !it.watched }
+    val newOnes = (newEpisodes + newFilms).distinctBy { it.id }.take(4)
+    val billboard = remember(continueWatching, described, suggestions, allPicks, newOnes) {
         val watchingIds = continueWatching.map { it.title.id }.toSet()
         val pickRows = allPicks.map { it.items }
         val pool = buildList {
@@ -205,7 +213,8 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
         val mixed = buildList {
             for (i in 0 until maxOf(films.size, shows.size)) { films.getOrNull(i)?.let(::add); shows.getOrNull(i)?.let(::add) }
         }.take(8)
-        mixed.ifEmpty { continueWatching.take(5).map { stremio.filledIn(it.title) } }
+        val lead = newOnes.map { stremio.filledIn(it) }
+        (lead + mixed.filter { m -> lead.none { it.id == m.id } }).take(10).ifEmpty { continueWatching.take(5).map { stremio.filledIn(it.title) } }
     }
         // (in the Library: what was just chosen, else what the Library's own list has: Continue Watching's titles don't carry it)
         .map { t -> t.copy(inLibrary = listMarks[t.id] ?: (t.inLibrary || myList.any { r -> r.items.any { it.id == t.id } })) }
@@ -255,7 +264,13 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
             // black, but for the billboard while its trailer plays under it (darkening as the page moves
             // up over it)
             .drawBehind {
-                if (!trailerShowing) return@drawBehind drawRect(Dx.Background)
+                // (not under the billboard's picture, which covers the screen at the top: on the Mi Box every full screen of
+                // painting is 4 or 5 ms, and the billboard's frames, drawn all the time for its moving dot, were at 30 a second)
+                if (!trailerShowing) {
+                    val up = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
+                    val artBottom = (size.height - up * 1.4f).coerceIn(0f, size.height)
+                    return@drawBehind drawRect(Dx.Background, topLeft = androidx.compose.ui.geometry.Offset(0f, artBottom))
+                }
                 val billboardBottom = size.height * 0.84f
                 val up = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else billboardBottom
                 val edge = (billboardBottom - up).coerceAtLeast(0f)
@@ -643,6 +658,8 @@ private fun Billboard(
         for (step in listOf(1, -1, 2)) {
             val t = titles[((index + step) % titles.size + titles.size) % titles.size]
             billboardSize(freshUrl(t.backdrop))?.let { loader.enqueue(coil3.request.ImageRequest.Builder(artContext).data(it).size(dm.widthPixels, dm.heightPixels).build()) }
+            // (and its sharp logo, looked up and fetched now: it was looked up only once the title showed, so it came after its words)
+            if (t.id.startsWith("tt")) launch { Tmdb.logo(t.id)?.let { loader.enqueue(coil3.request.ImageRequest.Builder(artContext).data(it).build()) } }
         }
     }
 
@@ -700,8 +717,11 @@ private fun Billboard(
                         model = billboardSize(fresh(t.backdrop)), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha.value },
                     )
-                    Box(Modifier.fillMaxSize().background(LeftShade))
-                    Box(Modifier.fillMaxSize().background(TopShade))
+                    // (each drawn only over the part it darkens: they were two more whole screens of painting every frame)
+                    Box(Modifier.fillMaxSize().drawBehind {
+                        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f / 0.7f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent, endX = size.width * 0.7f), size = androidx.compose.ui.geometry.Size(size.width * 0.7f, size.height))
+                        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 1f to Color.Transparent, endY = size.height * 0.18f), size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.18f))
+                    })
                 }
             }
             // The picture's foot is only darkened a little, for the rows over it (Apple TV's: the rows sit on the picture);
@@ -735,6 +755,8 @@ private fun Billboard(
             detailed = false,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f),
             animated = true,
+            // (what's new for them says so over its logo, as Apple TV's "New Episode")
+            tag = Labels.known[current.id]?.takeIf { it in NewForShows || it == "New Movie" },
             status = { statuses[it.id] },
             buttonsModifier = Modifier
                 .onFocusChanged {
@@ -846,8 +868,8 @@ fun settle(distance: Float, containerSize: Float): Float = if (kotlin.math.abs(d
 
 
 private val BillboardEase = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.0f, 0.12f, 1f)
-private val LeftShade = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f to Color.Black.copy(alpha = 0.2f), 0.7f to Color.Transparent)
-private val TopShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.18f to Color.Transparent)
+/** The labels that mean a show they're watching has something new to watch */
+private val NewForShows = setOf("New Episode", "New Season")
 
 /** When rows that came late (skeletons) may be built: after the remote has been still, one at a time */
 private object RowBuilder {
