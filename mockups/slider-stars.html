@@ -69,10 +69,10 @@
   .pop.bubble svg { width:18px; height:18px; }
   .stage { height:400px; }
   .stage { height:400px; }
-  .pop { position:absolute; z-index:20; border-radius:20px; padding:18px 20px; }
+  .pop { position:absolute; z-index:20; border-radius:20px; padding:14px 18px; }
   .pop.glass { background:rgba(46,46,50,.62); -webkit-backdrop-filter:blur(34px) saturate(170%); backdrop-filter:blur(34px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.5); }
   .stage { height:400px; }
-  .pop { position:absolute; z-index:20; border-radius:20px; padding:18px 20px; }
+  .pop { position:absolute; z-index:20; border-radius:20px; padding:14px 18px; }
   .pop.glass { background:rgba(46,46,50,.62); -webkit-backdrop-filter:blur(34px) saturate(170%); backdrop-filter:blur(34px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.5); }
 </style>
 </head>
@@ -242,7 +242,7 @@ function starRow(host,S,G,pre){
 /* 1 · the star track */
 rater('d1', 14, 360, panel=>{
   const S=54,G=8,W=5*S+4*G;
-  panel.innerHTML=`<div class="wr" style="position:relative;width:${W}px;margin:0 auto;padding-top:46px"><div class="bub" style="position:absolute;top:0;width:44px;height:30px;margin-left:-22px;border-radius:15px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums"></div><div class="row"></div><div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12px;font-weight:600;color:#a1a1a6"><span>Unwatchable</span><span class="tw" style="color:#fff"></span><span>Masterpiece</span></div></div>`;
+  panel.innerHTML=`<div class="wr" style="position:relative;width:${W}px;margin:0 auto;padding-top:36px"><div class="bub" style="position:absolute;top:0;width:44px;height:30px;margin-left:-22px;border-radius:15px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums"></div><div class="row"></div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;font-weight:600;color:#a1a1a6"><span>Unwatchable</span><span class="tw" style="color:#fff"></span><span>Masterpiece</span></div></div>`;
   const sr=starRow(panel.querySelector('.row'),S,G,'a'), bub=panel.querySelector('.bub'), tw=panel.querySelector('.tw'); const v=new A(0), by=new A(0);
   const draw=()=>{ sr.set(v.v); bub.style.left=sr.edge(v.v)+'px'; bub.textContent=Math.round(v.v); bub.style.background=by.v>0?yc(by.v):'rgba(255,255,255,.2)'; bub.style.color=by.v>.5?'#000':'#fff'; bub.style.transform=`translateY(${Math.min(0,-Math.abs(v.vel)*.02)}px)`; };
   v.on=draw; by.on=draw;
@@ -252,9 +252,9 @@ rater('d1', 14, 360, panel=>{
 });
 
 /* 2 · a star for a thumb */
-function sliderMarkup(thumb){ return `<div style="position:relative;height:96px;margin:0 6px"><div class="bub" style="position:absolute;top:0;width:44px;height:30px;margin-left:-22px;border-radius:15px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums"></div><div class="trk" style="position:absolute;left:0;right:0;top:54px;height:10px;border-radius:5px;background:rgba(255,255,255,.18)"><div class="fillb" style="height:100%;border-radius:5px;background:#fff;width:0"></div>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i style="position:absolute;top:18px;left:${(n-1)/9*100}%;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.35);margin-left:-1.5px"></i>`).join('')}${thumb}</div><div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#a1a1a6"><span>Unwatchable</span><span class="tw" style="color:#fff"></span><span>Masterpiece</span></div></div>`; }
+function sliderMarkup(thumb, bubble=true){ const H=bubble?74:50, T=bubble?42:12; return `<div style="position:relative;height:${H}px;margin:0 6px"><div class="bub" style="position:absolute;top:0;width:42px;height:26px;margin-left:-21px;border-radius:13px;background:rgba(255,255,255,.2);display:${bubble?'flex':'none'};align-items:center;justify-content:center;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums"></div><div class="trk" style="position:absolute;left:0;right:0;top:${T}px;height:10px;border-radius:5px;background:rgba(255,255,255,.18)"><div class="fillb" style="height:100%;border-radius:5px;background:#fff;width:0"></div>${thumb}</div><div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#a1a1a6"><span>Unwatchable</span><span class="tw" style="color:#fff"></span><span>Masterpiece</span></div></div>`; }
 rater('d2', 120, 380, panel=>{
-  panel.innerHTML=sliderMarkup(`<svg class="th" viewBox="0 0 24 24" width="40" height="40" style="position:absolute;top:-15px;margin-left:-20px;overflow:visible;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))"><path d="${STAR}" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`);
+  panel.innerHTML=sliderMarkup(`<svg class="th" viewBox="0 0 24 24" width="36" height="36" style="position:absolute;top:-13px;margin-left:-18px;overflow:visible;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))"><path d="${STAR}" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`);
   const track=panel.querySelector('.trk'), bub=panel.querySelector('.bub'), fl=panel.querySelector('.fillb'), th=panel.querySelector('.th'), tw=panel.querySelector('.tw'), path=th.querySelector('path');
   const x=new A(5), sc=new A(1), yel=new A(0), spin=new A(0); const W=()=>track.clientWidth;
   const draw=()=>{ const px=(x.v-1)/9*W(), c=yc(yel.v), tilt=clamp(x.vel*2.4,-30,30)*(spin.v>0?0:1); fl.style.width=px+'px'; fl.style.background=c; th.style.left=px+'px'; path.setAttribute('fill',c); path.setAttribute('stroke',c); th.style.transform=`rotate(${tilt+spin.v}deg) scale(${sc.v})`; bub.style.left=px+'px'; bub.style.background=yel.v>0?c:'rgba(255,255,255,.2)'; bub.style.color=yel.v>.5?'#000':'#fff'; bub.textContent=Math.round(x.v); };
@@ -266,7 +266,7 @@ rater('d2', 120, 380, panel=>{
 
 /* 3 · slider with a star readout */
 rater('d3', 200, 380, panel=>{
-  panel.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin:0 6px 4px"><div class="srow"></div><div style="text-align:right"><div class="rd" style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums"></div><div class="rw" style="font-size:12px;font-weight:600;color:#a1a1a6;height:1.3em"></div></div></div>`+sliderMarkup(`<div class="th" style="position:absolute;top:-9px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)"></div>`).replace(/<div class="bub"[^>]*><\/div>/,'');
+  panel.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin:0 6px 2px"><div class="srow"></div><div style="text-align:right"><div class="rd" style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums"></div><div class="rw" style="font-size:12px;font-weight:600;color:#a1a1a6;height:1.3em"></div></div></div>`+sliderMarkup(`<div class="th" style="position:absolute;top:-9px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)"></div>`,false);
   const sr=starRow(panel.querySelector('.srow'),30,5,'c'), track=panel.querySelector('.trk'), fl=panel.querySelector('.fillb'), th=panel.querySelector('.th'), rd=panel.querySelector('.rd'), rw=panel.querySelector('.rw'), tw=panel.querySelectorAll('.tw')[0];
   const x=new A(5), sc=new A(1), yel=new A(0); const W=()=>track.clientWidth;
   const draw=()=>{ const px=(x.v-1)/9*W(), c=yc(yel.v); sr.set(x.v); fl.style.width=px+'px'; fl.style.background=c; th.style.left=px+'px'; th.style.background=c; th.style.transform=`scale(${sc.v})`; rd.style.color=c; rd.innerHTML=`${Math.round(x.v)}<span style="font-size:13px;color:#8e8e93;font-weight:600">/10</span>`; };
