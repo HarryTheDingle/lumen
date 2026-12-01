@@ -24,6 +24,13 @@ object Phone {
 
     private var engine: Engine? = null
 
+    /** The app's page worker and feed, for what the player shows over the picture (Back's overlay) */
+    @Volatile var stremio: com.notdxbi.dxbi.tv.phone.Stremio? = null
+    @Volatile var feed: com.notdxbi.dxbi.tv.lumen.DiscoverFeed? = null
+    /** What the player is playing (from the loading screen that started it), for Back's overlay; null when it doesn't know */
+    @Volatile private var nowTitle: Title? = null
+    @Volatile private var nowEpisode: String? = null
+
     fun attach(activity: MainActivity, root: FrameLayout, js: (String) -> Unit) {
         // (Lumos: the engine answers Lumen's screens itself; streams it starts go to the player)
         // (one engine for the app's whole life, not one per screen: Android can close and remake this screen while a film
@@ -132,7 +139,10 @@ object Phone {
 
     /** The loading screen carried on over the player (null: it wasn't started from one, so the player has its own cover) */
     fun loading(activity: PlayerActivity, root: FrameLayout): LoadingCover? {
-        val info = LoadingHandoff.take() ?: return null
+        val info = LoadingHandoff.take()
+        nowTitle = info?.title
+        nowEpisode = info?.episode
+        if (info == null) return null
         val view = ComposeView(activity)
         val cover = PlayerLoading(info) { root.removeView(view) }
         // (in Lumen's own theme, its font and type sizes: the app's loading screen carries on here exactly)
@@ -140,4 +150,24 @@ object Phone {
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         return cover
     }
+
+    /**
+     * Back's overlay, added over the player ([onResume], [onStart]: carry on from here / from the beginning; [onOpen]: a
+     * Related title was chosen). Null when the player doesn't know the title
+     */
+    fun backCover(activity: PlayerActivity, root: FrameLayout, onResume: () -> Unit, onStart: () -> Unit, onOpen: (Title) -> Unit): BackCover? {
+        val title = nowTitle ?: return null
+        val overlay = com.notdxbi.dxbi.tv.lumen.BackOverlay(
+            title, nowEpisode, stremio, feed ?: com.notdxbi.dxbi.tv.lumen.DiscoverFeed(activity.cacheDir),
+            onResume, onStart, onOpen,
+        )
+        val view = ComposeView(activity).apply { isFocusable = true; isFocusableInTouchMode = true }
+        view.setContent { com.notdxbi.dxbi.tv.lumen.LumenTheme { overlay.Content() } }
+        overlay.view = view
+        root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        return overlay
+    }
+
+    /** A Related title chosen over the player: its page opens once the player's closed */
+    fun open(title: Title) { pendingTitle.value = title }
 }

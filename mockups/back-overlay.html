@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Back Overlay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Four 1920x1080 TV frames scaled to the page width. Black ground, white focus, no glow, few pills. */
+:root { --ink:#fff; --muted:rgba(255,255,255,.66); --faint:rgba(255,255,255,.42); --edge:rgba(255,255,255,.12);
+  --blue:#2f8bff; --font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:#000; color:var(--ink); font:400 15px/1.5 var(--font); margin:0; padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px)); }
+.wrap { max-width:1280px; margin:0 auto; display:grid; gap:44px; }
+h1 { font:700 28px/1.2 var(--font); margin:0 0 6px; }
+.lede { margin:0; color:var(--muted); max-width:70ch; }
+.cap h2 { font:600 15px/1.3 var(--font); margin:0 0 6px; }
+.cap p { margin:0 0 12px; color:var(--muted); max-width:80ch; font-size:14px; }
+.screen { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:14px; border:1px solid var(--edge); background:#000; }
+.tv { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; font-size:24px; }
+
+/* the video underneath: a stand-in for the held frame */
+.video { position:absolute; inset:0; background:
+  radial-gradient(ellipse 36% 50% at 62% 48%, #5b5f63 0%, rgba(40,44,50,.0) 70%),
+  radial-gradient(ellipse 30% 40% at 85% 25%, #3d6a9a 0%, rgba(0,0,0,0) 70%),
+  linear-gradient(100deg,#0a0c10 0%,#171b21 45%,#232a33 100%); }
+.video::after { content:""; position:absolute; left:46%; top:26%; width:24%; height:52%; border-radius:46% 46% 40% 40%; background:linear-gradient(180deg,#8a7468,#4a3a34); filter:blur(18px); opacity:.8; }
+.dim { position:absolute; inset:0; background:linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.78) 34%,rgba(0,0,0,.25) 62%,rgba(0,0,0,.1) 100%); }
+
+/* playing state */
+.hud { position:absolute; left:80px; right:80px; bottom:70px; opacity:.92; }
+.bar { height:6px; background:rgba(255,255,255,.28); border-radius:3px; } .bar i { display:block; height:100%; width:41%; background:#fff; border-radius:3px; }
+.hud .row { display:flex; justify-content:space-between; margin-top:14px; color:var(--muted); font-size:24px; }
+.toast { position:absolute; top:64px; right:80px; font-size:22px; color:var(--muted); display:flex; gap:12px; align-items:center; }
+.key { border:2px solid var(--faint); border-radius:10px; padding:2px 14px; color:#fff; font-weight:600; }
+
+/* the overlay */
+.panel { position:absolute; left:110px; top:0; bottom:0; width:760px; display:flex; flex-direction:column; justify-content:center; gap:24px; }
+.logo { font:700 58px/1 var(--font); letter-spacing:.22em; margin-bottom:6px; }
+.logo small { display:block; font-size:18px; letter-spacing:.3em; color:var(--muted); font-weight:500; margin-top:8px; }
+.meta { display:flex; gap:18px; align-items:center; color:var(--muted); font-size:25px; }
+.meta .tag { border:2px solid var(--faint); border-radius:6px; padding:0 8px; font-size:20px; line-height:1.3; }
+.syn { font-size:31px; line-height:1.38; font-weight:600; max-width:720px; text-wrap:pretty; }
+.cred { font-size:22px; color:var(--muted); line-height:1.5; } .cred b { color:#fff; font-weight:600; }
+/* Lumen's own glass buttons (TitleInfo.kt PlayButton / RoundButton): Glass.Fill white 16%, top-lit edge, chosen = #E8E8E8 + black ink, scale 1.04.
+   1 dp = 1.5 px here. Unchosen ones are circles and open out into a pill with their name when the remote is on them. */
+.btns { display:flex; gap:15px; align-items:center; margin-top:14px; }
+.gl { position:relative; display:flex; align-items:center; height:60px; min-width:60px; padding:0 15px; border-radius:999px; background:rgba(255,255,255,.16); color:#fff; font-size:24px; font-weight:600; white-space:nowrap; justify-content:center; }
+.gl::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1.5px; pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.08));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+.gl svg { width:30px; height:30px; flex:none; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.gl span { margin-left:9px; margin-right:6px; }
+.gl.play { padding:0 24px; }
+.gl.on { background:#E8E8E8; color:#000; transform:scale(1.04); } .gl.on::before { display:none; }
+.left { display:block; font-size:21px; color:var(--muted); margin-top:4px; }
+.step { position:absolute; left:80px; bottom:48px; font-size:20px; color:var(--faint); display:flex; gap:28px; }
+.step span b { color:#fff; font-weight:600; border:2px solid var(--faint); border-radius:8px; padding:0 10px; margin-right:10px; font-size:18px; }
+
+/* frame 3: the page behind */
+.page { position:absolute; inset:0; background:#000; }
+.page .hero { position:absolute; inset:0; background:radial-gradient(ellipse 50% 70% at 75% 35%, #20324a 0%, #000 72%); }
+.page .t { position:absolute; left:110px; top:300px; } .page .t .logo { font-size:70px; }
+.page .btn { position:absolute; left:110px; top:560px; width:420px; }
+.shelf { position:absolute; left:110px; top:760px; display:flex; gap:24px; } .shelf div { width:300px; height:170px; border-radius:20px; background:linear-gradient(135deg,#1b1f26,#0d0f13); }
+
+
+/* frame: related row revealed below */
+.up { justify-content:flex-start; top:70px; bottom:auto; gap:16px; }
+.up .logo { font-size:44px; } .up .syn { font-size:26px; } .up .cred { display:none; }
+.rel { position:absolute; left:110px; right:0; top:580px; }
+.rel h3 { font:700 28px/1 var(--font); margin:0 0 20px; }
+.cards { display:flex; gap:24px; }
+.card { width:260px; } .card .p { height:340px; border-radius:18px; position:relative; background:linear-gradient(160deg,#2c3a52,#0e1118); }
+.card .p::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1.5px; background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.08)); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+.card:nth-child(2) .p { background:linear-gradient(160deg,#5a3b2c,#120c0a); } .card:nth-child(3) .p { background:linear-gradient(160deg,#2e5a52,#0a1210); }
+.card:nth-child(4) .p { background:linear-gradient(160deg,#4a2c5a,#100a12); } .card:nth-child(5) .p { background:linear-gradient(160deg,#5a542c,#12110a); } .card:nth-child(6) .p { background:linear-gradient(160deg,#2c4a5a,#0a1012); }
+.card.on { transform:scale(1.06); transform-origin:left top; } .card.on .p::before { background:#fff; padding:3px; }
+.card .n { margin-top:12px; font-size:22px; color:var(--muted); }
+
+/* flow chips */
+.flow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:4px; font-size:13px; color:var(--muted); }
+.flow span { border:1px solid var(--edge); border-radius:999px; padding:4px 12px; } .flow em { font-style:normal; color:var(--faint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Back opens a "stop here" overlay</h1>
+  <p class="lede">Today Back closes the player at once. This puts the title's page over the paused picture first, so the cached video stays on screen, and a second Back leaves for real.</p>
+</header>
+
+<section class="cap">
+  <h2>1 · Watching, controls hidden</h2>
+  <p>Back is pressed. The video pauses where it is.</p>
+  <div class="screen"><div class="tv">
+    <div class="video"></div>
+    <div class="toast"><span class="key">Back</span> pressed</div>
+    <div class="hud"><div class="bar"><i></i></div><div class="row"><span>1:08:42</span><span>1:39:50 left</span></div></div>
+  </div></div>
+</section>
+
+<section class="cap">
+  <h2>2 · The overlay (this is the new view)</h2>
+  <p>The frame stays, dimmed from the left. Resume is chosen first, in the same glass buttons as the title page (round ones open out into a pill when the remote lands on them). Same title, facts and synopsis as the title's page, so it feels like the page sliding over the film.</p>
+  <div class="screen"><div class="tv">
+    <div class="video"></div><div class="dim"></div>
+    <div class="panel">
+      <div class="logo">INTERSTELLAR</div>
+      <div class="meta"><span>2014</span><span>·</span><span>Sci-Fi</span><span>·</span><span>2h 49m</span><span class="tag">HD</span><span class="tag">5.1</span></div>
+      <div class="syn">With humanity teetering on the brink of extinction, a group of astronauts travels through a wormhole in search of another inhabitable planet.</div>
+      <div class="cred"><b>Cast</b>&nbsp; Matthew McConaughey, Anne Hathaway, Jessica Chastain<br><b>Director</b>&nbsp; Christopher Nolan</div>
+      <span class="left">41% watched · 1h 39m left</span><div class="btns"><div class="gl play on"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg><span>Resume</span></div><div class="gl"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4.5h4.5"/></svg></div><div class="gl"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></div></div>
+    </div>
+    <div class="step"><span><b>OK</b>choose</span><span><b>Back</b>leave</span></div>
+  </div></div>
+</section>
+
+<section class="cap">
+  <h2>2b · More like this: the Related row slides up beneath</h2>
+  <p>OK on More like this moves the panel up, shrinks the story and brings in the title page's Related shelf (same poster cards as the page). The picture stays behind, paused. Up returns to the buttons; Back from the row goes back to the buttons first, then a second Back leaves.</p>
+  <div class="screen"><div class="tv">
+    <div class="video"></div><div class="dim" style="background:rgba(0,0,0,.82)"></div>
+    <div class="panel up">
+      <div class="logo">INTERSTELLAR</div>
+      <div class="meta"><span>2014</span><span>·</span><span>Sci-Fi</span><span>·</span><span>2h 49m</span></div>
+      <div class="syn">With humanity teetering on the brink of extinction, a group of astronauts travels through a wormhole in search of another inhabitable planet.</div>
+      <div class="btns"><div class="gl play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg></div><div class="gl"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4.5h4.5"/></svg></div><div class="gl on"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>More like this</span></div></div>
+    </div>
+    <div class="rel"><h3>Related</h3><div class="cards"><div class="card on"><div class="p"></div><div class="n">Gravity</div></div><div class="card"><div class="p"></div><div class="n">The Martian</div></div><div class="card"><div class="p"></div><div class="n">Arrival</div></div><div class="card"><div class="p"></div><div class="n">Ad Astra</div></div><div class="card"><div class="p"></div><div class="n">Contact</div></div><div class="card"><div class="p"></div><div class="n">Moon</div></div></div></div>
+  </div></div>
+</section>
+
+<section class="cap">
+  <h2>3 · Series: the same overlay, episode-aware</h2>
+  <p>Resume names the episode (the remote is on Play from beginning here, so it has opened out and Resume has gone back to its icon). Episodes sits beside More like this.</p>
+  <div class="screen"><div class="tv">
+    <div class="video" style="filter:hue-rotate(160deg) saturate(.8)"></div><div class="dim"></div>
+    <div class="panel">
+      <div class="logo">SEVERANCE<small>S2 · E4 · WHO IS ALIVE?</small></div>
+      <div class="meta"><span>2025</span><span>·</span><span>Drama</span><span>·</span><span>52m</span><span class="tag">HD</span><span class="tag">5.1</span></div>
+      <div class="syn">Mark and the team face the fallout of a decision made on the severed floor, while Helly digs for answers.</div>
+      <span class="left">63% watched · 19m left</span><div class="btns"><div class="gl play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg></div><div class="gl on"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4.5h4.5"/></svg><span>Play from beginning</span></div><div class="gl"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div><div class="gl"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></div></div>
+    </div>
+    <div class="step"><span><b>OK</b>choose</span><span><b>Back</b>leave</span></div>
+  </div></div>
+</section>
+
+<section class="cap">
+  <h2>4 · Second Back: the overlay slides away, the page is underneath</h2>
+  <p>Exactly what Back does today (player kept paused for 30 minutes by HeldPlayer so Resume is instant), just one step later.</p>
+  <div class="screen"><div class="tv">
+    <div class="page"><div class="hero"></div>
+      <div class="t"><div class="logo">INTERSTELLAR</div><div class="meta"><span>2014</span><span>·</span><span>Sci-Fi</span><span>·</span><span>2h 49m</span></div></div>
+      <div class="gl play on" style="position:absolute;left:110px;top:560px"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg><span>Resume</span></div>
+      <div class="shelf"><div></div><div></div><div></div><div></div><div></div></div>
+    </div>
+  </div></div>
+  <div class="flow"><span>Playing</span><em>Back</em><span>Overlay (paused)</span><em>Back</em><span>Title page</span><em>·</em><span>OK → Resume / From start / More like this</span></div>
+</section>
+</div>
+<script>
+function fit(){ document.querySelectorAll('.screen').forEach(s=>{ const t=s.firstElementChild; t.style.transform='scale('+(s.clientWidth/1920)+')'; }); }
+addEventListener('resize',fit); fit(); document.fonts&&document.fonts.ready.then(fit);
+</script>
+</body>
+</html>

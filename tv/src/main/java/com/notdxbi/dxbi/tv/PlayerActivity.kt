@@ -569,11 +569,14 @@ class PlayerActivity : AppCompatActivity() {
                     scrubber?.cancel()
                     return
                 }
+                // (Back's overlay is up: the Related row closes first, then Back leaves)
+                backCover?.takeIf { it.showing }?.let { if (it.back()) return else { finishWith(keep = true); return } }
                 if (controls.closePanel()) return
                 if (Phone.ownsKeys() && controls.visible) {
                     controls.hide()
                     return
                 }
+                if (openBackCover()) return
                 finishWith(keep = true)
             }
         })
@@ -584,6 +587,8 @@ class PlayerActivity : AppCompatActivity() {
      * pauses or plays. With the controls showing, the arrows move between them as usual.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // (Back's overlay has the remote)
+        if (backCover?.showing == true) return super.dispatchKeyEvent(event)
         val exo = player ?: return super.dispatchKeyEvent(event)
         // (the loading screen's up: only Back works, to stop and go back)
         if (loading?.showing == true) {
@@ -639,6 +644,28 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Lumen's overlay over the paused picture, once Back's been pressed (made the first time, from the title the loading screen handed over) */
+    private var backCover: BackCover? = null
+
+    /** Back: pauses and puts the title's page over the picture. False when there's nothing to show (then Back leaves, as it did) */
+    private fun openBackCover(): Boolean {
+        val exo = player ?: return false
+        if (!lumenLook || !Phone.ownsKeys() || returnTo != null || loading?.showing == true || upNextCard.visibility == View.VISIBLE) return false
+        if (exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return false
+        val root = findViewById<android.widget.FrameLayout>(android.R.id.content).getChildAt(0) as? android.widget.FrameLayout ?: return false
+        val cover = backCover ?: Phone.backCover(
+            this, root,
+            onResume = { backCover?.hide(); player?.play() },
+            onStart = { backCover?.hide(); player?.let { it.seekTo(0); it.play() } },
+            onOpen = { t -> Phone.open(t); finishWith(keep = true) },
+        )?.also { backCover = it } ?: return false
+        exo.pause()
+        controls.hide()
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        cover.show(exo.currentPosition, duration)
+        return true
     }
 
     private fun mediaItem(url: String) = MediaItem.Builder()

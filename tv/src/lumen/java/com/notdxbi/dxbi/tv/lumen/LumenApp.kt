@@ -32,6 +32,7 @@ import coil3.request.crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -163,6 +164,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     val account by stremio.account.collectAsState()
     val nav = remember { Nav() }
     val feed = remember { DiscoverFeed(context.cacheDir) }
+    SideEffect { com.notdxbi.dxbi.tv.Phone.stremio = stremio; com.notdxbi.dxbi.tv.Phone.feed = feed }
     // what this profile said it likes (Taste.kt): read for whoever's watching, and asked once when they have nothing watched
     val taste = remember { TasteState(context.applicationContext, feed, stremio) }
     val viewerNow by stremio.viewer.collectAsState()

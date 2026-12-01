@@ -19,3 +19,18 @@ interface LoadingCover {
     /** Another stream of the same video is starting (one that can't be swapped in place): the screen comes up for it */
     fun switching() {}
 }
+
+/**
+ * What Back opens in the player before it closes (Lumen's title page over the paused picture: Resume, Play from the
+ * beginning, More like this, with the Related row beneath). Null from Phone when there's no title to show
+ */
+interface BackCover {
+    /** Up (the player keeps the remote's keys for it, and Back goes through [back]) */
+    val showing: Boolean
+    /** Comes up over the picture; [positionMs]/[durationMs]: where the film is paused */
+    fun show(positionMs: Long, durationMs: Long)
+    /** Goes away (Resume, or Play from the beginning) */
+    fun hide()
+    /** Back pressed while it's up: true if it was used (the Related row closed), false: leave the player */
+    fun back(): Boolean
+}
