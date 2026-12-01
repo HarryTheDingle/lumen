@@ -136,7 +136,8 @@ fun TitleInfo(
                     network?.let { PlatformFaviconBadge(it, size = 18.dp) }
                 }
             } else {
-                Text(kindLine(t), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (the billboard: what it is, its genres and its year, "Film · Drama · Thriller · 2024")
+                Text(listOfNotNull(kindLine(t), t.year?.takeIf { it.isNotBlank() }).joinToString(" · "), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (detailed) {
                 val lead = episode?.let(::episodeLead)?.takeIf { episode.overview != null }
@@ -152,8 +153,18 @@ fun TitleInfo(
         }
     }
     Column(modifier) {
-        if (animated) AnimatedContent(title, // (the picture settles first, then the words come up: as Apple TV's billboard does)
-        transitionSpec = { fadeIn(tween(450, delayMillis = 380, easing = Dx.Ease)) togetherWith fadeOut(tween(Dx.Fast, easing = Dx.Ease)) }, label = "title-info",
+        // (the picture settles first, then the words come up: as Apple TV's billboard does, and the mock-up's, the same every
+        // time: the old words go in 160 ms where they are, and the new ones come 380 ms later, rising 14 dp as they fade in.
+        // Both sit on the bottom, by the buttons, and the height changes at once, unseen: it used to ease from one title's
+        // height to the next, which carried the words up for a taller title, down for a shorter one and nowhere for the same)
+        val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.roundToPx() }
+        if (animated) AnimatedContent(title,
+        transitionSpec = {
+            (fadeIn(tween(420, delayMillis = 380, easing = Dx.Ease)) + androidx.compose.animation.slideInVertically(tween(420, delayMillis = 380, easing = Dx.Ease)) { rise }) togetherWith
+                fadeOut(tween(160, easing = Dx.Ease)) using androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+        },
+        contentAlignment = Alignment.BottomStart,
+        label = "title-info",
         // (the same title with something changed, as when it's added to the Library, keeps its words where they are)
         contentKey = { it.id }) { info(it) }
         else info(title)

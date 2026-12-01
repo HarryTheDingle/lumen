@@ -264,12 +264,14 @@ fun PageWindow(
         // never faded, is shown through a rounded window that opens from the card's own box to the whole screen on
         // spring(1.0, 200), Home staying there round it and dimming a little as it goes; Back shrinks it into the same
         // slot. (It used to scale up from 90% while the window faded in over black: a dark flash, and no growing to be seen.)
-        val grows = origin != null && solid
+        // (turned off: opening the window round the picture was too much for the Mi Box; a title fades in, as every page does,
+        // once its picture is in)
+        val grows = PAGES_GROW && origin != null && solid
         val cardCorner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() } * 1.13f
         val rise = remember { androidx.compose.animation.core.Animatable(if (fadeIn) 0f else 1f) }
         // (a growing page is only faded for its first and last moments, so the poster gives way to the picture as it starts;
         // a page with nowhere to grow from still fades as it did; one from a card that isn't a title fades over its first 25%)
-        val shown = { r: Float -> if (grows) (r / 0.12f).coerceIn(0f, 1f) else if (origin != null) (r / 0.25f).coerceIn(0f, 1f) else r }
+        val shown = { r: Float -> if (grows) (r / 0.12f).coerceIn(0f, 1f) else if (origin != null && !solid) (r / 0.25f).coerceIn(0f, 1f) else r }
         val leaving = fadeIn && LocalLeaving.current
         // (a page with another over it recedes a little, as Apple TV's does)
         val covered = fadeIn && LocalCovered.current
@@ -277,10 +279,15 @@ fun PageWindow(
         // dim page, a pause, then a slow brightening)
         val uncovering = covered && LocalUncovering.current
         val recede by androidx.compose.animation.core.animateFloatAsState(if (covered && !uncovering) 1f else 0f, tween(if (uncovering) Dx.Med else Dx.Slow, easing = Dx.Ease), label = "recede")
-        val ready = remember { mutableStateOf(!grows) }
+        val ready = remember { mutableStateOf(!solid) }
         LaunchedEffect(Unit) {
             if (fadeIn) {
-                if (grows) {
+                if (!grows && solid) {
+                    // (a title: fades in once its picture is in, or a third of a second at most, so it never fades up out of black)
+                    kotlinx.coroutines.withTimeoutOrNull(350) { androidx.compose.runtime.snapshotFlow { ready.value }.first { it } }
+                    androidx.compose.runtime.withFrameNanos { }
+                    rise.animateTo(1f, tween(Dx.Slow, easing = Dx.Ease))
+                } else if (grows) {
                     // (once its picture is in, or a third of a second at most: the window then opens on the picture, not black,
                     // and after the page's first heavy frames, which made the start of the growing jump)
                     kotlinx.coroutines.withTimeoutOrNull(350) { androidx.compose.runtime.snapshotFlow { ready.value }.first { it } }
@@ -340,16 +347,20 @@ fun PageWindow(
                     } else clip = false
                 } else {
                     // in: 1.03 down to 1; out (Back): 1 up to 1.03; under another page: 1 down to 0.97
-                    val sc = (if (origin != null) 0.9f + 0.1f * r else 1.03f - 0.03f * r) * (1f - 0.03f * recede)
+                    val fromCard = origin != null && !solid
+                    val sc = (if (fromCard) 0.9f + 0.1f * r else 1.03f - 0.03f * r) * (1f - 0.03f * recede)
                     scaleX = sc
                     scaleY = sc
-                    if (origin != null && size.width > 0f) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(origin.center.x / size.width, origin.center.y / size.height)
+                    if (fromCard && origin != null && size.width > 0f) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(origin.center.x / size.width, origin.center.y / size.height)
                 }
             }.onFocusChanged { hasFocus = it.hasFocus }.holdBackForMenu()) { CompositionLocalProvider(LocalPageReady provides ready) { content() } }
         // (the clock stays still over the page as it fades in and out: it's the one under it, in the same place)
         if (clock) Box(Modifier.fillMaxSize()) { LumenClock(Modifier.align(Alignment.TopEnd)) }
     }
 }
+
+/** A title growing out of its poster (mockups/motion.html, 3): off, as it was too heavy for the Mi Box; the plain fade instead */
+private const val PAGES_GROW = false
 
 /** Where a growing page's window is, on the screen, at [r] (0: the card's box, 1: the whole screen) */
 private fun revealRect(from: androidx.compose.ui.geometry.Rect, w: Float, h: Float, r: Float) = androidx.compose.ui.geometry.Rect(

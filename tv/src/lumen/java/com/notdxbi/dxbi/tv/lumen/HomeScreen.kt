@@ -188,9 +188,25 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
         delay(2500)
         PosterPrefetch.ahead(prefetchContext, topLists.map { it.items } + myList.map { it.items } + allPicks.map { it.items } + lead.map { it.items } + later.map { it.items })
     }
-    // The billboard leads with what they're watching (five at most); suggestions only when nothing's in progress
+    // The billboard is suggestions, films and shows taken in turn: the picks (a title from each of their rows in turn, so
+    // Top Picks and each Because you watched all have a go) and then the first row's, leaving out what's in Continue
+    // Watching (it's the row just under) and what's been watched; eight at most. Continue Watching only with nothing else.
+    // (It used to lead with Continue Watching and show suggestions only when nothing was in progress: the same titles twice)
     val described by stremio.described.collectAsState()
-    val billboard = remember(continueWatching, described, suggestions) { continueWatching.take(5).map { stremio.filledIn(it.title) }.ifEmpty { suggestions } }
+    val billboard = remember(continueWatching, described, suggestions, allPicks) {
+        val watchingIds = continueWatching.map { it.title.id }.toSet()
+        val pickRows = allPicks.map { it.items }
+        val pool = buildList {
+            for (i in 0 until 4) pickRows.forEach { r -> r.getOrNull(i)?.let(::add) }
+            addAll(suggestions)
+        }.filter { it.id !in watchingIds && !it.watched && it.backdrop != null }.distinctBy { it.id }.map { stremio.filledIn(it) }
+        val films = pool.filter { it.type == "movie" }
+        val shows = pool.filter { it.type != "movie" }
+        val mixed = buildList {
+            for (i in 0 until maxOf(films.size, shows.size)) { films.getOrNull(i)?.let(::add); shows.getOrNull(i)?.let(::add) }
+        }.take(8)
+        mixed.ifEmpty { continueWatching.take(5).map { stremio.filledIn(it.title) } }
+    }
         // (in the Library: what was just chosen, else what the Library's own list has: Continue Watching's titles don't carry it)
         .map { t -> t.copy(inLibrary = listMarks[t.id] ?: (t.inLibrary || myList.any { r -> r.items.any { it.id == t.id } })) }
     val labels = playLabels(continueWatching)
