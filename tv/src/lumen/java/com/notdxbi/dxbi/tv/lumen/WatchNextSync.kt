@@ -102,6 +102,8 @@ object WatchNextSync {
         context: Context,
         fixtures: List<SportsFixture>,
         favouriteTeamIds: Set<String> = emptySet(),
+        /** Teams' pictures by name, for when Lumen's live store isn't there (SportsRowJob, in the background) */
+        artFetch: (suspend (List<String>) -> Map<String, org.json.JSONObject>)? = null,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val app = context.applicationContext
@@ -121,7 +123,8 @@ object WatchNextSync {
 
         val now = System.currentTimeMillis()
         val selected = selectFavouriteFixtures(combined, teamIds, favFilters, now)
-        val fanartByKey = resolveSportsFanart(store, selected, teamIds)
+        val storeArt: (suspend (List<String>) -> Map<String, org.json.JSONObject>)? = store?.let { st -> { names -> st.sportsArt(names) } }
+        val fanartByKey = resolveSportsFanart(storeArt ?: artFetch, selected, teamIds)
         val entries = selected.mapIndexed { idx, f ->
             val favSide = listOfNotNull(f.home, f.away).firstOrNull { it.id in teamIds }
             val tsdbLeague = SPORTSDB_LEAGUES[f.league]?.let { "league:$it" }
@@ -169,7 +172,7 @@ object WatchNextSync {
     }
 
     private suspend fun resolveSportsFanart(
-        store: com.notdxbi.dxbi.tv.live.LiveTvStore?,
+        artFetch: (suspend (List<String>) -> Map<String, org.json.JSONObject>)?,
         fixtures: List<SportsFixture>,
         favTeamIds: Set<String>,
     ): Map<String, String> {
@@ -193,9 +196,9 @@ object WatchNextSync {
                 missing += k
             }
         }
-        if (store != null && missing.isNotEmpty()) {
+        if (artFetch != null && missing.isNotEmpty()) {
             val fetched = withTimeoutOrNull(5_000L) {
-                runCatching { store.sportsArt(missing.take(12)) }.getOrNull()
+                runCatching { artFetch(missing.take(12)) }.getOrNull()
             }.orEmpty()
             for (k in missing.take(12)) {
                 val url = fetched[k]?.optJSONArray("fanart")

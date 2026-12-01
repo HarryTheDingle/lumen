@@ -6,6 +6,8 @@
     <!-- Updating itself (Updates.kt: from the sync server's release.json) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- (the Live Sports row's half-hourly refresh carries on after a restart) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Ask AI in Search: speaking what they're after -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -36,6 +38,12 @@
         android:networkSecurityConfig="@xml/network_security"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dxbi">
+
+        <!-- The home screen's Live Sports row, refreshed in the background (SportsRowJob.kt) -->
+        <service
+            android:name="com.notdxbi.dxbi.tv.lumen.SportsRowJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <activity
             android:name=".MainActivity"

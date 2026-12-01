@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
         })
 
         handleDeepLink(intent)
+        // (the home screen's Live Sports row, kept fresh while Lumen is closed)
+        com.notdxbi.dxbi.tv.lumen.SportsRowJob.schedule(this)
     }
 
     override fun onNewIntent(intent: Intent) {
