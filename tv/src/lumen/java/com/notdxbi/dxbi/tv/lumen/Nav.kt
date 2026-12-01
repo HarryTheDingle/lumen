@@ -142,6 +142,8 @@ class Nav {
     var homeStarted = false
     /** Live TV's page (Find a channel, Guide, Sports), chosen under Live TV in the menu */
     var liveSection by mutableStateOf(com.notdxbi.dxbi.tv.lumen.live.LiveSection.TV_GUIDE)
+    /** A match a link asked for (the home screen's Live Sports row): Sports opens its page once the fixtures have it */
+    var sportsFixtureId by mutableStateOf<String?>(null)
 
     fun open(title: Title, play: Boolean = false) {
         pages += Page.Details(title, play)

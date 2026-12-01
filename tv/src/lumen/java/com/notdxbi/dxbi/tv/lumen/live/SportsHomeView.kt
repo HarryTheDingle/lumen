@@ -150,6 +150,8 @@ fun SportsHomeView(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var addingTeam by remember { mutableStateOf(false) }
     var openMatch by remember { mutableStateOf<SportsFixture?>(null) }
+    // (opened by a link to one match: Back off its page goes back to where the link came from, not to Sports)
+    var matchFromLink by remember { mutableStateOf(false) }
     var series by remember { mutableStateOf(Series.F1) }
     var standings by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var rounds by remember { mutableStateOf<List<LiveTvStore.MotorRound>>(emptyList()) }
@@ -811,6 +813,25 @@ fun SportsHomeView(
     }
     }
 
+    // A link to one match (the home screen's Live Sports card): its page, once the fixtures it's in have come; a match
+    // they never bring (gone, or too old) leaves Sports as it is, after a while
+    val linkedId = nav.sportsFixtureId
+    LaunchedEffect(linkedId, fixtures, schedules) {
+        val id = linkedId ?: return@LaunchedEffect
+        val found = fixtures.firstOrNull { it.id == id }
+            ?: schedules.asSequence().flatMap { it.live + it.upcoming + it.past }.firstOrNull { it.id == id }
+        if (found != null) {
+            nav.sportsFixtureId = null
+            matchFromLink = nav.fromOutside
+            openMatch = found
+        } else {
+            // (your teams' matches come from their schedules, which this page may not have fetched yet)
+            if (schedules.isEmpty()) store.refreshSavedTeamSchedules()
+            kotlinx.coroutines.delay(30_000)
+            if (nav.sportsFixtureId == id) nav.sportsFixtureId = null
+        }
+    }
+
     openMatch?.let { f ->
         MatchPage(
             store = store,
@@ -819,7 +840,14 @@ fun SportsHomeView(
             reminded = "fixture:${f.id}" in remindedIds,
             onWatch = { openMatch = null; store.playFixture(context, f) },
             onRemind = { toggleReminder(f) },
-            onBack = { openMatch = null },
+            onBack = {
+                openMatch = null
+                if (matchFromLink && nav.fromOutside) {
+                    matchFromLink = false
+                    nav.fromOutside = false
+                    nav.leaveApp?.invoke()
+                }
+            },
         )
     }
 

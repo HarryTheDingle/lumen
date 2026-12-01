@@ -304,7 +304,8 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     }
     val pendingSports by com.notdxbi.dxbi.tv.Phone.pendingSports.collectAsState()
     LaunchedEffect(pendingSports) {
-        pendingSports ?: return@LaunchedEffect
+        val fixtureId = pendingSports ?: return@LaunchedEffect
+        nav.sportsFixtureId = fixtureId.takeIf { it.isNotBlank() }
         com.notdxbi.dxbi.tv.Phone.pendingSports.value = null
         nav.pages.clear()
         nav.leaving = false
