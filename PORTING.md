@@ -133,7 +133,7 @@ App id com.harrythedingle.lumos.tv (code packages stay Lumen's so the copies are
   than going back to the keyboard; the remote's text input (adb/keyboards) isn't taken by Search's own keyboard
 
 ## 2026-11-19 (later): Lumen 3, Stremio sign-in, sync fixes, card labels
-- Builds: `:tv:assembleLumosLumenRelease` (Lumos, next to Lumen) and `:tv:assembleLumen3LumenRelease` (Lumen 3.0.0:
+- Builds: `:tv:assembleLumen3LumenRelease` is the only TV build now (the separate Lumos brand was folded in on 2026-12-01; Lumen 3.0.0:
   Lumen's id com.harrythedingle.lumen.tv and key, Lumen's icon/logo from src/lumen3/res, updates from Lumen's GitHub
   releases). Add -PdebugSigned for the Mi Box's debug Lumos. Lumen 3 installs over Lumen 2 (checked on the Mi Box) and
   clears Lumen 2's web page storage on first start

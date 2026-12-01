@@ -65,15 +65,12 @@ android {
     }
 
     // "device": one flavor, "lumen", so src/lumen lays over src/main exactly as it does in Lumen TV.
-    // "brand": what it's installed as. lumos: Lumos, next to Lumen (its own id and key, updates from the sync server).
+    // "brand": what it's installed as. Only lumen3 is built now (the separate Lumos app, com.harrythedingle.lumos.tv, was folded into
+    // it on 2026-12-01: `git log -p -- tv/build.gradle.kts` has the old flavor if it's ever wanted back).
     // lumen3: Lumen 3, the update to Lumen TV (Lumen's id and key, so Lumen 2 offers it and installs over itself; Lumen's
     // icon and logo from src/lumen3/res; later updates from Lumen's GitHub releases as before)
     flavorDimensions += listOf("brand", "device")
     productFlavors {
-        create("lumos") {
-            dimension = "brand"
-            signingConfig = if (releaseKey != null) signingConfigs.getByName("lumos") else signingConfigs.getByName("debug")
-        }
         create("lumen3") {
             dimension = "brand"
             applicationId = "com.harrythedingle.lumen.tv"

@@ -3,6 +3,7 @@
 #   sync/release-tv.sh 0.2.0 "- New thing" "- Fixes: one thing, another"
 # Sets the version, builds the release-signed APK, puts it and release.json in sync/public/update/tv, and deploys the
 # sync Worker, which serves them. Needs tv/lumos-release.jks (tv/make-release-key.sh) and a version above the last one.
+echo "Retired 2026-12-01: the separate Lumos TV app is folded into Lumen (tv has one brand, lumen3). Release Lumen from GitHub releases instead."; exit 1
 set -e
 cd "${0:A:h}/.."
 VERSION=$1; shift || true
