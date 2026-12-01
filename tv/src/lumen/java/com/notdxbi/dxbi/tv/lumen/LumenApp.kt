@@ -304,8 +304,8 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     // Back: the top page fades out, then goes (the effect restarts if Back is pressed again, which finishes it at once)
     LaunchedEffect(nav.leaving) {
         if (nav.leaving) {
-            // (after the page's fade has run its course: PageWindow fades it over 380 ms)
-            delay(460)
+            // (after the page's fade has run its course: PageWindow fades it over Dx.Med, a little over for the last frames)
+            delay(Dx.Med + 60L)
             nav.finishBack()
         }
     }
@@ -316,6 +316,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
             CompositionLocalProvider(
                 LocalCovered provides (i < nav.pages.lastIndex),
                 LocalLeaving provides (nav.leaving && i == nav.pages.lastIndex),
+                LocalUncovering provides (nav.leaving && i == nav.pages.lastIndex - 1),
             ) {
                 when (page) {
                     is Page.Details -> TitlePage(stremio, nav, page.title, page.play, page.videoId)

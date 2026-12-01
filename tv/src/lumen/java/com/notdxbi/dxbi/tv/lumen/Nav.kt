@@ -175,6 +175,9 @@ class Nav {
 /** True for a page with another over it (it stops its trailer, and opens its title again once it's on top) */
 val LocalCovered = compositionLocalOf { false }
 
+/** True for the page under the top one while the top one fades out on Back: it comes back up as the other goes, not after */
+val LocalUncovering = compositionLocalOf { false }
+
 /** True for the top page while it fades out on Back */
 val LocalLeaving = compositionLocalOf { false }
 
@@ -255,7 +258,10 @@ fun PageWindow(
         val leaving = fadeIn && LocalLeaving.current
         // (a page with another over it recedes a little, as Apple TV's does)
         val covered = fadeIn && LocalCovered.current
-        val recede by androidx.compose.animation.core.animateFloatAsState(if (covered) 1f else 0f, tween(Dx.Slow, easing = Dx.Ease), label = "recede")
+        // (the page above is fading out on Back: this one comes back up with it, over the same time, not once it has gone, which was a
+        // dim page, a pause, then a slow brightening)
+        val uncovering = covered && LocalUncovering.current
+        val recede by androidx.compose.animation.core.animateFloatAsState(if (covered && !uncovering) 1f else 0f, tween(if (uncovering) Dx.Med else Dx.Slow, easing = Dx.Ease), label = "recede")
         LaunchedEffect(Unit) {
             if (fadeIn) {
                 delay(100)

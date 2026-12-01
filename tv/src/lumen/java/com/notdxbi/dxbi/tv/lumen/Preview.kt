@@ -505,7 +505,8 @@ private fun androidx.compose.foundation.layout.BoxScope.GrowStrip(title: Title, 
     val canBlur = android.os.Build.VERSION.SDK_INT >= 31
     val art = fresh(title.art)
     val smear = remember(art, canBlur) { art?.let { coil3.request.ImageRequest.Builder(context).data(it).apply { if (!canBlur) size(8, 12) }.build() } }
-    val overlap = 56.dp
+    // (a short overlap: the blur starts at the poster's foot, so the logo on the poster stays clear above it)
+    val overlap = 6.dp
     Box(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(room + overlap)
             .graphicsLayer { alpha = grow(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }

@@ -225,8 +225,10 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     val playTrailers by androidx.compose.runtime.produceState<Boolean?>(null) { value = stremio.playTrailers() }
 
     // Open (and open again when it's back on top)
-    LaunchedEffect(covered) {
-        if (!covered && stremio.details.value?.metaId != ref.id) stremio.open(ref.type, ref.id, kept?.videoId)
+    // (as the page over it starts to fade out, not once it's gone: its title is ready by the time it's back)
+    val coverGoing = LocalUncovering.current
+    LaunchedEffect(covered && !coverGoing) {
+        if (!(covered && !coverGoing) && stremio.details.value?.metaId != ref.id) stremio.open(ref.type, ref.id, kept?.videoId)
     }
     LaunchedEffect(ref.id) { reviews = stremio.reviews(ref.type, ref.id) }
     LaunchedEffect(ready) {
@@ -301,7 +303,10 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
         }
     }
 
-    val list = rememberLazyListState()
+    // (the rows under the billboard are built ahead in the spare time between frames, as Home's are: left to Compose's own, the
+    // next row was built in the middle of the glide down to it, a frame missed on a Mi Box)
+    val prefetch = remember { PagePrefetchStrategy() }
+    val list = rememberLazyListState(prefetchStrategy = prefetch)
     val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 120 } }
 
     // The trailer: a moment after the page opens (at once when it carries on from the card's), while
@@ -502,6 +507,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                 state = list,
                 modifier = Modifier.alpha(if (watching != null) 0f else uiAlpha),
                 scroller = pageScroller,
+                prefetch = prefetch,
                 bringIntoViewSpec = NoPageScrolling,
                 contentPadding = PaddingValues(bottom = pageBottomPad()),
                 verticalArrangement = Arrangement.spacedBy(30.dp),
