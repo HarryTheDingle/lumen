@@ -18,7 +18,7 @@ object HeldPlayer {
      * The player and the parts of it its screen had (the sound processing, the subtitle delay, subtitles left hidden after a
      * go back); [video] what it was playing (an episode's or a film's id)
      */
-    class Kept(val exo: ExoPlayer, val sound: SoundMode, val delay: SubtitleDelay, val url: String, val video: String, val subtitlesHidden: Boolean = false)
+    class Kept(val exo: ExoPlayer, val sound: SoundMode, val delay: SubtitleDelay, val url: String, val video: String, val subtitlesHidden: Boolean = false, val key: String = "")
 
     private var kept: Kept? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -36,11 +36,15 @@ object HeldPlayer {
      * time (a debrid link is often made again, and matching the address let it go after a trip to Home); anything else
      * lets it go
      */
-    fun take(url: String, video: String): Kept? {
+    fun take(url: String, video: String, key: String = ""): Kept? {
         val k = kept ?: return null
         handler.removeCallbacks(drop)
         kept = null
-        if (k.url == url || (video.isNotEmpty() && k.video == video)) return k
+        // (another stream of the same film was chosen: what's kept is the old one's, so it's let go and the new one is asked for.
+        // [key] is the stream's own link part, the same when a debrid server makes its address again)
+        val other = key.isNotEmpty() && k.key.isNotEmpty() && k.key != key
+        if (!other && (k.url == url || (video.isNotEmpty() && k.video == video))) return k
+        android.util.Log.i("lumen-play", "kept player let go: ${if (other) "another stream was chosen" else "another title"}")
         k.exo.release()
         return null
     }

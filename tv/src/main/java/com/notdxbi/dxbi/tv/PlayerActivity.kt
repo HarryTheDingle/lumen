@@ -219,6 +219,7 @@ class PlayerActivity : AppCompatActivity() {
         clock = findViewById(R.id.clock)
         seekFlash = findViewById(R.id.seek_flash)
         skipButton = findViewById(R.id.skip_button)
+        skipButton.background = GlassBg.states(resources.displayMetrics.density)
         skipButton.setOnClickListener { doSkip() }
 
         val stream = JSONObject(intent.getStringExtra(EXTRA_STREAM) ?: "{}")
@@ -271,7 +272,7 @@ class PlayerActivity : AppCompatActivity() {
 
         // The TV's own decoders first, falling back to software ones when a format isn't supported
         // A player kept after Back on this same stream: taken back, with all it had downloaded (HeldPlayer)
-        val held = if (lumenLook) HeldPlayer.take(url, stream.optString("videoId")) else HeldPlayer.release().let { null }
+        val held = if (lumenLook) HeldPlayer.take(url, stream.optString("videoId"), playKey) else HeldPlayer.release().let { null }
         if (held != null) {
             sound = held.sound
             subtitleDelay = held.delay
@@ -910,7 +911,7 @@ class PlayerActivity : AppCompatActivity() {
             exoListeners.forEach { exoNow.removeListener(it) }
             exoNow.pause()
             playerView.player = null
-            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden))
+            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey))
             player = null
         }
         // (the picture is on a surface of its own that doesn't move with the window as it closes: left showing, a strip of

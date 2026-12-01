@@ -5,7 +5,14 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -25,10 +32,7 @@ import android.widget.TextView
 class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout(context) {
     private val image = ImageView(context)
     private val name = TextView(context)
-    private val glass = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(20).toFloat()
-    }
+    private val glass = GlassBg(resources.displayMetrics.density)
 
     init {
         orientation = HORIZONTAL
@@ -63,8 +67,7 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
     fun setLabel(text: String) { if (name.text != text) { name.text = text; contentDescription = text } }
 
     private fun paint(focused: Boolean) {
-        glass.setColor(if (focused) Color.rgb(0xE8, 0xE8, 0xE8) else Color.argb(41, 255, 255, 255))
-        glass.setStroke(if (focused) 0 else dp(1), Color.argb(70, 255, 255, 255))
+        glass.focused = focused
         val ink = if (focused) Color.BLACK else Color.WHITE
         image.setColorFilter(ink)
         name.setTextColor(ink)
@@ -111,6 +114,49 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
                     parent.layoutTransition = LayoutTransition().apply { enableTransitionType(LayoutTransition.CHANGING); setDuration(220L) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lumen's glass for a button over the picture, as Live TV's (see GlassRim in LiveGuideModels): a faint white fill with a
+ * fine rim that's brightest at the top edge and fades down (a flat outline looked solid all round), soft white and no rim
+ * while the remote's on it. A full pill (a circle when it's as wide as it is tall).
+ */
+class GlassBg(private val density: Float, focusedNow: Boolean = false) : Drawable() {
+    var focused = focusedNow
+        set(value) { if (field != value) { field = value; invalidateSelf() } }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
+    private val box = RectF()
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        rim.shader = LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(), Color.argb(56, 255, 255, 255), Color.argb(13, 255, 255, 255), Shader.TileMode.CLAMP)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val r = minOf(b.width(), b.height()) / 2f
+        fill.color = if (focused) Color.rgb(0xE8, 0xE8, 0xE8) else Color.argb(31, 255, 255, 255)
+        box.set(b)
+        canvas.drawRoundRect(box, r, r, fill)
+        if (!focused) {
+            val half = rim.strokeWidth / 2f
+            box.inset(half, half)
+            canvas.drawRoundRect(box, r - half, r - half, rim)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) { fill.alpha = alpha; rim.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Suppress("DEPRECATION")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    companion object {
+        /** The same glass for a view that takes the remote by Android's own focus (Skip intro) */
+        fun states(density: Float): StateListDrawable = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GlassBg(density, true))
+            addState(intArrayOf(), GlassBg(density, false))
         }
     }
 }
