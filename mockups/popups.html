@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen TV popup motion mock-ups</title>
+<style>
+  :root { --bg:#000; --line:rgba(255,255,255,.10); --text:#f5f5f7; --muted:#8e8e93; --yellow:#ffd60a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; letter-spacing:-.02em; margin: 0 0 6px; }
+  .lede { color:var(--muted); max-width: 72ch; margin: 0 0 36px; }
+  .demo { border-top:1px solid var(--line); padding: 28px 0 8px; margin-bottom: 8px; }
+  .demo h2 { font-size: 20px; margin: 0 0 4px; letter-spacing:-.01em; }
+  .demo p { margin: 0 0 14px; color:var(--muted); max-width: 80ch; font-size: 14px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:#1c1c1e; border-radius:999px; padding:3px; }
+  .seg button { all:unset; cursor:pointer; padding:6px 16px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:#000; }
+  .replay { all:unset; cursor:pointer; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; background:#1c1c1e; }
+  .tag { font-size:12px; color:var(--muted); margin-left:auto; }
+  .stage { position:relative; width:100%; height:380px; background:#000; border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .spec { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color:#a1a1a6; margin-top:10px; }
+  .badge { position:absolute; top:10px; left:12px; z-index:60; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:#fff; padding:3px 9px; border-radius:999px; opacity:.9; }
+  /* the page behind the popups */
+  .mock { position:absolute; inset:0; }
+  .mock .t { position:absolute; left:6%; bottom:34%; font-weight:800; font-size:34px; letter-spacing:.05em; }
+  .mock .m { position:absolute; left:6%; bottom:26%; font-size:13px; color:#d0d0d5; }
+  .mock .bs { position:absolute; left:6%; bottom:10%; display:flex; gap:12px; }
+  .mb { height:44px; min-width:44px; border-radius:22px; background:rgba(255,255,255,.16); display:flex; align-items:center; justify-content:center; padding:0 18px; font-weight:700; font-size:15px; }
+  .mb.w { background:#fff; color:#000; }
+  .scrim { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; z-index:10; }
+  /* panels */
+  .panel { position:relative; z-index:20; width:min(440px,88%); border-radius:22px; padding:22px 24px; background:#1c1c1e; }
+  .panel.glass { background:rgba(46,46,50,.62); -webkit-backdrop-filter:blur(34px) saturate(170%); backdrop-filter:blur(34px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 24px 60px rgba(0,0,0,.5); }
+  .panel h3 { margin:0 0 12px; font-size:17px; font-weight:600; }
+  .sr { display:flex; align-items:center; gap:14px; padding:7px 0; }
+  .mk { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#000; }
+  .sr .nm { flex:1; font-weight:600; font-size:15px; } .sr .nm small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .sr .vl { font-weight:700; font-size:24px; font-variant-numeric:tabular-nums; }
+  .done { display:block; margin:14px auto 0; padding:8px 28px; border-radius:999px; background:#fff; color:#000; font-weight:700; font-size:15px; width:max-content; }
+  .fsel { position:absolute; z-index:1; background:#fff; pointer-events:none; }
+  .grid { position:relative; display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .gb { position:relative; z-index:2; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; }
+  .numbox { position:relative; height:96px; margin-bottom:12px; }
+  .numbox .n { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; font-size:54px; color:var(--yellow); font-variant-numeric:tabular-nums; line-height:1; }
+  .numbox .n small { font-size:22px; color:var(--muted); font-weight:600; }
+  .tier { text-align:center; font-weight:600; font-size:16px; height:1.4em; margin:-6px 0 12px; }
+  .menu { position:relative; display:flex; flex-direction:column; gap:4px; }
+  .mi { position:relative; z-index:2; padding:11px 14px; border-radius:12px; font-weight:600; font-size:16px; }
+  /* demo 3 */
+  #d3 .posters { position:absolute; inset:0; }
+  #d3 .pp { position:absolute; width:88px; height:132px; border-radius:10px; top:50%; margin-top:-66px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:20px; font-weight:800; font-size:10px; letter-spacing:.08em; }
+  /* toasts */
+  .toast { position:absolute; left:50%; bottom:22px; z-index:40; color:#fff; font-weight:600; transform:translateX(-50%); opacity:0; white-space:nowrap; }
+  .toast.old { background:rgba(50,50,50,.92); padding:10px 18px; border-radius:6px; font-size:14px; }
+  .toast.new { display:flex; gap:10px; align-items:center; padding:12px 22px 12px 16px; border-radius:999px; font-size:15px; background:rgba(60,60,64,.55); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 12px 30px rgba(0,0,0,.4); }
+  .toast svg { width:20px; height:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumen TV: popup motion mock-ups</h1>
+  <p class="lede">The Scores box, the Rate box, the long-press menu and the little confirmation messages. Today they appear and disappear with no animation at all (the panels are opaque and the window has its animation turned off, so each one just pops), and the confirmations are Android's plain toast. <b>Proposed</b> gives them the Apple treatment: a frosted panel that grows out of what opened it, the screen behind stepping back, contents arriving one after another, and a close that runs the same path in reverse.</p>
+
+  <section class="demo" id="d1">
+    <h2>1 · Scores (reviews)</h2>
+    <p>The panel grows from the Scores button, the page behind dims and recedes a little, the rows rise in one after another and the numbers count up to their values. Closing shrinks it back into the button.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: medium (frosted panel: use a pre-blurred still of the page instead of a live blur)</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div><div class="scrim"></div><div class="panel"></div></div>
+    <div class="spec">scrim: 0 → 0.75 over 250 ms · panel: scale 0.86 → 1 from the button on spring(0.9, 260) · rows: 45 ms apart from 120 ms · numbers: count up over 700 ms · close: spring(1.0, 320)</div>
+  </section>
+
+  <section class="demo" id="d2">
+    <h2>2 · Rating a title</h2>
+    <p>The big number rolls like a counter as the remote moves, the word beside it fades through, and one white pill glides between the scores. Choosing a score fills it yellow with a pop, the box closes into the star, and a confirmation slides up.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low to medium</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div><div class="scrim"></div><div class="panel"></div></div>
+    <div class="spec">number: rolls 22 px on spring(1.0, 320) · pill: spring(0.85, 380) · pick: yellow fill 150 ms, pop 1.12 · close 350 ms after · toast follows</div>
+  </section>
+
+  <section class="demo" id="d3">
+    <h2>3 · Long-press menu</h2>
+    <p>Today a menu opens as a centred box over the dimmed row. Proposed: the poster you held steps to the left and grows, the rest of the row falls away, and the menu comes in beside it, so it's clear what the menu is about. Choosing something sends the poster back to its place.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: medium (one card moves in an overlay)</span></div>
+    <div class="stage"><span class="badge"></span><div class="posters"></div><div class="scrim"></div><div class="panel"></div></div>
+    <div class="spec">poster: to the left third, scale 1.25, spring(1.0, 240) · others: fade to 0.2 · menu: slides 24 px and fades, rows 40 ms apart · pill glides between rows</div>
+  </section>
+
+  <section class="demo" id="d4">
+    <h2>4 · Confirmation messages</h2>
+    <p>Android's toast is a grey rectangle fading in and out. Proposed: a frosted capsule rises into place on a spring, the tick draws itself, and it leaves by sinking away. The same one serves Added to Library, Rated, Removed and the rest.</p>
+    <div class="bar"><span class="seg"><button data-m="current">Current</button><button data-m="proposed" aria-pressed="true">Proposed</button></span><button class="replay">Replay</button><span class="tag">Mi Box cost: low (a small frosted pill)</span></div>
+    <div class="stage"><span class="badge"></span><div class="mock"></div></div>
+    <div class="spec">in: 22 px rise and 0.96 → 1 on spring(0.85, 260) · tick draws over 300 ms · hold 2 s · out: 10 px sink and fade over 260 ms</div>
+  </section>
+</main>
+
+<script>
+/* ---------- tiny animation engine (springs use Compose's mass-1 numbers) ---------- */
+const bez = (x1,y1,x2,y2) => t => {
+  let a=t; for (let i=0;i<6;i++){ const cx=3*x1, bx=3*(x2-x1)-cx, ax=1-cx-bx;
+    const x=((ax*a+bx)*a+cx)*a - t, d=(3*ax*a+2*bx)*a+cx; if (Math.abs(x)<1e-5||!d) break; a-=x/d; }
+  const cy=3*y1, by=3*(y2-y1)-cy, ay=1-cy-by; return ((ay*a+by)*a+cy)*a;
+};
+const EASE = bez(.25,.1,.25,1), OUT = bez(.2,.7,.2,1);
+const tween = (ms, ease=EASE, delay=0) => ({k:'t', ms, ease, delay});
+const spring = (stiffness, zeta=1, delay=0) => ({k:'s', stiffness, zeta, delay});
+const live = new Set(); let last = performance.now();
+function frame(now){ const dt=Math.min(.033,(now-last)/1000); last=now; for (const a of [...live]) a.step(dt); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+class A {
+  constructor(v, on){ this.v=v; this.vel=0; this.on=on; }
+  set(v){ this.v=v; this.vel=0; live.delete(this); this._r && this._r(); this._r=null; this.on && this.on(v); }
+  to(target, spec){ // interruptible: a new target starts from where it is now, keeping its speed for springs
+    this._r && this._r(); this.target=target; this.spec=spec; this.from=this.v; this.t=0; live.add(this);
+    return new Promise(r => this._r = r);
+  }
+  step(dt){
+    const s=this.spec; this.t += dt*1000; if (this.t < s.delay) return;
+    if (s.k==='t'){ const p=Math.min(1,(this.t-s.delay)/s.ms); this.v=this.from+(this.target-this.from)*s.ease(p); if (p>=1) this.done(); }
+    else { const c=2*s.zeta*Math.sqrt(s.stiffness); let left=dt; while(left>0){ const h=Math.min(left,1/240); const acc=-s.stiffness*(this.v-this.target)-c*this.vel; this.vel+=acc*h; this.v+=this.vel*h; left-=h; }
+      if (Math.abs(this.v-this.target)<.0005 && Math.abs(this.vel)<.005){ this.v=this.target; this.done(); } }
+    this.on && this.on(this.v);
+  }
+  done(){ live.delete(this); const r=this._r; this._r=null; r && r(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lerp = (a,b,t) => a+(b-a)*t;
+const clamp = (x,a=0,b=1) => Math.min(b,Math.max(a,x));
+const hue = (h,s=55,l=34) => `linear-gradient(160deg, hsl(${h} ${s}% ${l+14}%), hsl(${(h+30)%360} ${s}% ${l-14}%) 70%, hsl(${(h+50)%360} ${s}% ${l-22}%))`;
+const names = ['THE LONG ROAD','NORTH STAR','SPIDER-MAN','HEIST','AFTERGLOW','TENZING','BLACK DOVES','HOLLOW'];
+function poster(h, n){ return `<div class="poster" style="background:${hue(h)}"><div class="logo">${n}</div></div>`; }
+
+/* per-demo harness: mode toggle, replay, token to stop an old loop */
+function harness(id, run){
+  const root = document.getElementById(id); const badge = root.querySelector('.badge');
+  const st = { mode:'proposed', token:0, root };
+  const set = m => { st.mode=m; badge.textContent = m==='current'?'Current':'Proposed'; root.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m)); start(); };
+  const start = () => { const tk=++st.token; st.alive=()=>st.token===tk; run(st); };
+  root.querySelectorAll('.seg button').forEach(b => b.onclick = () => set(b.dataset.m));
+  root.querySelector('.replay').onclick = start;
+  set('proposed'); return st;
+}
+
+
+
+const css = (el, o) => Object.assign(el.style, o);
+const mix = (a,b,t) => a.map((v,i)=>Math.round(lerp(v,b[i],clamp(t)))).join(',');
+const mockPage = (stage, h) => { const m=stage.querySelector('.mock'); m.style.background=hue(h,60,24); m.innerHTML='<div class="t">BLACK DOVES</div><div class="m">TV Show · Thriller · 2023</div><div class="bs"><div class="mb w">▶ Play</div><div class="mb">+</div><div class="mb orig" data-o="scores">★ 8.1</div><div class="mb">i</div></div>'; return m; };
+const originOf=(stage,panel,o)=>{ const sr=stage.getBoundingClientRect(), r=o.getBoundingClientRect(); return `${r.left+r.width/2-sr.left-panel.offsetLeft}px ${r.top+r.height/2-sr.top-panel.offsetTop}px`; };
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="ck" d="M4.5 12.5l5 5L19.5 7" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>';
+
+/* one focus pill for a group of items (the same idea as the button mock-ups) */
+function focusGroup(st, container, items){
+  const sel=document.createElement('div'); sel.className='fsel'; container.prepend(sel);
+  const x=new A(0), y=new A(0), w=new A(10), h=new A(10); let focus=-1;
+  const rad=()=>getComputedStyle(items[Math.max(0,focus)]).borderRadius;
+  const drawSel=()=>css(sel,{left:x.v+'px',top:y.v+'px',width:w.v+'px',height:h.v+'px',borderRadius:rad(),display:st.mode==='proposed'&&focus>=0?'':'none'});
+  [x,y,w,h].forEach(a=>a.on=drawSel);
+  items.forEach(b=>{ b.t=new A(0); b.s=new A(1); const base=(b.dataset.base||'255,255,255').split(',').map(Number), foc=(b.dataset.foc||'0,0,0').split(',').map(Number), bgA=+(b.dataset.bg||0);
+    b.draw=()=>{ b.style.color=`rgb(${mix(base,foc,b.t.v)})`; b.style.transform=`scale(${b.s.v})`; b.style.background= st.mode==='current'?`rgba(255,255,255,${bgA+(1-bgA)*clamp(b.t.v)})`:`rgba(255,255,255,${bgA})`; };
+    b.t.on=b.draw; b.s.on=b.draw; b.draw(); });
+  return { get focus(){return focus;}, sel,
+    choose(n, scale=1.03){ const first=focus<0; focus=n; const it=items[n], g={x:it.offsetLeft,y:it.offsetTop,w:it.offsetWidth,h:it.offsetHeight};
+      items.forEach((b,i)=>{ const on=i===n; if(st.mode==='current'){ b.t.to(on?1:0,tween(200)); b.s.to(on?scale:1,tween(200)); } else { b.t.to(on?1:0,tween(160,EASE,on?50:0)); b.s.to(on?scale:1,spring(320)); } });
+      if(st.mode==='proposed'){ if(first){ x.set(g.x); y.set(g.y); w.set(g.w); h.set(g.h); } else { x.to(g.x,spring(380,.85)); y.to(g.y,spring(380,.85)); w.to(g.w,spring(380,.85)); h.to(g.h,spring(380,.85)); } } },
+    reset(){ focus=-1; sel.style.display='none'; items.forEach(b=>{ b.t.set(0); b.s.set(1); }); } };
+}
+
+/* the confirmation message (shared by demos 2, 3 and 4); resolves once it has gone */
+async function toast(st, stage, text){
+  const tk=st.token; const el=document.createElement('div'); const proposed=st.mode==='proposed';
+  el.className='toast '+(proposed?'new':'old'); el.innerHTML = proposed ? CHECK+'<span>'+text+'</span>' : text; stage.appendChild(el);
+  const a=new A(0), k=new A(1), b=new A(0);
+  if (!proposed){ a.on=v=>el.style.opacity=v; a.to(1,tween(250)); await wait(2000); a.to(0,tween(300)); await wait(320); }
+  else { const ck=el.querySelector('.ck'); const draw=()=>{ el.style.opacity=clamp(a.v*1.5)*(1-b.v); el.style.transform=`translateX(-50%) translateY(${(1-a.v)*22+b.v*10}px) scale(${.96+.04*a.v})`; ck.style.strokeDashoffset=k.v; };
+    a.on=draw; b.on=draw; k.on=draw; a.set(0); k.set(1); a.to(1,spring(260,.85)); k.to(0,tween(300,EASE,120)); await wait(2000); await b.to(1,tween(260)); }
+  el.remove();
+}
+
+/* ---------- 1 · scores ---------- */
+harness('d1', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), panel=root.querySelector('.panel'), scrim=root.querySelector('.scrim'), mock=mockPage(stage,14);
+  const rows=[['IMDb','1.2M votes',8.1,'#f5c518','',1],['Rotten Tomatoes','Critics',91,'#fa320a','%',0],['Metacritic','Metascore',78,'#66cc33','',0],['TMDB','82K votes',7.9,'#01b4e4','',1]];
+  panel.innerHTML=`<h3>Black Doves</h3>${rows.map(r=>`<div class="sr"><div class="mk" style="background:${r[3]}">${r[0].slice(0,2).toUpperCase()}</div><div class="nm">${r[0]}<small>${r[1]}</small></div><div class="vl"></div></div>`).join('')}<div class="done">Done</div>`;
+  panel.classList.toggle('glass', st.mode==='proposed');
+  const srs=[...panel.querySelectorAll('.sr')], vls=[...panel.querySelectorAll('.vl')], done=panel.querySelector('.done');
+  const origin=mock.querySelector('.orig'); const p=new A(0), sc=new A(0);
+  const items=[...srs,done]; items.forEach(e=>e.a=new A(1)); const nums=rows.map(()=>new A(1));
+  const fmt=(i,n)=>{ const r=rows[i]; const v=r[2]*n; return (r[5]?v.toFixed(1):Math.round(v))+r[4]; };
+  const draw=()=>{ scrim.style.opacity=sc.v*.75; mock.style.transform=st.mode==='proposed'?`scale(${1-.03*sc.v})`:''; mock.style.filter='';
+    if (st.mode==='current'){ panel.style.opacity=p.v>0?1:0; panel.style.transform=''; }
+    else { panel.style.transformOrigin=originOf(stage,panel,origin); panel.style.opacity=clamp(p.v*1.5); panel.style.transform=`scale(${.86+.14*p.v})`; } };
+  p.on=draw; sc.on=draw;
+  items.forEach(e=>e.a.on=()=>{ if(st.mode==='proposed'){ e.style.opacity=e.a.v; e.style.transform=`translateY(${(1-e.a.v)*10}px)`; } else { e.style.opacity=1; e.style.transform=''; } });
+  nums.forEach((n,i)=>n.on=()=>vls[i].textContent=fmt(i,n.v));
+  const set=on=>{ items.forEach(e=>e.a.set(on?1:0)); nums.forEach(n=>n.set(on?1:0)); };
+  const open=async()=>{ panel.style.display=''; set(false);
+    if (st.mode==='current'){ sc.set(1); p.set(1); set(true); }
+    else { sc.to(1,tween(250)); p.to(1,spring(260,.9)); items.forEach((e,i)=>e.a.to(1,spring(240,1,120+i*45))); nums.forEach((n,i)=>n.to(1,tween(700,OUT,200+i*45))); } };
+  const close=async()=>{ if (st.mode==='current'){ sc.set(0); p.set(0); } else { sc.to(0,tween(200)); items.forEach(e=>e.a.set(0)); await p.to(0,spring(320)); } };
+  (async()=>{ sc.set(0); p.set(0); set(false); draw(); while(st.alive()){ await wait(1100); if(!st.alive())break; await open(); await wait(3000); if(!st.alive())break; await close(); await wait(600); } })();
+});
+
+/* ---------- 2 · rating ---------- */
+harness('d2', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), panel=root.querySelector('.panel'), scrim=root.querySelector('.scrim'), mock=mockPage(stage,200);
+  const tiers={10:'Masterpiece',9:'Outstanding',8:'Great',7:'Good',6:'Decent',5:'Average',4:'Mediocre',3:'Bad',2:'Terrible',1:'Unwatchable'};
+  panel.innerHTML=`<h3 style="text-align:center">Rate Black Doves</h3><div class="numbox"></div><div class="tier"></div><div class="grid">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<div class="gb" data-bg=".12">${n}</div>`).join('')}</div>`;
+  panel.classList.toggle('glass', st.mode==='proposed');
+  const numBox=panel.querySelector('.numbox'), tier=panel.querySelector('.tier'), grid=panel.querySelector('.grid'), gbs=[...panel.querySelectorAll('.gb')];
+  stage.querySelectorAll('.fsel').forEach(e=>e.remove());
+  const fg=focusGroup(st,grid,gbs); const origin=mock.querySelector('.orig'); origin.textContent='★ Rate';
+  const p=new A(0), sc=new A(0), tA=new A(1);
+  const draw=()=>{ scrim.style.opacity=sc.v*.75; mock.style.transform=st.mode==='proposed'?`scale(${1-.03*sc.v})`:'';
+    if (st.mode==='current'){ panel.style.opacity=p.v>0?1:0; panel.style.transform=''; } else { panel.style.transformOrigin=originOf(stage,panel,origin); panel.style.opacity=clamp(p.v*1.5); panel.style.transform=`scale(${.86+.14*p.v})`; } };
+  p.on=draw; sc.on=draw; tA.on=()=>tier.style.opacity=tA.v;
+  let shown=null;
+  const setNum=(n)=>{ const dir=shown==null?1:(n>shown?1:-1); const old=numBox.firstChild; const el=document.createElement('div'); el.className='n'; el.innerHTML=`${n}<small>/10</small>`; numBox.appendChild(el);
+    if (st.mode==='current' || old==null){ old&&old.remove(); } else { const a=new A(0,v=>{ el.style.opacity=v; el.style.transform=`translateY(${(1-v)*dir*22}px)`; }); a.set(0); a.to(1,spring(320)); const b=new A(0,v=>{ old.style.opacity=1-v; old.style.transform=`translateY(${-v*dir*22}px)`; }); b.to(1,tween(150)).then(()=>old.remove()); }
+    if (st.mode==='proposed' && shown!=null){ tA.to(0,tween(90)); setTimeout(()=>{ tier.textContent=tiers[n]; tA.to(1,tween(150)); },90); } else { tier.textContent=tiers[n]; tA.set(1); }
+    shown=n; };
+  const focusOn=n=>{ fg.choose(n-1,1.06); setNum(n); };
+  const reset=()=>{ sc.set(0); p.set(0); shown=null; numBox.innerHTML=''; tier.textContent=''; fg.reset(); draw(); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1100); if(!st.alive())break;
+    // open
+    if (st.mode==='current'){ sc.set(1); p.set(1); } else { sc.to(1,tween(250)); p.to(1,spring(260,.9)); }
+    await wait(350); focusOn(5); await wait(900); for (const n of [6,7,8,9,8]){ if(!st.alive())break; focusOn(n); await wait(750); }
+    // choose 8
+    const b=gbs[7];
+    if (st.mode==='proposed'){ b.dataset.base='0,0,0'; b.t.set(1); b.style.setProperty('color','#000'); b.s.to(1.12,spring(500,.6)); fg.sel.style.background='#ffd60a'; numBox.firstChild.style.transform='scale(1.12)'; await wait(350); }
+    if (!st.alive())break;
+    if (st.mode==='current'){ sc.set(0); p.set(0); } else { sc.to(0,tween(220)); await p.to(0,spring(320)); fg.sel.style.background='#fff'; }
+    await toast(st, stage, 'Rated 8 out of 10'); await wait(500); reset(); } })();
+});
+
+/* ---------- 3 · long-press menu ---------- */
+harness('d3', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'), box=root.querySelector('.posters'), panel=root.querySelector('.panel'), scrim=root.querySelector('.scrim');
+  const nm=['NORTH STAR','HEIST','SPIDER-MAN','AFTERGLOW','TENZING'];
+  box.innerHTML=nm.map((n,i)=>`<div class="pp" style="background:${hue(i*70+10)}">${n}</div>`).join('');
+  const pp=[...box.children]; const SW=()=>stage.clientWidth; const F=2;
+  const slotX=i=>SW()/2+(i-2)*118-44; pp.forEach((e,i)=>{ e.style.left=slotX(i)+'px'; });
+  panel.innerHTML=`<div class="menu">${['Play','Add to Library','Mark as Watched','Not Interested'].map((t,i)=>`<div class="mi" data-bg="0" ${i===3?'data-base="255,69,58" data-foc="215,0,21"':''}>${t}</div>`).join('')}</div>`;
+  panel.classList.toggle('glass', st.mode==='proposed'); panel.style.width='260px';
+  const menu=panel.querySelector('.menu'), items=[...panel.querySelectorAll('.mi')]; const fg=focusGroup(st,menu,items);
+  const o=new A(0), sc=new A(0); items.forEach(e=>e.a=new A(1));
+  const draw=()=>{ scrim.style.opacity=sc.v*(st.mode==='current'?.7:.35);
+    if (st.mode==='current'){ panel.style.position='relative'; panel.style.left=''; panel.style.transform=''; panel.style.opacity=o.v>0?1:0; pp.forEach(e=>{ e.style.opacity=1; e.style.transform=''; });
+    } else { panel.style.opacity=clamp(o.v*1.5); const W=SW(); panel.style.position='absolute'; panel.style.left=(W*0.5+10)+'px'; panel.style.transform=`translateX(${(1-o.v)*24}px)`;
+      pp.forEach((e,i)=>{ if(i===F){ const to=W*0.30-44-(slotX(F)); e.style.transform=`translateX(${to*o.v}px) scale(${1+.25*o.v})`; e.style.zIndex=15; e.style.opacity=1; } else { e.style.opacity=1-.8*o.v; e.style.transform=`scale(${1-.04*o.v})`; } }); } };
+  o.on=draw; sc.on=draw;
+  items.forEach(e=>e.a.on=()=>{ if(st.mode==='proposed'){ e.style.opacity=e.a.v; e.style.transform=`translateY(${(1-e.a.v)*8}px)`; } });
+  const reset=()=>{ sc.set(0); o.set(0); items.forEach(e=>e.a.set(1)); fg.reset(); items.forEach(e=>{ e.style.opacity=''; }); draw(); };
+  (async()=>{ reset(); while(st.alive()){ await wait(1200); if(!st.alive())break;
+    if (st.mode==='current'){ sc.set(1); o.set(1); } else { items.forEach(e=>e.a.set(0)); sc.to(1,tween(250)); o.to(1,spring(240)); items.forEach((e,i)=>e.a.to(1,spring(240,1,160+i*40))); }
+    await wait(500); fg.choose(0); await wait(900); fg.choose(1); await wait(1100); if(!st.alive())break;
+    if (st.mode==='current'){ sc.set(0); o.set(0); } else { sc.to(0,tween(250)); await o.to(0,spring(280)); }
+    await toast(st, stage, 'Added to Library'); await wait(500); reset(); } })();
+});
+
+/* ---------- 4 · confirmation messages ---------- */
+harness('d4', (st) => {
+  const root=st.root, stage=root.querySelector('.stage'); mockPage(stage,30); const msgs=['Added to Library','Rated 8 out of 10','Removed from Continue Watching','Marked as watched'];
+  (async()=>{ let i=0; while(st.alive()){ await wait(700); if(!st.alive())break; await toast(st, stage, msgs[i++%msgs.length]); } })();
+});
+</script>
+</body>
+</html>
