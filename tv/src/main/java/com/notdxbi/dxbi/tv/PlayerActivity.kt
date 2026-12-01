@@ -763,7 +763,7 @@ class PlayerActivity : AppCompatActivity() {
             else -> "Skip credits"
         }
         skipButton.visibility = View.VISIBLE
-        if (!controls.visible) skipButton.requestFocus()
+        if (!controls.visible && backCover?.showing != true) skipButton.requestFocus()
     }
 
     private fun updateUpNext() {

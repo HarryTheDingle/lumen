@@ -92,6 +92,12 @@ class BackOverlay(
     @Composable
     fun Content() {
         val details = stremio?.details?.collectAsState()?.value?.takeIf { it.metaId == title.id }
+        // (a title from Continue Watching doesn't carry its story or facts: what the page loaded for it fills them in)
+        val more = details?.title
+        val year = title.year ?: more?.year
+        val genre = title.genres.firstOrNull() ?: more?.genres?.firstOrNull()
+        val runtime = title.runtime ?: more?.runtime
+        val story = title.description ?: more?.description
         val related by produceState<List<Title>>(emptyList(), title.id, shown) {
             if (!shown || value.isNotEmpty()) return@produceState
             val genres = title.genres.ifEmpty { details?.title?.genres.orEmpty() }
@@ -118,14 +124,14 @@ class BackOverlay(
         AnimatedVisibility(shown, enter = fadeIn(tween(Dx.Med, easing = Dx.Ease)), exit = fadeOut(tween(Dx.Fast))) {
             Box(Modifier.fillMaxSize()) {
                 // (the picture stays: dimmed from the left, where the words are)
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.88f), 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.3f))))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.88f), 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.5f))))
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                     Column(Modifier.padding(start = Dx.Gutter).width(520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         TitleLogo(title, maxHeight = if (relatedOpen) 64.dp else 90.dp, maxWidth = 340.dp, textSize = 34.sp)
                         episode?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), maxLines = 1) }
-                        val meta = listOfNotNull(title.year, title.genres.firstOrNull(), runtimeText(title.runtime)).joinToString("  ·  ")
+                        val meta = listOfNotNull(year, genre, runtimeText(runtime)).joinToString("  ·  ")
                         if (meta.isNotEmpty()) Text(meta, fontSize = 14.sp, color = Dx.Muted, maxLines = 1)
-                        title.description?.let {
+                        story?.let {
                             Text(it, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, lineHeight = 22.sp, maxLines = if (relatedOpen) 2 else 4, overflow = TextOverflow.Ellipsis)
                         }
                         val cast = details?.cast.orEmpty().take(3)
