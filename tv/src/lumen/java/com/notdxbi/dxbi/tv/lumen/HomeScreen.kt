@@ -491,8 +491,8 @@ private fun TitleShelf(name: String, items: List<Title>, onOpen: (Title) -> Unit
 }
 
 /**
- * A card fading in over a skeleton of its own, after the ones to its left ([index] steps of delay, the first eight only). The card
- * the remote is on ([chosen]) doesn't wait or slide: its skeleton is the lifted one it was already, so the box stays where it
+ * A card fading in, in place, over a skeleton of its own, after the ones to its left ([index] steps of delay, the first eight only). The card
+ * the remote is on ([chosen]) doesn't wait: its skeleton is the lifted one it was already, so the box stays where it
  * is and the poster comes up in it. Once the row has [settled] only the skeleton goes: the card stays exactly where it is in the tree.
  */
 @Composable
@@ -531,7 +531,7 @@ private fun RevealFromSkeleton(index: Int, chosen: Boolean, settled: Boolean, ar
         )
         // (faded without a layer of its own: a layer is the size of the card at rest, and the lifted card is larger, so its sides were
         // cut off while it faded and came back when it finished)
-        Box(Modifier.graphicsLayer { alpha = shown.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; if (!chosen) translationX = (1f - shown.value) * 28f }) { content() }
+        Box(Modifier.graphicsLayer { alpha = shown.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) { content() }
     }
 }
 
