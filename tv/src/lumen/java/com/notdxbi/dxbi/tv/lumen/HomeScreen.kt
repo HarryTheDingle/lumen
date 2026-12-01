@@ -606,7 +606,29 @@ private fun Billboard(
         delay(BILLBOARD_TURN_MS.toLong())
         if (titles.size > 1 && !trailerOn) go(index + 1)
     }
-    val artAlpha by animateFloatAsState(if (trailerShowing) 0f else 1f, tween(900, easing = Dx.Ease), label = "billboard-art")
+    // The picture goes clear while its trailer plays, over 900 ms, and comes back the same way if the trailer is stopped. When the
+    // title CHANGES (a trailer that ended turns the billboard) the new picture is simply there for the slide: it used to start
+    // from clear and take 900 ms to come up inside a 720 ms slide, so that change looked nothing like the others
+    val artAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    var artFor by remember { mutableStateOf(current.id) }
+    LaunchedEffect(trailerShowing, current.id) {
+        if (trailerShowing) artAlpha.animateTo(0f, tween(900, easing = Dx.Ease))
+        else if (artFor != current.id) artAlpha.snapTo(1f)
+        else artAlpha.animateTo(1f, tween(900, easing = Dx.Ease))
+        artFor = current.id
+    }
+    // The pictures either side are fetched ahead, so a change slides in a real picture and not an empty box that fills in as
+    // it goes (which made some changes slide and others just pop)
+    val artContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(index, titles.size) {
+        if (titles.size < 2) return@LaunchedEffect
+        val loader = coil3.SingletonImageLoader.get(artContext)
+        val dm = artContext.resources.displayMetrics
+        for (step in listOf(1, -1, 2)) {
+            val t = titles[((index + step) % titles.size + titles.size) % titles.size]
+            billboardSize(freshUrl(t.backdrop))?.let { loader.enqueue(coil3.request.ImageRequest.Builder(artContext).data(it).size(dm.widthPixels, dm.heightPixels).build()) }
+        }
+    }
 
     Box(Modifier.fillMaxWidth().height(height)) {
         if (trailerOn) trailer?.let {
@@ -660,7 +682,7 @@ private fun Billboard(
                     // painting in every frame for nothing; a TV's graphics are short of exactly that)
                     coil3.compose.AsyncImage(
                         model = billboardSize(fresh(t.backdrop)), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().alpha(artAlpha),
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha.value },
                     )
                     Box(Modifier.fillMaxSize().background(LeftShade))
                     Box(Modifier.fillMaxSize().background(TopShade))

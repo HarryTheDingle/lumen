@@ -256,6 +256,9 @@ fun PageWindow(
         // (a page opened from a card grows out of that card and Back returns to it; the spot is taken once, by this page)
         val origin = remember { if (fadeIn) CardOrigin.take() else null }
         val rise = remember { androidx.compose.animation.core.Animatable(if (fadeIn) 0f else 1f) }
+        // (a page that grows out of its card is solid for nearly all of the growing: it only fades in the first 25% and out the last 25%,
+        // not across the whole move; one with nowhere to grow from still fades as it did)
+        val shown = { r: Float -> if (origin != null) (r / 0.25f).coerceIn(0f, 1f) else r }
         val soft = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
         val leaving = fadeIn && LocalLeaving.current
         // (a page with another over it recedes a little, as Apple TV's does)
@@ -279,9 +282,9 @@ fun PageWindow(
         // over whatever is under the window. (The black faded on its own as well, and the page over it, so in the middle of a fade
         // there was more black than either screen, and then the black went all at once: a dip into black, then a pop.)
         if (window != null && fadeIn) {
-            SideEffect { window.decorView.alpha = rise.value * (1f - 0.45f * recede) }
+            SideEffect { window.decorView.alpha = shown(rise.value) * (1f - 0.45f * recede) }
             LaunchedEffect(window) {
-                androidx.compose.runtime.snapshotFlow { rise.value * (1f - 0.45f * recede) }.collect { window.decorView.alpha = it.coerceIn(0f, 1f) }
+                androidx.compose.runtime.snapshotFlow { shown(rise.value) * (1f - 0.45f * recede) }.collect { window.decorView.alpha = it.coerceIn(0f, 1f) }
             }
         }
         if (solid && window != null) {

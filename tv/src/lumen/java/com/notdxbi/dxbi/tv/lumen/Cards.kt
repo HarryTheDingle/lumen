@@ -1030,34 +1030,45 @@ fun AiringCard(item: Airing, onClick: () -> Unit, width: Dp = 300.dp) {
  */
 @Composable
 fun LoadingShelf(title: String?, modifier: Modifier = Modifier, liftedIndex: Int = -1) {
-    val lift by animateFloatAsState(if (liftedIndex >= 0) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 320f), label = "skeleton-lift")
-    // (which card was lifted last, so it can settle back rather than jump when the remote leaves)
-    var shown by remember { mutableStateOf(0) }
-    if (liftedIndex >= 0) shown = liftedIndex
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // (no name yet: a skeleton bar where it'll be)
         if (title != null) Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dx.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Dx.Gutter))
         else Box(Modifier.padding(horizontal = Dx.Gutter, vertical = 4.dp).size(180.dp, 18.dp).skeleton(shape = RoundedCornerShape(Dx.RCard)))
         // (the room under each poster that a chosen card grows into, kept here too, so nothing moves when the row comes)
         Row(Modifier.padding(start = Dx.Gutter, end = Dx.Gutter, top = 20.dp, bottom = 26.dp + CAPTION_ROOM), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            repeat(8) { i ->
-                val chosen = i == shown && lift > 0f
-                // (the glass rim a poster has, so it isn't something that appears when the poster comes)
-                val glass = remember { GlassState() }
-                Box(Modifier.size(Dx.Poster, Dx.Poster * 1.5f)) {
-                    Box(
-                        (if (chosen) {
-                            // (a chosen poster's size and shape: grown down into its strip, then a little larger)
-                            Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                                .size(Dx.Poster, Dx.Poster * 1.5f + CAPTION_ROOM * lift)
-                                .graphicsLayer { val sc = 1f + 0.13f * lift; scaleX = sc; scaleY = sc }
-                        } else Modifier.fillMaxSize())
-                            .glassEdge(RoundedCornerShape(Dx.RCard), glass, tracked = false) { if (chosen) lift else 0f }
-                            .skeleton(shape = RoundedCornerShape(Dx.RCard)),
-                    )
-                }
-            }
+            repeat(8) { i -> SkeletonCard(chosen = i == liftedIndex, rowActive = liftedIndex >= 0) }
         }
+    }
+}
+
+/**
+ * One skeleton poster. Each has its own lift, as a real poster does, so the remote moving along a row that isn't ready yet
+ * lets the last one settle back while the next one rises (one shared lift made the chosen look jump from card to card), and
+ * the others step back a little as they do in a real row.
+ */
+@Composable
+private fun SkeletonCard(chosen: Boolean, rowActive: Boolean) {
+    val lift by animateFloatAsState(if (chosen) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 320f), label = "skeleton-lift")
+    val dim = animateFloatAsState(if (rowActive && !chosen) 1f else 0f, tween(Dx.Med, easing = Dx.Ease), label = "skeleton-dim")
+    // (the glass rim a poster has, so it isn't something that appears when the poster comes)
+    val glass = remember { GlassState() }
+    val growing = lift > 0f
+    Box(Modifier.size(Dx.Poster, Dx.Poster * 1.5f)) {
+        Box(
+            (if (growing) {
+                // (a chosen poster's size and shape: grown down into its strip, then a little larger)
+                Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+                    .size(Dx.Poster, Dx.Poster * 1.5f + CAPTION_ROOM * lift)
+                    .graphicsLayer { val sc = 1f + 0.13f * lift; scaleX = sc; scaleY = sc }
+            } else Modifier.fillMaxSize())
+                .glassEdge(RoundedCornerShape(Dx.RCard), glass, tracked = false) { lift }
+                .skeleton(shape = RoundedCornerShape(Dx.RCard))
+                .drawWithContent {
+                    drawContent()
+                    val d = dim.value
+                    if (d > 0f) drawRect(Color.Black.copy(alpha = 0.26f * d))
+                },
+        )
     }
 }
 

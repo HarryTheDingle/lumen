@@ -157,6 +157,17 @@ fun PreviewPosterCard(title: Title, onClick: () -> Unit, rank: Int? = null, widt
     val growAnim = animateFloatAsState(if (focused) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 220f), label = "grow")
     // what it is for the caption: "Movie · Drama", the genre looked up once it's chosen if its row had none
     var genres by remember(title.id) { mutableStateOf(title.genres.ifEmpty { genreMemory[title.id].orEmpty() }) }
+    // (the title's page picture is fetched once the remote has rested on the card a moment: the page it opens then has its picture at
+    // once and doesn't start from black)
+    val warmContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        delay(350)
+        billboardSize(freshUrl(title.backdrop))?.let {
+            val dm = warmContext.resources.displayMetrics
+            coil3.SingletonImageLoader.get(warmContext).enqueue(coil3.request.ImageRequest.Builder(warmContext).data(it).size(dm.widthPixels, dm.heightPixels).build())
+        }
+    }
     LaunchedEffect(focused) {
         if (!focused || genres.isNotEmpty() || actions == null) return@LaunchedEffect
         // (a moment first: the remote running along a row doesn't ask for every card it passes)

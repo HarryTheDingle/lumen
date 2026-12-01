@@ -3,6 +3,7 @@ package com.notdxbi.dxbi.tv.lumen
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +59,18 @@ import com.notdxbi.dxbi.tv.phone.Video
 import com.notdxbi.dxbi.tv.phone.episodeLabel
 
 /**
+ * Rises into place (fades in and up a few pixels) [delayMs] after [on] turns true: the page's words come in from the top
+ * down, so nothing a page is still working out (Play's spinner while the streams come) is seen being worked out. null: no staging.
+ */
+@Composable
+fun Modifier.rises(on: Boolean?, delayMs: Int): Modifier {
+    if (on == null) return this
+    val a = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(420, if (on) delayMs else 0, easing = Dx.Ease), label = "rise")
+    val up = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
+    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * up }
+}
+
+/**
  * The words and buttons over the art, the Apple TV way, left-aligned: the same block on Home's
  * billboard and at the top of a title's page, the page's the more detailed (`detailed`).
  *
@@ -86,6 +99,10 @@ fun TitleInfo(
     tag: String? = null,
     /** The age rating and the like (TMDB) */
     facts: TitleFacts? = null,
+    /** A page's words come in staged, top to bottom, once this is true (null: all there at once, as Home's billboard) */
+    enter: Boolean? = null,
+    /** The buttons' own turn, later than the words if what Play needs isn't known yet */
+    enterButtons: Boolean? = enter,
     buttons: @Composable RowScope.() -> Unit,
 ) {
     var full by remember { mutableStateOf(false) }
@@ -93,16 +110,16 @@ fun TitleInfo(
         Column(Modifier.widthIn(max = 470.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tag != null) Text(
                 tag, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                modifier = Modifier.glass(RoundedCornerShape(Dx.RCard)).padding(horizontal = 7.dp, vertical = 2.dp),
+                modifier = Modifier.rises(enter, 0).glass(RoundedCornerShape(Dx.RCard)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            TitleLogo(t, maxHeight = 110.dp, maxWidth = 380.dp, textSize = 40.sp, modifier = Modifier.padding(bottom = 4.dp))
+            TitleLogo(t, maxHeight = 110.dp, maxWidth = 380.dp, textSize = 40.sp, modifier = Modifier.rises(enter, 0).padding(bottom = 4.dp))
             if (detailed) {
                 val cacheLoaded = Tmdb.originCacheLoaded
                 var network by remember(t.id, t.imdb, t.type) { mutableStateOf(Tmdb.cachedOriginNetwork(t)) }
                 LaunchedEffect(t.id, t.imdb, t.type, cacheLoaded) {
                     if (network == null) network = Tmdb.cachedOriginNetwork(t) ?: Tmdb.originNetwork(t)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.rises(enter, 90), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         kindLine(t),
                         fontSize = 14.sp,
@@ -120,8 +137,8 @@ fun TitleInfo(
             if (detailed) {
                 val lead = episode?.let(::episodeLead)?.takeIf { episode.overview != null }
                 val body = if (lead != null) episode.overview else t.description
-                if (body != null) Synopsis(lead, body, onMore = { full = true })
-                Facts(t, reviews, badges, notice, facts?.rating)
+                if (body != null) Box(Modifier.rises(enter, 180)) { Synopsis(lead, body, onMore = { full = true }) }
+                Box(Modifier.rises(enter, 270)) { Facts(t, reviews, badges, notice, facts?.rating) }
             } else {
                 t.description?.let {
                     Text(it, fontSize = 14.sp, color = Dx.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
@@ -137,7 +154,7 @@ fun TitleInfo(
         contentKey = { it.id }) { info(it) }
         else info(title)
         Row(
-            Modifier.padding(top = 18.dp).then(buttonsModifier),
+            Modifier.padding(top = 18.dp).rises(enterButtons, 330).then(buttonsModifier),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = buttons,

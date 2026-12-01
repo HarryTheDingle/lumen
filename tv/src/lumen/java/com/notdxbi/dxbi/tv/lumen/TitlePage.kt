@@ -136,6 +136,13 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     val d = mine ?: kept
     val title = d?.title ?: ref
     val ready = mine?.state == Load.Ready
+    // The page's words come in from the top down once what the page needs is there (or after 1.4 s whatever), so Play's spinner
+    // while the streams are found is never seen: the logo first, then the rest
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(ready) { if (ready) revealed = true }
+    LaunchedEffect(Unit) { delay(1400); revealed = true }
+    // (the buttons wait for Play to know what it is, so its spinner isn't seen; 2.5 s at most)
+    var buttonsIn by remember { mutableStateOf(false) }
 
     var choices by remember { mutableStateOf<StreamChoices?>(null) }
     var streamsOpen by remember { mutableStateOf(false) }
@@ -182,6 +189,8 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
         if (day != null) "$which comes out $day" else "$which isn't out yet"
     }
     val available: Boolean? = if (notOut) false else if (playFromStart) true else choices?.takeIf { it.videoId == d?.videoId }?.let { c -> if (c.items.isNotEmpty()) true else if (c.settled) false else null }
+    LaunchedEffect(available) { if (available != null) buttonsIn = true }
+    LaunchedEffect(Unit) { delay(2500); buttonsIn = true }
     var looking by remember(ref.id) { mutableStateOf(false) }
     LaunchedEffect(available) { if (available != null) looking = false }
     val nothingNotice = when {
@@ -525,6 +534,8 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                             badges = streamBadges(choices?.takeIf { c -> c.videoId == d?.videoId }?.let { c -> c.picked ?: c.items.minWithOrNull(StreamOption.BEST) }),
                             notice = nothingNotice ?: comingNotice ?: notice?.first,
                             facts = facts,
+                            enter = revealed,
+                            enterButtons = buttonsIn,
                             available = available,
                             notOut = notOut,
                             looking = looking,
@@ -813,6 +824,10 @@ private fun Header(
     notOut: Boolean = false,
     looking: Boolean = false,
     onLookAgain: () -> Unit = {},
+    /** The words come in staged once this is true */
+    enter: Boolean? = null,
+    /** The buttons' turn (once what Play needs is known) */
+    enterButtons: Boolean? = enter,
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         TitleInfo(
@@ -825,9 +840,11 @@ private fun Header(
             notice = notice,
             facts = facts,
             tag = tag,
+            enter = enter,
+            enterButtons = enterButtons,
             buttonsModifier = Modifier
                 // (back up from the rows below always lands on Play, not whichever button is nearest the card it came from)
-                .focusProperties { enter = { playFocus } }
+                .focusProperties { this.enter = { playFocus } }
                 .focusGroup()
                 .onFocusChanged { onFocusChange(it.hasFocus) },
         ) {
@@ -868,7 +885,7 @@ private fun Header(
         // who's in it, and who made it
         if (details != null && (details.cast.isNotEmpty() || details.directors.isNotEmpty())) {
             Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = Dx.Gutter, bottom = 44.dp).width(260.dp),
+                Modifier.align(Alignment.BottomEnd).padding(end = Dx.Gutter, bottom = 44.dp).width(260.dp).rises(enter, 450),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (details.cast.isNotEmpty()) Credit("Starring", details.cast.take(3).joinToString(", "))
