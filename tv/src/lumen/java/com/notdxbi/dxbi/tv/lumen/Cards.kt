@@ -166,6 +166,10 @@ fun FocusCard(
                     CardOrigin.x = at.x + it.size.width / 2f
                     Anchors.focused = androidx.compose.ui.geometry.Rect(at, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
                     CardOrigin.y = at.y + it.size.height / 2f
+                    // (lifted: the card is drawn 13% bigger than its box, around its middle)
+                    val w = it.size.width * 1.13f
+                    val h = it.size.height * 1.13f
+                    CardOrigin.rect = androidx.compose.ui.geometry.Rect(CardOrigin.x - w / 2f, CardOrigin.y - h / 2f, CardOrigin.x + w / 2f, CardOrigin.y + h / 2f)
                 } else Modifier)
                 .graphicsLayer {
                     val s = 1f + 0.13f * lift
@@ -896,8 +900,10 @@ class RowLift {
 object CardOrigin {
     var x = -1f
     var y = -1f
+    /** The chosen card's whole box in the window, as drawn: the page grows out of it and Back returns it there */
+    var rect: androidx.compose.ui.geometry.Rect? = null
     /** Taken once, by the page that opens from it */
-    fun take(): androidx.compose.ui.geometry.Offset? = if (x < 0f) null else androidx.compose.ui.geometry.Offset(x, y).also { x = -1f; y = -1f }
+    fun take(): androidx.compose.ui.geometry.Rect? = rect.takeIf { x >= 0f }.also { x = -1f; y = -1f; rect = null }
 }
 
 val LocalRowLift = androidx.compose.runtime.staticCompositionLocalOf<RowLift?> { null }

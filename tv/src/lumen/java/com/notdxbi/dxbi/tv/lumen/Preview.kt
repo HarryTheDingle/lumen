@@ -283,7 +283,9 @@ fun Trailer(
     val host = LocalView.current
     val context = LocalContext.current
     var shown by remember(id) { mutableStateOf(false) }
-    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(Dx.Slow, easing = Dx.Ease), label = "trailer")
+    // (Back: it goes at once, so the page can shrink back into its card with its picture, not a full-screen video behind it)
+    val leaving = LocalLeaving.current
+    val alpha by animateFloatAsState(if (shown && !leaving) 1f else 0f, tween(if (leaving) Dx.Fast else Dx.Slow, easing = Dx.Ease), label = "trailer")
     val playing by rememberUpdatedState(onPlaying)
     val ended by rememberUpdatedState(onEnded)
     val hush by rememberUpdatedState(muted)

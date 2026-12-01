@@ -104,6 +104,7 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import com.notdxbi.dxbi.tv.phone.AnimeSeason
 import com.notdxbi.dxbi.tv.phone.Dates
 import com.notdxbi.dxbi.tv.phone.Details
@@ -494,7 +495,9 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
             val covering by remember {
                 derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / (screenPx * 0.45f)).coerceIn(0f, 1f) }
             }
-            val trailerSeen by animateFloatAsState(if (trailerShowing) 1f else 0f, tween(900, easing = Dx.Ease), label = "art")
+            // (Back: the picture comes back quickly as the trailer goes, so it's the picture that shrinks into the card)
+            val leavingPage = LocalLeaving.current
+            val trailerSeen by animateFloatAsState(if (trailerShowing && !leavingPage) 1f else 0f, tween(if (leavingPage) Dx.Fast else 900, easing = Dx.Ease), label = "art")
             if (watching == null) {
                 // (only at the top: a trailer that got going just after the page moved down said so then, and hid the
                 // picture and its blur with the trailer already gone, leaving the page black)
@@ -502,11 +505,19 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                 // (alphas read as it draws, not as it composes: the page's scroll moved them, and rebuilt the page every frame)
                 BlurredArt(title.backdrop, Modifier.fillMaxSize().graphicsLayer { alpha = 1f - trailerSeen })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - covering) * (1f - trailerSeen) }) {
+                    // (no crossfade: the page grows out of its card with this picture already in it, and says so when it's in;
+                    // faded in by the loader as well, the growing window was dark for its first half)
+                    val ready = LocalPageReady.current
+                    val ctx = coil3.compose.LocalPlatformContext.current
+                    val url = billboardSize(fresh(title.backdrop))
+                    val request = remember(url) { coil3.request.ImageRequest.Builder(ctx).data(url).crossfade(false).build() }
                     AsyncImage(
-                        model = billboardSize(fresh(title.backdrop)),
+                        model = request,
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
+                        onSuccess = { ready?.value = true },
+                        onError = { ready?.value = true },
                     )
                 }
                 // the shade the words at the top sit on, going with the sharp picture (and with the words, while the trailer plays on its own)

@@ -46,6 +46,8 @@ import androidx.compose.foundation.border
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -181,6 +183,9 @@ val LocalUncovering = compositionLocalOf { false }
 /** True for the top page while it fades out on Back */
 val LocalLeaving = compositionLocalOf { false }
 
+/** A growing page's "my picture is in": set by the page, and the window waits for it (a little) before it opens */
+val LocalPageReady = compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>?> { null }
+
 /** The app's Nav, for a page's window to open the menu from (hold Back) */
 val LocalNav = androidx.compose.runtime.staticCompositionLocalOf<Nav?> { null }
 
@@ -252,14 +257,19 @@ fun PageWindow(
             if (!hasFocus) runCatching { home.requestFocus() }
         }
         // the page comes up once it's had a moment to get its pictures, fading in (smooth rather than quick: nothing
-        // is seen arriving); Back plays it the other way. Only alpha and scale move (no re-layout)
+        // is seen arriving); Back plays it the other way. Only alpha, scale and a clip move (no re-layout)
         // (a page opened from a card grows out of that card and Back returns to it; the spot is taken once, by this page)
         val origin = remember { if (fadeIn) CardOrigin.take() else null }
+        // A title (a solid page) opened from its card GROWS out of it, as the mock-up (mockups/motion.html, 3): its picture,
+        // never faded, is shown through a rounded window that opens from the card's own box to the whole screen on
+        // spring(1.0, 200), Home staying there round it and dimming a little as it goes; Back shrinks it into the same
+        // slot. (It used to scale up from 90% while the window faded in over black: a dark flash, and no growing to be seen.)
+        val grows = origin != null && solid
+        val cardCorner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() } * 1.13f
         val rise = remember { androidx.compose.animation.core.Animatable(if (fadeIn) 0f else 1f) }
-        // (a page that grows out of its card is solid for nearly all of the growing: it only fades in the first 25% and out the last 25%,
-        // not across the whole move; one with nowhere to grow from still fades as it did)
-        val shown = { r: Float -> if (origin != null) (r / 0.25f).coerceIn(0f, 1f) else r }
-        val soft = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+        // (a growing page is only faded for its first and last moments, so the poster gives way to the picture as it starts;
+        // a page with nowhere to grow from still fades as it did; one from a card that isn't a title fades over its first 25%)
+        val shown = { r: Float -> if (grows) (r / 0.12f).coerceIn(0f, 1f) else if (origin != null) (r / 0.25f).coerceIn(0f, 1f) else r }
         val leaving = fadeIn && LocalLeaving.current
         // (a page with another over it recedes a little, as Apple TV's does)
         val covered = fadeIn && LocalCovered.current
@@ -267,10 +277,19 @@ fun PageWindow(
         // dim page, a pause, then a slow brightening)
         val uncovering = covered && LocalUncovering.current
         val recede by androidx.compose.animation.core.animateFloatAsState(if (covered && !uncovering) 1f else 0f, tween(if (uncovering) Dx.Med else Dx.Slow, easing = Dx.Ease), label = "recede")
+        val ready = remember { mutableStateOf(!grows) }
         LaunchedEffect(Unit) {
             if (fadeIn) {
-                delay(100)
-                rise.animateTo(1f, tween(Dx.Slow, easing = Dx.Ease))
+                if (grows) {
+                    // (once its picture is in, or a third of a second at most: the window then opens on the picture, not black,
+                    // and after the page's first heavy frames, which made the start of the growing jump)
+                    kotlinx.coroutines.withTimeoutOrNull(350) { androidx.compose.runtime.snapshotFlow { ready.value }.first { it } }
+                    androidx.compose.runtime.withFrameNanos { }
+                    rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 200f, visibilityThreshold = 0.001f))
+                } else {
+                    delay(100)
+                    rise.animateTo(1f, tween(Dx.Slow, easing = Dx.Ease))
+                }
             }
         }
         LaunchedEffect(leaving) {
@@ -290,24 +309,83 @@ fun PageWindow(
         if (solid && window != null) {
             // (a hair short of fully opaque, and the window said to be translucent: a window that is fully opaque makes the system stop
             // drawing what's under it, and on Back there was then nothing under the fading page but black until the page had gone)
-            val backing = remember { android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK).also { it.alpha = 253 } }
+            // (growing: the black is only inside the opening window, with Home dimmed a little round it)
+            val backing = remember { RevealBacking(origin.takeIf { grows }, cardCorner) }
             SideEffect {
                 window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
                 window.setBackgroundDrawable(backing)
             }
+            if (grows) LaunchedEffect(backing) {
+                androidx.compose.runtime.snapshotFlow { rise.value }.collect { backing.t = it; backing.invalidateSelf() }
+            }
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                // in: 1.03 down to 1; out (Back): 1 up to 1.03; under another page: 1 down to 0.97
                 val r = rise.value
-                val sc = (if (origin != null) 0.9f + 0.1f * r else 1.03f - 0.03f * r) * (1f - 0.03f * recede)
-                scaleX = sc
-                scaleY = sc
-                if (origin != null && size.width > 0f) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(origin.x / size.width, origin.y / size.height)
-            }.onFocusChanged { hasFocus = it.hasFocus }.holdBackForMenu()) { content() }
+                if (grows && origin != null && size.width > 0f) {
+                    // the picture grows a touch as the window opens (from 92%, around the card), so it's the poster coming forward
+                    val s = (0.92f + 0.08f * r) * (1f - 0.03f * recede)
+                    scaleX = s
+                    scaleY = s
+                    val px = origin.center.x
+                    val py = origin.center.y
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(px / size.width, py / size.height)
+                    if (r < 0.999f) {
+                        // (the window on the screen, from the card's box to the whole screen, put into this scaled layer's own space)
+                        val win = revealRect(origin, size.width, size.height, r)
+                        val cr = cardCorner * (1f - (r * 1.5f).coerceAtMost(1f)) / s
+                        val local = androidx.compose.ui.geometry.Rect((win.left - px) / s + px, (win.top - py) / s + py, (win.right - px) / s + px, (win.bottom - py) / s + py)
+                        shape = RevealShape(local, cr)
+                        clip = true
+                    } else clip = false
+                } else {
+                    // in: 1.03 down to 1; out (Back): 1 up to 1.03; under another page: 1 down to 0.97
+                    val sc = (if (origin != null) 0.9f + 0.1f * r else 1.03f - 0.03f * r) * (1f - 0.03f * recede)
+                    scaleX = sc
+                    scaleY = sc
+                    if (origin != null && size.width > 0f) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(origin.center.x / size.width, origin.center.y / size.height)
+                }
+            }.onFocusChanged { hasFocus = it.hasFocus }.holdBackForMenu()) { CompositionLocalProvider(LocalPageReady provides ready) { content() } }
         // (the clock stays still over the page as it fades in and out: it's the one under it, in the same place)
         if (clock) Box(Modifier.fillMaxSize()) { LumenClock(Modifier.align(Alignment.TopEnd)) }
     }
+}
+
+/** Where a growing page's window is, on the screen, at [r] (0: the card's box, 1: the whole screen) */
+private fun revealRect(from: androidx.compose.ui.geometry.Rect, w: Float, h: Float, r: Float) = androidx.compose.ui.geometry.Rect(
+    from.left * (1f - r), from.top * (1f - r), from.right + (w - from.right) * r, from.bottom + (h - from.bottom) * r,
+)
+
+/** A growing page's window: a rounded box anywhere in the layer, not its whole bounds */
+private class RevealShape(val box: androidx.compose.ui.geometry.Rect, val corner: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density) =
+        androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(box, androidx.compose.ui.geometry.CornerRadius(corner, corner)))
+}
+
+/**
+ * The black a solid page's window has under it (so a trailer playing between the two shows, and nothing of the screen
+ * underneath). Growing out of a card ([from]), it's only inside the opening window, with the screen round it dimmed by up to
+ * 45% as it opens, so the rest recedes as the mock-up does; open, it's the whole window, as it always was.
+ */
+private class RevealBacking(val from: androidx.compose.ui.geometry.Rect?, val corner: Float) : android.graphics.drawable.Drawable() {
+    var t = if (from == null) 1f else 0f
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK }
+    override fun draw(canvas: android.graphics.Canvas) {
+        val b = bounds
+        val f = from
+        paint.alpha = 253
+        if (f == null || t >= 0.999f) { canvas.drawRect(b, paint); return }
+        paint.alpha = (255 * 0.45f * t.coerceIn(0f, 1f)).toInt()
+        canvas.drawRect(b, paint)
+        val r = revealRect(f, b.width().toFloat(), b.height().toFloat(), t)
+        val c = corner * (1f - (t * 1.5f).coerceAtMost(1f))
+        paint.alpha = 253
+        canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, c, c, paint)
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
 /**
