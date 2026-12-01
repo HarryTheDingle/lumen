@@ -517,16 +517,17 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                     onClick = { close(); nav.push(Page.Profiles) },
                     modifier = Modifier.glideChild(Dx.FocusRow).onFocusChanged { meFocused = it.isFocused || it.hasFocus },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.Black),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
-                ) { GlideInk(meFocused, Color.White) {
+                ) { run {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (viewer != null) ProfileAvatar(viewer.name, viewer.colour, 28.dp) else Avatar(email, 28.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(viewer?.name ?: email?.substringBefore('@') ?: "Guest", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(viewer?.name ?: email?.substringBefore('@') ?: "Guest", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).glideInk())
                     Text(
                         com.notdxbi.dxbi.tv.phone.Dates.formatTime(),
                         style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), fontFeatureSettings = "tnum"),
+                        modifier = Modifier.glideInk(),
                     )
                 }
                 } }
@@ -549,13 +550,13 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                             contentColor = Color.White,
                             focusedContainerColor = Color.Transparent,
-                            focusedContentColor = Color.Black,
+                            focusedContentColor = Color.White,
                         ),
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
-                    ) { GlideInk(rowFocused, Color.White) {
+                    ) { run {
                         // (the chosen name eases a few points right as the pill comes under it, as the mock-up)
                         val shift by androidx.compose.animation.core.animateDpAsState(if (rowFocused) 4.dp else 0.dp, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(t.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                             Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(x = shift))
@@ -642,11 +643,12 @@ fun Pill(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) (tint?.copy(alpha = 0.45f) ?: Color.White.copy(alpha = 0.18f)) else Color.Transparent,
             contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+            // (in a glide group the white moves behind and darkens the words where it's under them)
             focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color.White,
-            focusedContentColor = Color.Black,
+            focusedContentColor = if (LocalGlide.current != null) Color.White else Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
-    ) { GlideInk(focused, if (selected) Color.White else Color.White.copy(alpha = 0.72f)) {
+    ) { run {
         Row(
             Modifier.padding(start = if (leading != null) 8.dp else 16.dp, end = if (compact && !focused && !selected && leading != null) 8.dp else 16.dp, top = 7.dp, bottom = 7.dp)
                 .animateContentSize(androidx.compose.animation.core.tween(Dx.Fast, easing = Dx.Ease)),
@@ -654,7 +656,7 @@ fun Pill(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             leading?.invoke()
-            if (!compact || focused || selected || leading == null) Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!compact || focused || selected || leading == null) Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.glideInk())
         }
     } }
 }

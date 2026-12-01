@@ -1,12 +1,9 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -17,22 +14,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.abs
 
 /**
- * A group of buttons or rows where the highlight is ONE white pill that glides to whichever the remote is on (a spring, a
- * touch of stretch from its speed as it goes), instead of each one filling white by itself: the eye follows one thing, not
- * two swapping. The group draws the pill behind its children ([glideGroup]); each child reports where it is when it's
- * chosen ([glideChild]) and keeps a see-through face, its label turning dark just behind the pill ([GlideInk]).
- * Its numbers are the mock-up's (mockups/buttons.html): buttons spring(0.85, 380), the side menu spring(0.9, 420).
+ * A group of buttons or rows where the highlight is ONE white shape that glides to whichever the remote is on (a spring, a
+ * touch of stretch from its speed as it goes). The buttons keep their glass the whole time; the white moves behind them
+ * ([glideGroup]), and each label is dark exactly where the white is under it, like a mask ([glideInk]): as the shape slides
+ * off one button and onto the next, the dark name is wiped out of the one and into the other with it. Each child reports
+ * where it is when it's chosen ([glideChild]). Its numbers are the mock-up's (mockups/buttons.html): buttons
+ * spring(0.85, 380), the side menu spring(0.9, 420).
  */
 @Stable
 class GlideState {
@@ -42,96 +48,106 @@ class GlideState {
     var corner by mutableStateOf(-1f)
     /** How many children the remote is on (one, or none) */
     var holding by mutableIntStateOf(0)
-    /** Counts each time the remote lands on a child: the pill glides to it, then just keeps up with it growing */
+    /** Counts each time the remote lands on a child: the shape glides to it, then just keeps up with it growing */
     var moves by mutableIntStateOf(0)
     internal var group: LayoutCoordinates? = null
-}
 
-/** Where a group's pill is drawn and where its glide began: plain fields, written while drawing */
-private class GlideTrack {
-    var shown: Rect? = null
-    var from = Rect.Zero
-    var drawnMove = 0
-    var started = 0
+    // The glide is a 0→1 spring from where the shape was to where the chosen child is NOW, read live each frame (not a spring
+    // on the rectangle, which lagged behind the title page's buttons as they open out, the name hanging off its end)
+    internal val progress = Animatable(1f)
+    internal val alpha = Animatable(0f)
+    private var shown: Rect? = null
+    private var from = Rect.Zero
+    private var drawnMove = 0
+    internal var started = 0
+    internal val placed get() = shown != null
+    /** How fast it must go for its 8% stretch (px/s), set from the screen's density */
+    internal var stretchAt = 0f
+
+    internal class Shape(val rect: Rect, val corner: Float, val alpha: Float)
+
+    /**
+     * Where the white shape is this frame, in the group's coordinates. The group (drawing the shape) and every label (drawing
+     * its dark half) ask in the same frame and get the same answer, so the mask sits exactly on the shape's edge.
+     */
+    internal fun shape(): Shape? {
+        val to = rect ?: return null
+        // (the frame the remote moves is drawn before the spring restarts: it starts from where the shape was then, rather
+        // than jumping to the new button for a frame and gliding from there, which looked like a pop, not a glide)
+        if (moves != drawnMove) {
+            from = shown ?: to
+            drawnMove = moves
+        }
+        // (read every time, even on the frame it's not used: whoever's drawing is then redrawn each step of the glide, or a
+        // label drawn on that first frame kept its old half-dark look after the shape had moved on)
+        val live = progress.value
+        val p = if (started != moves) 0f else live
+        val r = if (p >= 1f) to else Rect(
+            from.left + (to.left - from.left) * p, from.top + (to.top - from.top) * p,
+            from.right + (to.right - from.right) * p, from.bottom + (to.bottom - from.bottom) * p,
+        )
+        shown = r
+        val a = alpha.value
+        if (a <= 0.01f) return null
+        // (a touch of stretch along the way it's going, from its speed: up to 8%, as the mock-up)
+        val pv = progress.velocity
+        val sx = if (stretchAt > 0f) 1f + minOf(0.08f, abs(pv * (to.center.x - from.center.x)) / stretchAt) else 1f
+        val sy = if (stretchAt > 0f) 1f + minOf(0.08f, abs(pv * (to.center.y - from.center.y)) / stretchAt) else 1f
+        val w = r.width * sx
+        val h = r.height * sy
+        val c = if (corner >= 0f) corner else minOf(w, h) / 2f
+        return Shape(Rect(r.center.x - w / 2f, r.center.y - h / 2f, r.center.x + w / 2f, r.center.y + h / 2f), c, a)
+    }
 }
 
 val LocalGlide = compositionLocalOf<GlideState?> { null }
 
-/** The glide's pill colour: the soft white the chosen button has always been */
+/** The glide's colour: the soft white the chosen button has always been */
 val GlideFill = Color(0xFFE8E8E8)
 
 @Composable
 fun rememberGlide() = remember { GlideState() }
 
 /**
- * Draws the pill behind this group's children and keeps it moving: [dampingRatio]/[stiffness] are its glide from one child
- * to the next. Once there it follows the child tightly, so a button opening out (its name sliding in) carries the pill with it.
+ * Draws the white shape behind this group's children and keeps it moving: [dampingRatio]/[stiffness] are its glide from one
+ * child to the next. Once there it's the child's own size, so a button opening out (its name sliding in) carries it along.
  */
 @Composable
 fun Modifier.glideGroup(state: GlideState, dampingRatio: Float = 0.85f, stiffness: Float = 380f): Modifier {
-    // The glide is a 0→1 spring from where the pill was to where the chosen child is NOW, read live each frame, not a spring
-    // on the rectangle: the title page's buttons open out as they're chosen (and the one before closes, pushing them along),
-    // and a pill springing at a moving target lagged a quarter second behind, the name hanging off its end. This way it lands
-    // exactly on the button however it's growing, and from then on is the button's own size.
-    val progress = remember { Animatable(1f) }
-    val alpha = remember { Animatable(0f) }
-    val t = remember { GlideTrack() }
     LaunchedEffect(state.moves) {
         if (state.rect == null) return@LaunchedEffect
         val move = state.moves
-        if (t.shown == null || alpha.value < 0.05f) {
+        if (!state.placed || state.alpha.value < 0.05f) {
             // (first time in, or back after leaving: it appears where the remote is rather than flying in from the last place)
-            progress.snapTo(1f)
-            t.started = move
+            state.progress.snapTo(1f)
+            state.started = move
             return@LaunchedEffect
         }
-        progress.snapTo(0f)
-        t.started = move
-        progress.animateTo(1f, spring(dampingRatio = dampingRatio, stiffness = stiffness))
+        state.progress.snapTo(0f)
+        state.started = move
+        state.progress.animateTo(1f, spring(dampingRatio = dampingRatio, stiffness = stiffness))
     }
     LaunchedEffect(state.holding > 0) {
         // (focus passes from one child to the next in one go, so this only changes when the remote comes in or leaves)
-        if (state.holding > 0) alpha.animateTo(1f, tween(100)) else alpha.animateTo(0f, tween(140))
+        if (state.holding > 0) state.alpha.animateTo(1f, tween(100)) else state.alpha.animateTo(0f, tween(140))
     }
     return this
         .onGloballyPositioned { state.group = it }
         .drawBehind {
-            val to = state.rect ?: return@drawBehind
-            // (the frame the remote moves is drawn before the spring above restarts: it starts from where the pill was here,
-            // rather than jumping to the new button for a frame and gliding from there, which looked like a pop, not a glide)
-            if (state.moves != t.drawnMove) {
-                t.from = t.shown ?: to
-                t.drawnMove = state.moves
-            }
-            val from = t.from
-            val p = if (t.started != state.moves) 0f else progress.value
-            val r = if (p >= 1f) to else Rect(
-                from.left + (to.left - from.left) * p, from.top + (to.top - from.top) * p,
-                from.right + (to.right - from.right) * p, from.bottom + (to.bottom - from.bottom) * p,
-            )
-            t.shown = r
-            val a = alpha.value
-            if (a <= 0.01f) return@drawBehind
-            // (a touch of stretch along the way it's going, from its speed: up to 8%, as the mock-up)
-            val k = 12000f * density
-            val pv = progress.velocity
-            val sx = 1f + minOf(0.08f, abs(pv * (to.center.x - from.center.x)) / k)
-            val sy = 1f + minOf(0.08f, abs(pv * (to.center.y - from.center.y)) / k)
-            val w = r.width * sx
-            val h = r.height * sy
-            val c = if (state.corner >= 0f) state.corner else minOf(w, h) / 2f
+            state.stretchAt = 12000f * density
+            val s = state.shape() ?: return@drawBehind
             drawRoundRect(
-                GlideFill.copy(alpha = a),
-                topLeft = Offset(r.center.x - w / 2f, r.center.y - h / 2f),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(c, c),
+                GlideFill.copy(alpha = s.alpha),
+                topLeft = s.rect.topLeft,
+                size = Size(s.rect.width, s.rect.height),
+                cornerRadius = CornerRadius(s.corner, s.corner),
             )
         }
 }
 
 /**
- * Marks a child of a [glideGroup]: when it has the remote it tells the group where it is, and the group's pill goes there.
- * [scale] is how much the child grows when chosen (the pill grows with it); [corner] its corner radius in px (null: a full pill).
+ * Marks a child of a [glideGroup]: when it has the remote it tells the group where it is, and the group's shape goes there.
+ * [scale] is how much the child grows when chosen (the shape grows with it); [corner] its corner radius in px (null: a full pill).
  */
 @Composable
 fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
@@ -142,7 +158,7 @@ fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
         val c = coords ?: return
         val group = g.group ?: return
         if (!c.isAttached || !group.isAttached) return
-        // (in the group's own space, so the page growing in or sliding up moves the pill with everything else, not twice)
+        // (in the group's own space, so the page growing in or sliding up moves the shape with everything else, not twice)
         val at = group.localPositionOf(c, Offset.Zero)
         val w = c.size.width.toFloat()
         val h = c.size.height.toFloat()
@@ -164,17 +180,39 @@ fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
 }
 
 /**
- * A glide child's label: dark on the pill, [rest] off it. It turns dark 60 ms after the remote lands (as the pill arrives under
- * it) and light again at once as the pill leaves, over 160 ms, as the mock-up, never dark over the dark page with no pill there.
- * Outside a glide group it's left to the button's own colours.
+ * On a label (its icon and words) inside a glide child: drawn as usual (light, on the glass), then again in black clipped to
+ * the white shape, so the name is dark exactly where the white is under it and light everywhere else, moving with it.
+ * Put it on the words and icons only (a picture, as a profile's face, would go black too). Outside a glide group it does nothing.
  */
 @Composable
-fun GlideInk(focused: Boolean, rest: Color, content: @Composable () -> Unit) {
-    if (LocalGlide.current == null) return content()
-    val ink by animateColorAsState(
-        if (focused) Color.Black else rest,
-        tween(160, delayMillis = if (focused) 60 else 0, easing = Dx.Ease),
-        label = "glide-ink",
-    )
-    CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides ink, content = content)
+fun Modifier.glideInk(): Modifier {
+    val g = LocalGlide.current ?: return this
+    val me = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val path = remember { Path() }
+    val ink = remember { Paint() }
+    return this
+        .onGloballyPositioned { me[0] = it }
+        .drawWithContent {
+            drawContent()
+            val s = g.shape() ?: return@drawWithContent
+            val mine = me[0] ?: return@drawWithContent
+            val group = g.group ?: return@drawWithContent
+            if (!mine.isAttached || !group.isAttached) return@drawWithContent
+            // (the shape, from the group's space into this label's, scales and all: the chosen button is drawn bigger)
+            val tl = mine.localPositionOf(group, s.rect.topLeft)
+            val br = mine.localPositionOf(group, s.rect.bottomRight)
+            val local = Rect(tl, br)
+            if (!local.overlaps(Rect(Offset.Zero, size))) return@drawWithContent
+            val c = s.corner * (local.height / s.rect.height.coerceAtLeast(1f))
+            path.reset()
+            path.addRoundRect(RoundRect(local, CornerRadius(c, c)))
+            ink.colorFilter = ColorFilter.tint(Color.Black.copy(alpha = s.alpha), BlendMode.SrcIn)
+            clipPath(path) {
+                drawIntoCanvas { canvas ->
+                    canvas.saveLayer(Rect(Offset.Zero, size), ink)
+                    this@drawWithContent.drawContent()
+                    canvas.restore()
+                }
+            }
+        }
 }

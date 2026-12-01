@@ -276,6 +276,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val open = !expands || focused || (!everFocused && label != "Look Again")
     // (the sides ease in and out with the words, rather than jumping)
     val padX by androidx.compose.animation.core.animateDpAsState(if (open) 16.dp else 10.dp, ButtonMotion.springDp, label = "pad")
+    val glides = LocalGlide.current != null
     Button(
         onClick = onClick,
         modifier = modifier.glideChild(Dx.FocusButton).onFocusChanged {
@@ -288,12 +289,13 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             // Apple TV's: frosted glass at rest (light enough to see on black), a soft white when the remote's on it
             containerColor = Glass.Fill,
             contentColor = Color.White,
-            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color(0xFFE8E8E8),
-            focusedContentColor = Color.Black,
+            // (in a glide group the glass stays when chosen: the white moves behind it and darkens the name where it's under it)
+            focusedContainerColor = if (glides) Glass.Fill else Color(0xFFE8E8E8),
+            focusedContentColor = if (glides) Color.White else Color.Black,
         ),
         scale = ButtonDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
-        border = ButtonDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(50)), focusedBorder = androidx.tv.material3.Border.None),
-    ) { GlideInk(focused, Color.White) {
+        border = ButtonDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(50)), focusedBorder = if (glides) androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(50)) else androidx.tv.material3.Border.None),
+    ) { androidx.compose.foundation.layout.Box(Modifier.glideInk()) {
         AnimatedContent(
             targetState = if (loading) null else label to icon,
             transitionSpec = {
@@ -370,6 +372,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
     // beside it moving along to make room, as Apple TV's do; back to a circle when the remote moves on
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
+    val glides = LocalGlide.current != null
     androidx.tv.material3.Surface(
         onClick = onClick,
         modifier = modifier.glideChild(if (expands) 1.04f else 1.1f).onFocusChanged { focused = it.isFocused || it.hasFocus }
@@ -379,14 +382,14 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Glass.Fill,
             contentColor = tint,
-            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color(0xFFE8E8E8),
-            focusedContentColor = Color.Black,
+            focusedContainerColor = if (glides) Glass.Fill else Color(0xFFE8E8E8),
+            focusedContentColor = if (glides) tint else Color.Black,
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = if (expands) 1.04f else 1.1f),
-        border = androidx.tv.material3.ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape), focusedBorder = androidx.tv.material3.Border.None),
-    ) { GlideInk(focused, tint) {
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape), focusedBorder = if (glides) androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape) else androidx.tv.material3.Border.None),
+    ) { run {
         androidx.compose.foundation.layout.Row(
-            Modifier.height(40.dp).widthIn(min = 40.dp).padding(horizontal = 10.dp),
+            Modifier.glideInk().height(40.dp).widthIn(min = 40.dp).padding(horizontal = 10.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
