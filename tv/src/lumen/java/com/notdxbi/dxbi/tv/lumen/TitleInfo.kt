@@ -293,7 +293,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         ),
         scale = ButtonDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
         border = ButtonDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = RoundedCornerShape(50)), focusedBorder = androidx.tv.material3.Border.None),
-    ) {
+    ) { GlideInk(focused, Color.White) {
         AnimatedContent(
             targetState = if (loading) null else label to icon,
             transitionSpec = {
@@ -318,7 +318,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
                 }
             }
         }
-    }
+    } }
 }
 
 /**
@@ -384,7 +384,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = if (expands) 1.04f else 1.1f),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape), focusedBorder = androidx.tv.material3.Border.None),
-    ) {
+    ) { GlideInk(focused, tint) {
         androidx.compose.foundation.layout.Row(
             Modifier.height(40.dp).widthIn(min = 40.dp).padding(horizontal = 10.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -407,7 +407,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
                 Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
             }
         }
-    }
+    } }
 }
 
 /**

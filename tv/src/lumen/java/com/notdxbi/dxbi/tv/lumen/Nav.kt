@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -506,18 +507,19 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
             Column(
                 Modifier
                     .graphicsLayer { alpha = ((t - 0.3f) / 0.45f).coerceIn(0f, 1f) }
-                    .glideGroup(menuGlide)
+                    .glideGroup(menuGlide, dampingRatio = 0.9f, stiffness = 420f)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // who's watching: OK opens the profiles
+                var meFocused by remember { mutableStateOf(false) }
                 Surface(
                     onClick = { close(); nav.push(Page.Profiles) },
-                    modifier = Modifier.glideChild(Dx.FocusRow),
+                    modifier = Modifier.glideChild(Dx.FocusRow).onFocusChanged { meFocused = it.isFocused || it.hasFocus },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.Black),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
-                ) {
+                ) { GlideInk(meFocused, Color.White) {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (viewer != null) ProfileAvatar(viewer.name, viewer.colour, 28.dp) else Avatar(email, 28.dp)
                     Spacer(Modifier.width(10.dp))
@@ -527,11 +529,12 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), fontFeatureSettings = "tnum"),
                     )
                 }
-                }
+                } }
                 Spacer(Modifier.height(8.dp))
                 Tab.entries.forEach { t ->
                     val on = nav.tab == t
                     val shape = RoundedCornerShape(50)
+                    var rowFocused by remember { mutableStateOf(false) }
                     Surface(
                         onClick = {
                             // (opened over a page, by holding Back: the pages go too, so the screen chosen is what shows)
@@ -540,7 +543,7 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             nav.tab = t
                             close()
                         },
-                        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
+                        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).onFocusChanged { rowFocused = it.isFocused || it.hasFocus }.then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
                         shape = ClickableSurfaceDefaults.shape(shape),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
@@ -549,13 +552,15 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             focusedContentColor = Color.Black,
                         ),
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
-                    ) {
+                    ) { GlideInk(rowFocused, Color.White) {
+                        // (the chosen name eases a few points right as the pill comes under it, as the mock-up)
+                        val shift by androidx.compose.animation.core.animateDpAsState(if (rowFocused) 4.dp else 0.dp, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(t.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(x = shift))
                         }
-                    }
+                    } }
                     // In Live TV, its pages open out underneath it: one menu for all of Lumen
                     if (t == Tab.LiveTV && nav.tab == Tab.LiveTV) LiveSubItems(nav, chosen) {
                         nav.pages.clear()
@@ -641,7 +646,7 @@ fun Pill(
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
-    ) {
+    ) { GlideInk(focused, if (selected) Color.White else Color.White.copy(alpha = 0.72f)) {
         Row(
             Modifier.padding(start = if (leading != null) 8.dp else 16.dp, end = if (compact && !focused && !selected && leading != null) 8.dp else 16.dp, top = 7.dp, bottom = 7.dp)
                 .animateContentSize(androidx.compose.animation.core.tween(Dx.Fast, easing = Dx.Ease)),
@@ -651,7 +656,7 @@ fun Pill(
             leading?.invoke()
             if (!compact || focused || selected || leading == null) Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
+    } }
 }
 
 /** One thing a menu can do */
