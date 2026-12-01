@@ -259,7 +259,9 @@ fun PageWindow(
         // the page comes up once it's had a moment to get its pictures, fading in (smooth rather than quick: nothing
         // is seen arriving); Back plays it the other way. Only alpha, scale and a clip move (no re-layout)
         // (a page opened from a card grows out of that card and Back returns to it; the spot is taken once, by this page)
-        val origin = remember { if (fadeIn) CardOrigin.take() else null }
+        // (taken either way, so it isn't left for the next page; used only while growing out of cards is on: every page,
+        // a title, a genre, a franchise, now just fades in, which the Mi Box does smoothly)
+        val origin = remember { CardOrigin.take().takeIf { fadeIn && PAGES_GROW } }
         // A title (a solid page) opened from its card GROWS out of it, as the mock-up (mockups/motion.html, 3): its picture,
         // never faded, is shown through a rounded window that opens from the card's own box to the whole screen on
         // spring(1.0, 200), Home staying there round it and dimming a little as it goes; Back shrinks it into the same

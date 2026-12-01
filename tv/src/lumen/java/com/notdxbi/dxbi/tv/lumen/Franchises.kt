@@ -128,8 +128,8 @@ fun FranchisePage(stremio: Stremio, nav: Nav, id: String, name: String) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                     item(key = "title") {
-                        // (room above: the name sits clear of the page's tag in the corner)
-                        Column(Modifier.padding(start = Dx.Gutter, end = Dx.Gutter, top = 88.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // (room above: the name sits well down, clear of the page's tag in the corner, over the franchise's picture)
+                        Column(Modifier.padding(start = Dx.Gutter, end = Dx.Gutter, top = 168.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(name, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             franchise?.let { note(it, watched) }?.let { Text(it, fontSize = 18.sp, color = Color.White.copy(alpha = 0.75f)) }
                         }
