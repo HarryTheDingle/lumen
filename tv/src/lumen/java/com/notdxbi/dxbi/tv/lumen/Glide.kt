@@ -40,6 +40,8 @@ class GlideState {
     var corner by mutableStateOf(-1f)
     /** How many children the remote is on (one, or none; two for a frame as it moves) */
     var holding by mutableIntStateOf(0)
+    /** Counts each time the remote lands on a child: the pill glides softly then, and just follows the child's own growing otherwise */
+    var moves by mutableIntStateOf(0)
     internal var origin = Offset.Zero
 }
 
@@ -57,19 +59,28 @@ fun Modifier.glideGroup(state: GlideState): Modifier {
     val box = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     val alpha = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
+    var seenMoves by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.rect) {
         val r = state.rect ?: return@LaunchedEffect
+        val switching = state.moves != seenMoves
+        seenMoves = state.moves
         if (!placed) {
             // (first time in: it appears where the remote is, rather than flying in from nowhere)
             box.snapTo(r)
             placed = true
         } else if (alpha.value < 0.05f) {
             box.snapTo(r)
-        } else {
+        } else if (switching) {
             box.animateTo(r, spring(dampingRatio = 0.85f, stiffness = 380f, visibilityThreshold = Rect(0.5f, 0.5f, 0.5f, 0.5f)))
+        } else {
+            // (the chosen button growing, its name opening out beside the icon: the pill keeps up with it, not a beat behind)
+            box.animateTo(r, spring(dampingRatio = 1f, stiffness = 1400f, visibilityThreshold = Rect(0.5f, 0.5f, 0.5f, 0.5f)))
         }
     }
-    LaunchedEffect(state.holding > 0) { alpha.animateTo(if (state.holding > 0) 1f else 0f, tween(150)) }
+    // (a beat before it fades when nothing is chosen, so the remote passing from one button to the next never blinks it out)
+    LaunchedEffect(state.holding > 0) {
+        if (state.holding > 0) alpha.animateTo(1f, tween(120)) else { kotlinx.coroutines.delay(110); alpha.animateTo(0f, tween(150)) }
+    }
     return this
         .onGloballyPositioned { state.origin = it.positionInWindow() }
         .drawBehind {
@@ -109,7 +120,7 @@ fun Modifier.glideChild(scale: Float = 1.06f, corner: Float? = null): Modifier {
             if (on != focused) {
                 focused = on
                 g.holding += if (on) 1 else -1
-                if (on) report()
+                if (on) { g.moves++; report() }
             }
         }
 }

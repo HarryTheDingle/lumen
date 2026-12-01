@@ -69,7 +69,9 @@ fun Modifier.rises(on: Boolean?, delayMs: Int): Modifier {
     if (on == null) return this
     val a = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(420, if (on) delayMs else 0, easing = Dx.Ease), label = "rise")
     val up = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
-    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * up }
+    // (no layer of its own for the fade: a layer is the size of the row, and the chosen button and its pill, a little larger than
+    // the row, were clipped to a rectangle while the page came in)
+    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * up; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
 }
 
 /**
