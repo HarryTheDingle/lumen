@@ -255,6 +255,32 @@ class Engine(context: Context) {
      * every second and a half for a while). Settled and empty only when there's truly nothing watched: Lumen reads that
      * as a new profile and asks what they like
      */
+    /**
+     * The picks' rows without what this profile said Not Interested to (and what's been watched), whatever the server sent:
+     * its answer can be an older one (a partial new one falls back to the rows before), or made before the turn-down reached
+     * it, and the shows turned down kept coming back. Rows left empty go.
+     */
+    private fun withoutTurnedDown(rows: JSONArray): JSONArray {
+        val hidden = runCatching { JSONArray(core.value("hidden:${core.viewer}") ?: "[]") }.getOrDefault(JSONArray())
+        val out = HashSet<String>()
+        for (i in 0 until hidden.length()) hidden.optJSONObject(i)?.let { h ->
+            h.optString("id").takeIf { it.isNotEmpty() }?.let(out::add)
+            // (Lumen kept some as {key: "movie:tt…"})
+            h.optString("key").substringAfter(":", "").takeIf { it.startsWith("tt") }?.let(out::add)
+        }
+        out += core.watchedIds()
+        if (out.isEmpty()) return rows
+        val kept = JSONArray()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val items = row.optJSONArray("items") ?: continue
+            val left = JSONArray()
+            for (j in 0 until items.length()) items.optJSONObject(j)?.takeIf { it.optString("id") !in out }?.let(left::put)
+            if (left.length() > 0) kept.put(JSONObject(row.toString()).put("items", left))
+        }
+        return kept
+    }
+
     private fun picksAnswer(): JSONObject {
         val v = core.viewer
         val memo = picksMemo[v]
@@ -277,7 +303,7 @@ class Engine(context: Context) {
                 else JSONObject(memo!!.second.toString()).put("partial", true)
                 picksMemo[v] = now() to stored
                 if (v == core.viewer) {
-                    tell("picks", JSONObject().put("rows", stored.optJSONArray("rows") ?: JSONArray()).put("stale", stored.optBoolean("partial")))
+                    tell("picks", JSONObject().put("rows", withoutTurnedDown(stored.optJSONArray("rows") ?: JSONArray())).put("stale", stored.optBoolean("partial")))
                 }
                 android.util.Log.i("lumos-picks", "picks: ${answer.optJSONArray("rows")?.length() ?: 0} rows${if (answer.optBoolean("partial")) ", more to come" else ""}${if (answer.optBoolean("ai")) ", curated" else ""}")
             } catch (e: Exception) {
@@ -287,7 +313,7 @@ class Engine(context: Context) {
                 picksAsking.remove(v)
             }
         }
-        val current = JSONObject().put("rows", memo?.second?.optJSONArray("rows") ?: JSONArray()).put("stale", !fresh)
+        val current = JSONObject().put("rows", withoutTurnedDown(memo?.second?.optJSONArray("rows") ?: JSONArray())).put("stale", !fresh)
         tell("picks", current)
         return current
     }

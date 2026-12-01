@@ -304,7 +304,10 @@ export async function handlePicks(body, env, account, now) {
   const sig = all.slice(0, 24).map((s) => s.id).join(",") + `|${prefer || ""}|${Object.keys(data.watched || {}).length}|${hiddenOf(data).length}|${Object.values(data.myList || {}).filter((m) => m && m.on).length}|${Math.floor(now / 86400e3)}`;
   const cacheKey = `picks:${account}:${viewer}`;
   const kept = await metaGet(env, cacheKey);
-  if (kept && kept.sig === sig && !kept.partial && now - kept.at < KEEP_MS && !body.again) return { status: 200, body: { rows: kept.rows, ai: kept.ai, at: kept.at } };
+  // (never what they've turned down or watched, whichever rows are sent: older ones kept from before included)
+  const skipNow = skipOf(data);
+  const clean = (rs) => (rs || []).map((r) => ({ ...r, items: (r.items || []).filter((t) => !skipNow.has(t.id)) })).filter((r) => r.items.length);
+  if (kept && kept.sig === sig && !kept.partial && now - kept.at < KEEP_MS && !body.again) return { status: 200, body: { rows: clean(kept.rows), ai: kept.ai, at: kept.at } };
 
   const budget = { used: 0, max: BUDGET };
   const get = tmdb(env, budget);
@@ -327,6 +330,16 @@ export async function handlePicks(body, env, account, now) {
   const year = new Date(now).getFullYear();
   const today = new Date(now).toISOString().slice(0, 10);
 
+  // what they said Not Interested to teaches it too: not only is that title left out, what resembles it (its genres, its
+  // era) is put further down, the closer the more (the latest eight, a TMDB look-up each, kept)
+  const dislikes = [];
+  for (const h of hiddenOf(data).slice(0, 8)) {
+    if (budget.used > BUDGET - 6) break;
+    const f = await findByImdb(env, h.id, { language: "en-GB", budget });
+    if (f) dislikes.push({ genres: f.genres || [], year: f.year || 0 });
+  }
+  const unliked = (c) => dislikes.reduce((m, d) => Math.max(m, likeness(c, d)), 0);
+
   const cands = new Map();
   for (const s of seeds) {
     const recs = await recommendations(env, get, s.kind, s.tmdb, now);
@@ -339,7 +352,8 @@ export async function handlePicks(body, env, account, now) {
       cands.set(k, c);
     });
   }
-  let scored = [...cands.values()].map((c) => ({ ...c, score: score(c, prof, year) })).sort((a, b) => b.score - a.score).slice(0, 60);
+  // (a close likeness to something turned down costs up to 1.5: about as much as fitting their tastes is worth)
+  let scored = [...cands.values()].map((c) => ({ ...c, score: score(c, prof, year) - 1.5 * unliked(c) ** 2 })).sort((a, b) => b.score - a.score).slice(0, 60);
   const ids = await imdbIds(env, get, scored.map((c) => c.key));
   scored = scored.map((c) => ({ ...c, tt: ids.get(c.key) })).filter((c) => c.tt && !skip.has(c.tt) && !seeds.some((s) => s.id === c.tt));
 
@@ -408,7 +422,7 @@ export async function handlePicks(body, env, account, now) {
   const partial = budget.used >= BUDGET;
   // (a partial answer with fewer rows doesn't replace a whole one)
   if (!partial || !kept || (kept.rows || []).length <= rows.length) await metaPut(env, cacheKey, { sig, at: now, ai, rows, partial });
-  const shown = partial && kept && (kept.rows || []).length > rows.length ? kept.rows : rows;
+  const shown = clean(partial && kept && (kept.rows || []).length > rows.length ? kept.rows : rows);
   return { status: 200, body: { rows: shown, ai, at: now, used: budget.used, partial } };
 }
 
