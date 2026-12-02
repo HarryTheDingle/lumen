@@ -306,6 +306,8 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     LaunchedEffect(pendingSports) {
         val fixtureId = pendingSports ?: return@LaunchedEffect
         nav.sportsFixtureId = fixtureId.takeIf { it.isNotBlank() }
+        nav.sportsLinkTeam = com.notdxbi.dxbi.tv.Phone.pendingSportsTeam
+        com.notdxbi.dxbi.tv.Phone.pendingSportsTeam = null
         com.notdxbi.dxbi.tv.Phone.pendingSports.value = null
         nav.pages.clear()
         nav.leaving = false

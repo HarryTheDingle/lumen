@@ -40,6 +40,11 @@
         android:theme="@style/Theme.Dxbi">
 
         <!-- The home screen's Live Sports row, refreshed in the background (SportsRowJob.kt) -->
+        <!-- (a launcher's search asks Lumen for teams and matches: read-only, what the Sports page shows) -->
+        <provider
+            android:name="com.notdxbi.dxbi.tv.lumen.LumenSearchProvider"
+            android:authorities="${applicationId}.search"
+            android:exported="true" />
         <service
             android:name="com.notdxbi.dxbi.tv.lumen.SportsRowJob"
             android:exported="false"

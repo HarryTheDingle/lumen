@@ -92,6 +92,15 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             "sports" -> {
+                Phone.pendingSportsTeam = data.getQueryParameter("teamId")?.takeIf { it.isNotBlank() }?.let { id ->
+                    lumos.iptv.SavedSportsTeam(
+                        teamId = id,
+                        sport = data.getQueryParameter("sport").orEmpty(),
+                        league = data.getQueryParameter("league").orEmpty(),
+                        leagueName = data.getQueryParameter("leagueName").orEmpty(),
+                        name = data.getQueryParameter("teamName").orEmpty().ifBlank { id },
+                    )
+                }
                 Phone.pendingSports.value = segments.firstOrNull()?.takeIf { it.isNotBlank() }.orEmpty()
             }
             "search" -> {

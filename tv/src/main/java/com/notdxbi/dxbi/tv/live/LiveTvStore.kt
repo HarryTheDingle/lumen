@@ -491,6 +491,12 @@ class LiveTvStore(
         }
     }
 
+    /** One team's live and coming matches (a team you may not follow: a linked match's, from a launcher's search) */
+    suspend fun scheduleFor(team: SavedSportsTeam): lumos.iptv.TeamScheduleGroup? {
+        if (!engine.core.signedIn) return null
+        return runCatching { engine.savedTeamsSchedule(listOf(team)).firstOrNull() }.getOrNull()
+    }
+
     /** Searches UK Football and US pro sports teams via Lumos sync. */
     suspend fun searchSportsTeams(query: String): List<SavedSportsTeam> {
         val trimmed = query.trim()

@@ -20,6 +20,8 @@ object Phone {
 
     val pendingTitle = MutableStateFlow<Title?>(null)
     val pendingSports = MutableStateFlow<String?>(null)
+    /** A linked match's team when it isn't one you follow (from a launcher's search): where its match page finds it */
+    @Volatile var pendingSportsTeam: lumos.iptv.SavedSportsTeam? = null
     val pendingSearch = MutableStateFlow<String?>(null)
     /** With [pendingTitle] from a link: play it at once (a home screen's Play / Resume), and which episode */
     @Volatile var pendingTitlePlay = false

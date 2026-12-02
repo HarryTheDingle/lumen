@@ -825,6 +825,17 @@ fun SportsHomeView(
             matchFromLink = nav.fromOutside
             openMatch = found
         } else {
+            // (a team you don't follow, from a launcher's search: its own schedule has the match)
+            nav.sportsLinkTeam?.let { team ->
+                nav.sportsLinkTeam = null
+                val match = store.scheduleFor(team)?.let { g -> (g.live + g.upcoming + g.past).firstOrNull { it.id == id } }
+                if (match != null && nav.sportsFixtureId == id) {
+                    nav.sportsFixtureId = null
+                    matchFromLink = nav.fromOutside
+                    openMatch = match
+                    return@LaunchedEffect
+                }
+            }
             // (your teams' matches come from their schedules, which this page may not have fetched yet)
             if (schedules.isEmpty()) store.refreshSavedTeamSchedules()
             kotlinx.coroutines.delay(30_000)

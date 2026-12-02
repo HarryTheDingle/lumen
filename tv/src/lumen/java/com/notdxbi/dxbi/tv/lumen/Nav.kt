@@ -144,6 +144,8 @@ class Nav {
     var liveSection by mutableStateOf(com.notdxbi.dxbi.tv.lumen.live.LiveSection.TV_GUIDE)
     /** A match a link asked for (the home screen's Live Sports row): Sports opens its page once the fixtures have it */
     var sportsFixtureId by mutableStateOf<String?>(null)
+    /** The linked match's team, when it isn't one you follow */
+    var sportsLinkTeam: lumos.iptv.SavedSportsTeam? = null
 
     fun open(title: Title, play: Boolean = false) {
         pages += Page.Details(title, play)
