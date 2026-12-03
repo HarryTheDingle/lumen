@@ -4,7 +4,7 @@ A personal app for watching at home: Lumen's screens on a native engine, with no
 
 - `engine/`: Kotlin Multiplatform. Talks to addons over HTTP (manifest, catalogs, details, streams) and to TorBox directly
   (TorBox's own search plus cached-torrent playback). Builds for the JVM (tests, and Android TV next) and as
-  `LumosEngine.framework` for iPad, iPhone and Mac.
+  `LumosEngine.framework` (kept for later; the iPad and iPhone app is Lumen, in `archive/dxbi-stremio/ios`, not built from here).
 
 Build and test (JDK 17):
 
