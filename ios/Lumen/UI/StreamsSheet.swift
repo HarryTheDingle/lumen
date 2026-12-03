@@ -12,6 +12,8 @@ struct StreamsSheet: View {
     var onPlay: (StreamOption, Stremio.Target) -> Void
     /** What tapping a stream does (Download's list: download it) */
     var tapTarget: Stremio.Target = .player
+    /** The film or show (no streams: the free UK apps that have it) */
+    var title: TitleRef?
 
     private enum Sort: String, CaseIterable {
         case best = "Best Quality", seeds = "Most Seeds", largest = "Largest First", smallest = "Smallest First", addon = "Addon Order"
@@ -211,6 +213,7 @@ struct StreamsSheet: View {
             .padding(24)
         } else if all.isEmpty {
             ContentUnavailableView("No Streams", systemImage: "play.slash", description: Text("Your addons may not have this one yet."))
+            if let title { FreeUKApps(type: title.type, id: title.id, name: heading).padding(.horizontal, 4) }
         } else if shown.isEmpty {
             Text("Nothing matches those filters.").foregroundStyle(Dx.muted).padding()
         }

@@ -49,7 +49,8 @@ struct TitleView: View {
         return c
     }
 
-    var body: some View {
+    /** The page and its top bar (body adds what it watches and opens: one expression was too much for the compiler) */
+    private var page: some View {
         GeometryReader { g in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -93,8 +94,12 @@ struct TitleView: View {
                 if let link = shareLink { ShareLink(item: link) { Image(systemName: "square.and.arrow.up") } }
             }
         }
+    }
+
+    var body: some View {
+        page
         // the trailer: a moment after the page is ready (not on mobile data or Low Data Mode)
-        .task(id: "\(ref.id)-preview-\(title.trailer ?? "")-\(playTrailers.map(String.init) ?? "")") {
+        .task(id: previewKey) {
             guard title.trailer != nil, playTrailers == true, !NetworkStatus.shared.saving, !previewOn else { return }
             try? await Task.sleep(for: .seconds(1.5))
             if !Task.isCancelled { previewOn = true }
@@ -105,21 +110,8 @@ struct TitleView: View {
         .onChange(of: stremio.playback != nil) { _, playing in
             if playing { preview.setMuted(true); preview.pause() } else { preview.resume() }
         }
-        .sheet(isPresented: $streamsOpen) {
-            StreamsSheet(choices: current, heading: title.name, subheading: episodeLine) { option, target in
-                play(option, in: target)
-            }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $downloadsOpen) {
-            StreamsSheet(choices: current, heading: title.name, subheading: [episodeLine, "Choose a file to download"].compactMap { $0 }.joined(separator: " · "), tapTarget: .download) { option, target in
-                downloadsOpen = false
-                play(option, in: target)
-            }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
+        .sheet(isPresented: $streamsOpen) { streamsSheet }
+        .sheet(isPresented: $downloadsOpen) { downloadSheet }
         .sheet(isPresented: $reviewsOpen) { ReviewsView(title: title, reviews: reviews) }
         .sheet(isPresented: $ratingSheetOpen) {
             RatingSheet(titleName: title.name, userRating: $userRating) { score in
@@ -355,6 +347,28 @@ struct TitleView: View {
         }
         return d.resumeMs > 0 && d.resumeVideoId == ref.id ? "Resume" : "Play"
     }
+
+    /** Choose a Stream (with the free UK apps when no addon has it) */
+    private var streamsSheet: some View {
+        StreamsSheet(choices: current, heading: title.name, subheading: episodeLine, onPlay: { option, target in
+            play(option, in: target)
+        }, title: ref)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    /** Download: the same list, a tap downloads */
+    private var downloadSheet: some View {
+        StreamsSheet(choices: current, heading: title.name, subheading: [episodeLine, "Choose a file to download"].compactMap { $0 }.joined(separator: " · "), onPlay: { option, target in
+            downloadsOpen = false
+            play(option, in: target)
+        }, tapTarget: .download)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    /** The trailer's wait restarts when any of these change */
+    private var previewKey: String { "\(ref.id)-preview-\(title.trailer ?? "")-\(playTrailers.map(String.init) ?? "")" }
 
     private var episodeLine: String? {
         guard let d = details, let v = d.videos.first(where: { $0.id == d.videoId }), let s = v.season, let e = v.episode else { return nil }
