@@ -1,0 +1,15 @@
+{
+  "originHash" : "95d93a04a78062759eebe3d936478f2c9732b20054bfce0c7e3ede77a4109f7a",
+  "pins" : [
+    {
+      "identity" : "mpvkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/streamyfin/MPVKit.git",
+      "state" : {
+        "revision" : "09331943dddcd51f75f70cdca535a7bc29be4fcf",
+        "version" : "0.41.0-av5"
+      }
+    }
+  ],
+  "version" : 3
+}

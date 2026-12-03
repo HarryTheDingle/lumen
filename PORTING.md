@@ -146,3 +146,25 @@ App id com.harrythedingle.lumos.tv (code packages stay Lumen's so the copies are
   21 Nov, #N Today; one per card, flat dark tab centred at the top; left off where the row's name says it. Title pages use
   the same TMDB (UK-first) dates for whether a film is out. Top 10 numbers removed (Harry), ✓ moved to bottom right
 - Not done: Stremio per-episode watched marks (packed field); a real Lumen 3 release (waits for Harry)
+
+# Lumen 3 for iPhone and iPad (started 2026-12-03)
+
+Harry's answers (2026-12-03): Lumen 3 on iOS is the Lumos iOS app brought back (removed in 3ee55ba) under the Lumen
+name. It has every TV feature, uses Lumen 2 iOS's layout (archive/dxbi-stremio/ios) and the TV's branding.
+- Installs **beside** Lumen 2 (own bundle id) until it's ready, then takes its place
+- Layout: Lumen 2 iOS (tab bar, iPad sidebar, Liquid Glass sheets). Colours, logo, icon, player: the TV's (black,
+  white bars and progress, no red or cyan accents)
+- Sign in with Stremio, as the TV does (joins that Stremio account's Lumen account: same profiles, progress, My List)
+- Audio: English when the stream has it, else the original language; a track picked is remembered per show
+- Downloads: TorBox (cached) and Easynews links, whole seasons, watchable while downloading
+- Live TV and Sports: a later batch, after films and series
+
+## Batches
+1. Back as "Lumen 3": own bundle id, TV branding, Stremio sign-in, English-first audio with per-show memory; on the iPhone and iPad
+2. The engine calls the TV answers and iOS stubbed: taste, Home layout, picks, Ask AI, ratings, networks (speed match),
+   versions; profiles add/rename/remove; Settings and Customise Home
+3. What the TV builds itself (DiscoverFeed, Tmdb.kt): Related / More like this, trailers, cast and person pages, Top 10,
+   For You, Because you watched, Genius Browse, franchises, genres, streaming services, calendar, score marks
+4. Downloads, play in another app, picture in picture and AirPlay checked, problem reports
+5. Live TV and Sports
+6. Lumen 3 takes Lumen 2's place on the devices
