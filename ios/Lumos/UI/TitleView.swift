@@ -16,6 +16,8 @@ struct TitleView: View {
     @State private var streamsOpen = false
     @State private var season: Int?
     @State private var related: [Title] = []
+    /** The rest of a film's series (Harry Potter's other films), oldest first, with the series' name */
+    @State private var series: (name: String, films: [Title])?
     /** Download's More: every stream, to download one */
     @State private var downloadsOpen = false
     /** An anime's other seasons (Kitsu keeps each as a show of its own), shown together on each */
@@ -56,6 +58,7 @@ struct TitleView: View {
                         seasonsRow
                         if ref.type == "series" { episodes(width: g.size.width) }
                         trailers(width: g.size.width)
+                        seriesRow
                         relatedRow
                         extras(width: g.size.width)
                         about
@@ -141,6 +144,10 @@ struct TitleView: View {
         .task(id: ref.id) {
             guard ref.id.hasPrefix("kitsu:") else { return }
             seasons = await stremio.animeSeasons(ref.id)
+        }
+        .task(id: ref.id) {
+            guard ref.type == "movie" else { return }
+            series = await TmdbCollection.shared.series(of: ref.id)
         }
         .task(id: "\(ref.id)-related-\(details?.state == .ready)") {
             guard let d = details, d.state == .ready, related.isEmpty else { return }
@@ -590,6 +597,27 @@ struct TitleView: View {
                             if s.current { card } else {
                                 NavigationLink(value: Route.title(s.title.ref)) { card }.buttonStyle(.plain)
                             }
+                        }
+                    }
+                    .padding(.horizontal, Dx.gutter)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var seriesRow: some View {
+        if let series, ref.type == "movie" {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "More from \(series.name)")
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(series.films, id: \.id) { t in
+                            NavigationLink(value: Route.title(t.ref)) { PosterCard(title: t, width: Dx.poster).zoomSource(t.id) }
+                                .buttonStyle(.plain)
+                                .titleMenu(t)
                         }
                     }
                     .padding(.horizontal, Dx.gutter)

@@ -179,7 +179,7 @@ final class Page: NSObject {
             details = parse((try? await core.phone.open(type: type, id: id)) ?? "{}")
             tell("meta_details", details)
             if let stream = a.object("streamPath"), let video = stream.text("id") {
-                core.phone.loadStreams(type: type, videoId: video)
+                core.phone.loadStreams(type: type, videoId: video, again: false)
                 followStreams()
             }
         case "search":
