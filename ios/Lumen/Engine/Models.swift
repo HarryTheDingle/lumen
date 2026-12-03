@@ -87,9 +87,12 @@ struct Row: Identifiable {
     var discover: String?
     var state: Load
     var items: [Title]
+    /** Lumen's own lists say which is numbered (its Top 10) */
+    var numbered = false
     var id: String { key }
 
     init(_ o: JSON) {
+        numbered = o.bool("numbered")
         index = o.int("index")
         key = o.string("key")
         name = o.string("name")
@@ -100,7 +103,10 @@ struct Row: Identifiable {
         items = o.objects("items").map(Title.init)
     }
 
-    static func list(_ state: JSON?) -> [Row] { state?.objects("catalogs").map(Row.init).filter { Title.watchable.contains($0.type) } ?? [] }
+    static func list(_ state: JSON?) -> [Row] {
+        // (Lumen's own lists, "lumos:" keys, have no one type: films and shows together)
+        state?.objects("catalogs").map(Row.init).filter { $0.key.hasPrefix("lumos:") || Title.watchable.contains($0.type) } ?? []
+    }
 
     /** "Popular · Movies": Stremio names rows by catalog and type */
     var heading: String {

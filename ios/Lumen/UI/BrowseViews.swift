@@ -267,7 +267,9 @@ struct LibraryView: View {
         .screenBackground()
         .navigationTitle("Library")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink { CalendarView() } label: { Image(systemName: "calendar") }
+                    .accessibilityLabel("Calendar")
                 NavigationLink { DownloadsView() } label: { Image(systemName: "arrow.down.circle") }
                     .accessibilityLabel("Downloads")
             }

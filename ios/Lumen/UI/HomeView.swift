@@ -8,7 +8,6 @@ struct HomeView: View {
     @Environment(Stremio.self) private var stremio
     @State private var account = false
     @State private var party = false
-    @State private var kind: String?
     @State private var pastBillboard = false
 
     var body: some View {
@@ -25,26 +24,26 @@ struct HomeView: View {
                     } else {
                         Color.clear.frame(height: 90)
                     }
-                    kinds
-                    if !stremio.continueWatching.isEmpty && kind == nil {
+                    // The TV's Home, row for row: Continue Watching, Top 10, My List, Top Picks, New Episodes This
+                    // Week, what's new and trending, Genius Browse, Because you watched, then the rest of Lumen's lists
+                    if !stremio.continueWatching.isEmpty {
                         Shelf(title: "Continue Watching") {
                             ForEach(stremio.continueWatching) { item in
                                 ContinueTile(item: item, width: min(max(width * 0.68, 260), 360))
                             }
                         }
                     }
+                    listRows(topLists)
                     ForEach(Array(stremio.myList.enumerated()), id: \.offset) { _, row in
-                        if kind == nil, !row.items.isEmpty { titleRow(row.name, row.items, see: .library) }
+                        if !row.items.isEmpty { titleRow(row.name, row.items, see: .library) }
                     }
-                    if kind == nil {
-                        ForEach(stremio.picks.prefix(1), id: \.name) { row in titleRow(row.name, row.items) }
-                        // (nothing watched yet to recommend from: what they said they like, else popular in what they saved)
-                        if stremio.picks.isEmpty {
-                            if let first = stremio.tasteRows.first { titleRow(first.name, first.items) }
-                            else if let forYou = stremio.forYou { titleRow(forYou.name, forYou.items) }
-                        }
+                    ForEach(stremio.picks.prefix(1), id: \.name) { row in titleRow(row.name, row.items) }
+                    // (nothing watched yet to recommend from: what they said they like, else popular in what they saved)
+                    if stremio.picks.isEmpty {
+                        if let first = stremio.tasteRows.first { titleRow(first.name, first.items) }
+                        else if let forYou = stremio.forYou { titleRow(forYou.name, forYou.items) }
                     }
-                    if kind == nil, !stremio.airing.isEmpty {
+                    if !stremio.airing.isEmpty {
                         Shelf(title: "New Episodes This Week") {
                             ForEach(stremio.airing) { item in
                                 NavigationLink(value: Route.title(TitleRef(type: "series", id: item.id, name: item.name))) {
@@ -55,25 +54,16 @@ struct HomeView: View {
                             }
                         }
                     }
-                    if kind == nil { GeniusShelf() }
+                    listRows(leadLists)
+                    GeniusShelf()
                     // Because you watched …: on what this profile actually watched
-                    if kind == nil {
-                        ForEach(stremio.picks.dropFirst(), id: \.name) { row in titleRow(row.name, row.items) }
-                        if stremio.picks.isEmpty {
-                            ForEach(stremio.tasteRows.dropFirst(), id: \.name) { row in titleRow(row.name, row.items) }
-                        }
+                    ForEach(stremio.picks.dropFirst(), id: \.name) { row in titleRow(row.name, row.items) }
+                    if stremio.picks.isEmpty {
+                        ForEach(stremio.tasteRows.dropFirst(), id: \.name) { row in titleRow(row.name, row.items) }
                     }
-                    let rows = stremio.rows.filter { kind == nil || $0.type == kind }
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
-                        if row.state == .ready && !row.items.isEmpty {
-                            // Netflix's Top 10: the first row is numbered
-                            titleRow(row.heading, row.items, rank: i == 0, see: row.discover.map { .browse(link: $0, name: row.heading) })
-                        } else if row.state == .loading {
-                            loadingRow(row.heading)
-                        }
-                    }
+                    listRows(laterLists)
                     if stremio.rows.isEmpty && stremio.ready {
-                        ContentUnavailableView("Nothing to show yet", systemImage: "puzzlepiece.extension", description: Text("Install addons to fill Home: tap your picture, then Addons."))
+                        ContentUnavailableView("Nothing here yet", systemImage: "puzzlepiece.extension", description: Text("Add addons to your Stremio account to fill Home."))
                     }
                 }
                 .padding(.bottom, 40)
@@ -116,31 +106,37 @@ struct HomeView: View {
         .refreshable { stremio.refreshExtras() }
     }
 
-    /** Netflix's Movies · Series chips */
     /**
-     * The billboard leads with what they're watching: the show watched last first, then the rest of
-     * Continue Watching (five at most). Suggestions only when nothing's in progress.
-     */
-    /**
-     * What they're watching, taking turns with suggestions (Top Picks for You, then what's popular) that they
-     * aren't watching and haven't put in their Library: four of each at most
+     * The billboard, as the TV's: first what's new for them (a show they're watching with a new episode out), then
+     * suggestions, films and shows taken in turn: a title from each picks row in turn, then the first list's, leaving
+     * out what's in Continue Watching (the row just under) and what's been watched. Continue Watching only with nothing else.
      */
     private var billboardTitles: [Title] {
-        let watching = stremio.continueWatching.prefix(4).map { stremio.filledIn($0.title) }
-        var taken = Set(stremio.continueWatching.map(\.title.id))
-        for row in stremio.myList { for t in row.items { taken.insert(t.id) } }
-        var suggested: [Title] = []
-        for t in (stremio.picks.first?.items ?? []) + stremio.billboard where suggested.count < 4 {
-            guard !taken.contains(t.id), !stremio.isInLibrary(t), t.backdrop != nil else { continue }
-            taken.insert(t.id)
-            suggested.append(stremio.filledIn(t))
+        let watching = Set(stremio.continueWatching.map(\.title.id))
+        let fresh = stremio.continueWatching.filter { c in
+            c.title.type != "movie" && (c.newEpisodes > 0 || stremio.airing.contains { $0.id == c.id && $0.out })
         }
-        var out: [Title] = []
-        for i in 0..<max(watching.count, suggested.count) {
-            if i < watching.count { out.append(watching[i]) }
-            if i < suggested.count { out.append(suggested[i]) }
+        let newOnes = fresh.prefix(4).map { stremio.filledIn($0.title) }
+        var pool: [Title] = []
+        var seen = Set<String>()
+        let pickRows = stremio.picks.map(\.items)
+        for i in 0..<4 { for r in pickRows where i < r.count { pool.append(r[i]) } }
+        pool += stremio.billboard
+        pool = pool.filter { t in
+            guard !watching.contains(t.id), !stremio.isWatched(t), t.backdrop != nil, !seen.contains(t.id) else { return false }
+            seen.insert(t.id)
+            return true
         }
-        return out
+        let films = pool.filter { $0.type == "movie" }
+        let shows = pool.filter { $0.type != "movie" }
+        var mixed: [Title] = []
+        for i in 0..<max(films.count, shows.count) {
+            if i < films.count { mixed.append(films[i]) }
+            if i < shows.count { mixed.append(shows[i]) }
+        }
+        let lead = Set(newOnes.map(\.id))
+        let out = Array((newOnes + mixed.prefix(8).filter { !lead.contains($0.id) }.map { stremio.filledIn($0) }).prefix(10))
+        return out.isEmpty ? stremio.continueWatching.prefix(5).map { stremio.filledIn($0.title) } : out
     }
 
     /** Play on the billboard, for what's in progress: "Resume S2 E5", "Play S3 E1" (a new episode) */
@@ -157,31 +153,24 @@ struct HomeView: View {
         return labels
     }
 
-    private var kinds: some View {
-        let types = ["movie", "series", "anime"].filter { t in stremio.rows.contains { $0.type == t } }
-        return ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                ForEach(types.prefix(4), id: \.self) { t in
-                    let on = kind == t
-                    Button {
-                        withAnimation(.snappy) { kind = on ? nil : t }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(t == "movie" ? "Movies" : t == "series" ? "TV Shows" : typeName(t))
-                            if on { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 6)
-                    }
-                    .buttonStyle(.glass)
-                    .tint(on ? .white : nil)
-                }
+    /** Lumen's lists that sit just under Continue Watching, as on the TV */
+    private static let top: Set<String> = ["lumos:top10"]
+    /** …and the ones before Genius Browse: what's new and what everyone's watching */
+    private static let lead: Set<String> = ["lumos:new", "lumos:trendingFilms", "lumos:trendingSeries"]
+    private var topLists: [Row] { stremio.rows.filter { Self.top.contains($0.key) } }
+    private var leadLists: [Row] { stremio.rows.filter { Self.lead.contains($0.key) } }
+    private var laterLists: [Row] { stremio.rows.filter { !Self.top.contains($0.key) && !Self.lead.contains($0.key) } }
+
+    /** Lumen's lists (else the addons' catalogs): numbered where the list says so, else the first addon row, as Netflix's Top 10 */
+    @ViewBuilder private func listRows(_ rows: [Row]) -> some View {
+        let anyNumbered = stremio.rows.contains(where: \.numbered)
+        ForEach(rows) { row in
+            if row.state == .ready && !row.items.isEmpty {
+                titleRow(row.heading, row.items, rank: anyNumbered ? row.numbered : row.index == 0, see: row.discover.map { .browse(link: $0, name: row.heading) })
+            } else if row.state == .loading {
+                loadingRow(row.heading)
             }
-            .padding(.horizontal, Dx.gutter)
         }
-        .scrollIndicators(.hidden)
-        .opacity(types.count > 1 ? 1 : 0)
-        .frame(height: types.count > 1 ? nil : 0)
     }
 
     private func titleRow(_ name: String, _ items: [Title], rank: Bool = false, see: Route? = nil) -> some View {

@@ -78,9 +78,9 @@ struct StreamsSheet: View {
     private func pick(_ best: StreamOption) -> some View {
         Button { onPlay(best, tapTarget) } label: {
             HStack(spacing: 12) {
-                Image(systemName: "play.fill").font(.title2)
+                Image(systemName: tapTarget == .download ? "arrow.down.circle.fill" : "play.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(choices?.sameAsLastTime == true ? "Play · Same as Last Time" : "Play the Best Stream").font(.headline)
+                    Text(tapTarget == .download ? "Download the Best Stream" : choices?.sameAsLastTime == true ? "Play · Same as Last Time" : "Play the Best Stream").font(.headline)
                     Text([best.label, best.provider, best.sizeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote).opacity(0.7).lineLimit(1)
                     if !best.filename.isEmpty { Text(best.filename).font(.footnote).opacity(0.6).lineLimit(2) }

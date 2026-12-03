@@ -113,7 +113,7 @@ struct TitleView: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $downloadsOpen) {
-            StreamsSheet(choices: current, heading: title.name, subheading: "Choose a file to download", tapTarget: .download) { option, target in
+            StreamsSheet(choices: current, heading: title.name, subheading: [episodeLine, "Choose a file to download"].compactMap { $0 }.joined(separator: " · "), tapTarget: .download) { option, target in
                 downloadsOpen = false
                 play(option, in: target)
             }
@@ -714,6 +714,16 @@ struct TitleView: View {
         }
     }
 
+    /**
+     * The episode whose streams the sheets show. Another episode is opened afresh; the one already open keeps its
+     * streams (cleared, they never came back: the stream list's key hadn't changed, so nothing asked again)
+     */
+    private func showEpisode(_ id: String) {
+        guard id != details?.videoId else { return }
+        choices = nil
+        stremio.open(ref.type, ref.id, videoId: id)
+    }
+
     private func episodeButton(_ v: Video, width: CGFloat, d: Details) -> some View {
         Button { start(v.id) } label: {
             EpisodeCard(video: v, width: width, fallbackArt: title.backdrop, playing: v.id == nextVideo(d)?.id, blurUnwatched: blurUnwatched)
@@ -722,10 +732,16 @@ struct TitleView: View {
         .contextMenu {
             Button { start(v.id) } label: { Label("Play", systemImage: "play.fill") }
             Button {
-                choices = nil
-                stremio.open(ref.type, ref.id, videoId: v.id)
+                showEpisode(v.id)
                 streamsOpen = true
             } label: { Label("Choose a Stream", systemImage: "list.bullet") }
+            // (this episode's streams, with their sizes: tapping one downloads it)
+            if !v.upcoming {
+                Button {
+                    showEpisode(v.id)
+                    downloadsOpen = true
+                } label: { Label("Download", systemImage: "arrow.down.circle") }
+            }
             Divider()
             if v.watched {
                 Button { stremio.setWatched(video: v.id, false) } label: { Label("Mark as Unwatched", systemImage: "eye.slash") }

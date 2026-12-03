@@ -189,22 +189,6 @@ struct DiscoverView: View {
         async let releases = feed.digitalYear()
         async let films = feed.popular("movie")
         async let series = feed.popular("series")
-        let genres: [(String, String, String)] = [
-            ("movie", "Action", "Action Films"), ("series", "Crime", "Crime Series"), ("movie", "Comedy", "Comedy Films"),
-            ("movie", "Thriller", "Thrillers"), ("series", "Comedy", "Comedy Series"), ("movie", "Sci-Fi", "Sci-Fi Films"),
-            ("series", "Drama", "Drama Series"), ("movie", "Horror", "Horror Films"), ("movie", "Animation", "Animated Films"),
-            ("movie", "Documentary", "Documentaries"),
-        ]
-        var genreRows: [Row] = []
-        await withTaskGroup(of: (Int, [DiscoverFeed.Item]).self) { group in
-            for (i, g) in genres.enumerated() { group.addTask { (i, await DiscoverFeed.shared.popular(g.0, genre: g.1)) } }
-            var found: [(Int, [DiscoverFeed.Item])] = []
-            for await r in group { found.append(r) }
-            for (i, items) in found.sorted(by: { $0.0 < $1.0 }) where items.count >= 4 {
-                genreRows.append(Row(id: "genre-\(i)", title: genres[i].2, items: items.prefix(25).map(\.title)))
-            }
-        }
-
         let all = await releases
         let today = Calendar.current.startOfDay(for: Date())
         let out = all.filter { $0.date <= Date() }
@@ -215,21 +199,27 @@ struct DiscoverView: View {
         let dates = Dictionary(all.map { ($0.id, $0.date) }, uniquingKeysWith: { a, _ in a })
         Task { await feed.scheduleAlerts(library: stremio.library, releases: all) }
 
+        // As the TV's For You: Top Picks and Because you watched (without what's been watched), what they said they
+        // like while there's little watched to go on, then what's new and coming on digital, then what's popular
         var rows: [Row] = []
-        // what this profile watched most points to these (the plugin's recommender)
+        let watched = { (t: Title) in stremio.isWatched(t) }
         for (i, pick) in stremio.picks.enumerated() {
-            rows.append(Row(id: "pick-\(i)", title: pick.name, items: pick.items))
+            var seen = Set<String>()
+            let items = pick.items.filter { !watched($0) && seen.insert($0.id).inserted }
+            if !items.isEmpty { rows.append(Row(id: "pick-\(i)", title: pick.name, items: items)) }
+        }
+        if rows.count < 2 {
+            for (i, t) in stremio.tasteRows.prefix(2).enumerated() where !t.items.isEmpty {
+                rows.append(Row(id: "taste-\(i)", title: t.name, items: t.items.filter { !watched($0) }))
+            }
         }
         if !mine.isEmpty { rows.append(Row(id: "mine", title: "From Your Library: Out on Digital", items: mine.map(\.title), dates: dates)) }
-        if !recent.isEmpty { rows.append(Row(id: "digital", title: "New on Digital", items: recent.prefix(30).map(\.title), dates: dates)) }
-        if !coming.isEmpty { rows.append(Row(id: "coming", title: "Coming to Digital", items: coming.prefix(25).map(\.title), dates: dates)) }
-        let f = await films, s = await series
+        let fresh = recent.filter { !watched($0.title) }
+        if !fresh.isEmpty { rows.append(Row(id: "digital", title: "New on Digital", items: fresh.prefix(30).map(\.title), dates: dates)) }
+        if !coming.isEmpty { rows.append(Row(id: "coming", title: "Coming Soon to Digital", items: coming.prefix(25).map(\.title), dates: dates)) }
+        let f = await films.filter { !watched($0.title) }, s = await series.filter { !watched($0.title) }
         if !f.isEmpty { rows.append(Row(id: "films", title: "Popular Films", items: f.prefix(25).map(\.title))) }
         if !s.isEmpty { rows.append(Row(id: "series", title: "Popular Series", items: s.prefix(25).map(\.title))) }
-        rows += genreRows
-        if out.count > recent.count {
-            rows.append(Row(id: "year", title: "Out on Digital This Year", items: out.prefix(60).map(\.title), dates: dates))
-        }
         return rows
     }
 
