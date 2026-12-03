@@ -210,6 +210,9 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     var wantPlay by remember { mutableStateOf(autoPlay) }
     var season by remember { mutableStateOf<Int?>(null) }
     var related by remember { mutableStateOf<List<Title>>(emptyList()) }
+    /** The rest of a film's series (Harry Potter's other films), oldest first, with the series' name; null for anything else */
+    var series by remember(ref.id) { mutableStateOf<Pair<String, List<Title>>?>(null) }
+    LaunchedEffect(ref.id) { if (ref.type == "movie") series = Tmdb.collection(imdbId(ref.id) ?: return@LaunchedEffect) }
     /** An anime's other seasons (Kitsu keeps each as its own show); empty for anything else, or one season */
     var animeSeasons by remember(ref.id) { mutableStateOf<List<AnimeSeason>>(emptyList()) }
     LaunchedEffect(ref.id) { if (ref.id.startsWith("kitsu:")) animeSeasons = stremio.animeSeasons(ref.id) }
@@ -384,6 +387,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     val hasSeasons = animeSeasons.size >= 2
     val shelves = buildList {
         if (trailerList.isNotEmpty()) add("trailers")
+        if (series != null) add("series")
         if (related.isNotEmpty()) add("related")
         if (d != null && (d.cast.isNotEmpty() || d.directors.isNotEmpty())) add("cast")
         if (title.description != null || title.genres.isNotEmpty()) add("about")
@@ -395,7 +399,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
         addAll(shelves)
     }
     val entries = remember {
-        mapOf("header" to playFocus, "seasons" to seasonsFocus, "episodes" to episodeFocus, "trailers" to FocusRequester(), "related" to FocusRequester(), "cast" to FocusRequester(), "about" to FocusRequester())
+        mapOf("header" to playFocus, "seasons" to seasonsFocus, "episodes" to episodeFocus, "trailers" to FocusRequester(), "series" to FocusRequester(), "related" to FocusRequester(), "cast" to FocusRequester(), "about" to FocusRequester())
     }
     var currentStop by remember { mutableStateOf("header") }
     // (counts each arrival at the episodes: the row goes to the episode the show is on before the remote lands there)
@@ -685,6 +689,9 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                                             }
                                         }
                                     }
+                                    "series" -> series?.let { (name, films) -> Shelf("More from $name", centre = false, entry = entries.getValue(id)) {
+                                        items(films, key = { it.id }) { t -> PreviewPosterCard(t, onClick = { nav.open(t) }) }
+                                    } }
                                     "related" -> Shelf("Related", centre = false, entry = entries.getValue(id)) {
                                         items(related, key = { it.id }) { t -> PreviewPosterCard(t, onClick = { nav.open(t) }) }
                                     }

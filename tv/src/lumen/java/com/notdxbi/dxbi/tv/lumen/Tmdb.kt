@@ -434,6 +434,38 @@ object Tmdb {
             .put("shows", arr(titles.filter { it.optString("type") != "movie" }))
     }
 
+    private val collections = ConcurrentHashMap<String, Pair<String, List<Title>>>()
+
+    /**
+     * The rest of a film's series as TMDB keeps it ("Harry Potter Collection"): its name and every film in it, oldest
+     * first, each with its IMDb id and poster, the film asked about left out. null when it belongs to none (or no key)
+     */
+    suspend fun collection(imdb: String): Pair<String, List<Title>>? {
+        collections[imdb]?.let { c -> return c.takeIf { it.second.size >= 2 }?.let { it.first to it.second.filter { t -> t.id != imdb } } }
+        val (k, id) = find(imdb, "movie") ?: return null
+        if (k != "movie") return null
+        val cid = get("/movie/$id")?.optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
+        // (a film of no series is remembered too, so the page doesn't ask again)
+        val c = cid?.let { get("/collection/$it") } ?: run { collections[imdb] = "" to emptyList(); return null }
+        val parts = c.optJSONArray("parts").objects()
+            .filter { it.str("release_date") != null && it.str("poster_path") != null }
+            .sortedBy { it.str("release_date") }
+        val titles = coroutineScope {
+            parts.map { o ->
+                async {
+                    val tt = get("/movie/${o.optInt("id")}/external_ids")?.str("imdb_id")?.takeIf { it.startsWith("tt") } ?: return@async null
+                    Title(id = tt, type = "movie", name = o.str("title") ?: return@async null, poster = face(o.str("poster_path")), year = o.str("release_date")?.take(4))
+                }
+            }.awaitAll().filterNotNull()
+        }
+        val name = (c.str("name") ?: "the series").removeSuffix(" Collection").removeSuffix(" - Collection").trim()
+        val out = name to titles
+        // (kept with the film itself in, so another film of the same series answers from it)
+        titles.forEach { collections[it.id] = out }
+        collections[imdb] = out
+        return out.takeIf { titles.size >= 2 }?.let { name to titles.filter { t -> t.id != imdb } }
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Onboarding's picks
 
