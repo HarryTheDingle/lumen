@@ -162,6 +162,10 @@ class Lumos(syncServer: String) {
     @Throws(Exception::class)
     suspend fun ask(viewer: String, prompt: String): String = sync.ask(viewer, prompt)
 
+    /** A title's review scores, from the sync server (see [Sync.scores]) */
+    @Throws(Exception::class)
+    suspend fun scores(id: String, type: String): String = sync.scores(id, type)
+
     /** Sends a problem report (see [Sync.sendLogs]); its reference */
     @Throws(Exception::class)
     suspend fun sendLogs(gz: String, device: String, version: String, note: String?, crash: Boolean): String = sync.sendLogs(gz, device, version, note, crash)

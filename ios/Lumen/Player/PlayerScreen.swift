@@ -191,10 +191,12 @@ struct PlayerScreen: View {
             LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .clear, location: 0.3), .init(color: .clear, location: 0.6), .init(color: .black.opacity(0.75), location: 1)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
+            // Centred on the whole screen, like the picture, not between the bars (the bottom bar is taller).
+            centre
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
             VStack(spacing: 0) {
                 topBar
-                Spacer()
-                centre
                 Spacer()
                 bottomBar
             }

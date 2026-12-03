@@ -96,7 +96,8 @@ struct SearchView: View {
         .contentMargins(.bottom, 30, for: .scrollContent)
         .screenBackground()
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Films, shows, people")
+        // (under the title, always there: left to the tab bar, the field never came up and there was nowhere to type)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Films, shows, people")
         .onSubmit(of: .search, run)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

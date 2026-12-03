@@ -64,6 +64,7 @@ final class Page: NSObject {
         if let token = Keychain.get("token"), let account = Keychain.get("account") { core.useSession(token: token, account: account) }
         core.useStremio(authKey: Keychain.get("stremio"))
         configure()
+        applySettings()
         Task { @MainActor in
             self.onReady?()
             await self.syncNow()
@@ -121,7 +122,51 @@ final class Page: NSObject {
         if let board = try? await core.phone.board() { lastBoard = parse(board); tell("board", lastBoard) }
     }
 
-    private var ctx: JSON { ["signedIn": core.signedIn, "user": ["email": "Lumen"] as JSON, "settings": [String: Any]()] }
+    private var ctx: JSON { ["signedIn": core.signedIn, "user": ["email": "Lumen"] as JSON, "settings": UserDefaults.standard.dictionary(forKey: "profileSettings") ?? [:]] }
+
+    /** Lumen settings → Playback, handed to the engine's stream pick (the TV's applySettings) */
+    func applySettings() {
+        core.justPressPlay = LumenSettings.on("quickPlay")
+        core.qualityCap = Int32(LumenSettings.text("quickPlayQuality")) ?? 0
+        core.matchSpeed = LumenSettings.on("quickPlaySpeed")
+        core.preferImax = LumenSettings.on("preferImax")
+        core.preferredAddon = LumenSettings.text("quickPlayAddon")
+        core.fallbackAsk = LumenSettings.text("quickPlayFallback") == "ask"
+    }
+
+    /** Signed out: this account's own things go too (its Stremio key and addon links), and the welcome comes back */
+    private func signOut() {
+        for key in ["token", "account", "stremio"] { Keychain.set(key, nil) }
+        UserDefaults.standard.removeObject(forKey: "addons")
+        try? FileManager.default.removeItem(at: stateFile)
+        picksMemo.removeAll()
+        lastBoard = nil
+        core.signOut()
+        core.useStremio(authKey: nil)
+        configure()
+        tell("ctx", ctx)
+    }
+
+    /** A problem report: the newest part of Lumen's log, gzipped, to the sync server. Its reference, or nil */
+    private func sendReport(_ note: String) async -> String? {
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("lumen-log.txt")
+        var text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        // (secrets out: stream links and keys)
+        text = text.replacingOccurrences(of: #"https?://\S+"#, with: "<link>", options: .regularExpression)
+        guard core.signedIn, let gz = Gzip.base64(String(text.suffix(300_000))) else { return nil }
+        return try? await core.sendLogs(gz: gz, device: "Apple \(Self.model)", version: Self.version, note: note.isEmpty ? nil : note, crash: false)
+    }
+
+    /** Discover's catalog browser: the last page shown, for the next */
+    private var lastDiscover: JSON?
+
+    private func loadDiscover(_ request: JSON, skip: Int, previous: [JSON]) async {
+        if previous.isEmpty { tell("discover", ["request": request, "state": "Loading", "items": [Any]()]) }
+        let urls = [Self.cinemeta] + addons.filter { !$0.isEmpty && !$0.contains("v3-cinemeta") }
+        let answer = await Extras.discover(request: request, addons: urls, skip: skip, items: previous)
+        lastDiscover = answer
+        tell("discover", answer)
+    }
 
     // MARK: - The page's interface
 
@@ -157,8 +202,31 @@ final class Page: NSObject {
         case "play":
             play(link: args.string("link"))
         case "dx":
-            return await dx(args.string("method"), (args["args"] as? [Any]) ?? [])
-        case "settings": return [Any]()
+            let method = args.string("method")
+            if method == "phone.party.start" || method == "phone.party.join" { throw Failure(message: "Watch Party isn't in Lumen 3 yet.") }
+            if method == "report.send" {
+                guard let code = await sendReport(((args["args"] as? [Any])?.first as? String) ?? "") else { throw Failure(message: "The report couldn't be sent. Check you're online and signed in.") }
+                return code
+            }
+            return await dx(method, (args["args"] as? [Any]) ?? [])
+        case "settings": return LumenSettings.list(addons: (try? await core.phone.addonNames()) ?? [])
+        case "saveSetting":
+            LumenSettings.save(args.string("key"), args["value"])
+            applySettings()
+        case "updateSettings":
+            // (Stremio's profile settings the screens still show: audio and subtitle languages)
+            var kept = UserDefaults.standard.dictionary(forKey: "profileSettings") ?? [:]
+            for (k, v) in args.object("changes") ?? [:] { kept[k] = v }
+            UserDefaults.standard.set(kept, forKey: "profileSettings")
+            tell("ctx", ctx)
+        case "signOut": signOut()
+        case "dispatch":
+            // (a catalog's next page; the Library has no pages here)
+            if args.string("field") == "discover", let last = lastDiscover, last.bool("nextPage"), let request = last.object("request") {
+                await loadDiscover(request, skip: last.int("skip"), previous: last.objects("items"))
+            }
+        // (Stremio's page's own: nothing to do without it)
+        case "go", "loadRange", "signIn": break
         default: break
         }
         return nil
@@ -191,7 +259,7 @@ final class Page: NSObject {
         case "installed_addons":
             tell("installed_addons", ["items": addons.map { ["transportUrl": $0, "id": $0, "name": URL(string: $0)?.host() ?? $0, "installed": true] as JSON }])
         case "discover":
-            tell("discover", ["state": "Err", "items": [Any]()])
+            if let request = a.object("request") { await loadDiscover(request, skip: 0, previous: []) }
         default: break
         }
         return nil
@@ -297,8 +365,40 @@ final class Page: NSObject {
             let v = text(args, 0)
             core.phone.chooseVersion(edition: v.isEmpty ? nil : v)
             return true
-        case "phone.airing", "phone.related", "phone.animeSeasons", "phone.calendar": return [Any]()
-        case "phone.describe": return JSON()
+        // Lumen 2's plugin extras, ported (Extras.swift): TMDB, Cinemeta, Kitsu and Wikipedia
+        case "phone.cast":
+            return await Extras.cast(text(args, 0), text(args, 1), names: (args.count > 2 ? args[2] as? [Any] : nil) ?? [])
+        case "phone.person": return await Extras.person(id: text(args, 0), name: text(args, 1))
+        case "phone.filmmaker": return await Extras.filmmaker(id: text(args, 0), name: text(args, 1))
+        case "phone.franchise":
+            return await Extras.franchise(id: text(args, 0), seeds: (args.count > 1 ? args[1] as? [Any] : nil)?.compactMap { $0 as? String } ?? [])
+        case "phone.connections": return await Extras.connections((args.first as? [Any])?.compactMap { $0 as? String } ?? [])
+        case "phone.faces": return await Extras.faces(args.first as? [Any] ?? [])
+        case "phone.related":
+            return await Extras.related(text(args, 0), text(args, 1), genres: (args.count > 2 ? args[2] as? [Any] : nil)?.compactMap { $0 as? String } ?? [])
+        case "phone.describe": return await Extras.describe(args.first as? [Any] ?? [])
+        case "phone.reviews":
+            let type = text(args, 0), id = text(args, 1)
+            let scores = core.signedIn && id.hasPrefix("tt") ? (try? await core.scores(id: id, type: type)).flatMap(parse) : nil
+            return await Extras.reviews(type, id, scores: scores)
+        case "phone.animeSeasons": return await Extras.animeSeasons(text(args, 0))
+        case "phone.airing":
+            let cw = parse(core.phone.continueWatching())?.objects("items") ?? []
+            return await Extras.airing(myListTitles() + cw)
+        case "phone.calendar": return [Any]()
+        case "phone.christmas": return await Extras.christmas()
+        // (Top Picks and Because you watched come from the sync server now: phone.picks)
+        case "phone.forYou": return ["items": [Any]()] as JSON
+        // (Watch stats aren't kept by Lumen 3: the screen says they're off)
+        case "phone.stats": return nil
+        case "phone.shuffle": return true
+        case "phone.realPicture": return false
+        // (an account's own things are on the sync server, not this phone: nothing to carry between accounts)
+        case "phone.accountData": return JSON()
+        case "phone.useAccountData": return true
+        case "phone.party.state": return nil
+        case "phone.party.leave", "phone.party.say": return nil
+        case "report.send": return await sendReport(text(args, 0))
         case "phone.streams": return parse(core.phone.streams())
         case "phone.play":
             guard let index = args.first as? Int ?? (args.first as? NSNumber)?.intValue else { return nil }

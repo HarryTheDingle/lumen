@@ -826,6 +826,8 @@ final class Stremio {
     func discoverStart() {
         guard discover?.request == nil else { return }
         if let link = allRows.first(where: { $0.type == "movie" })?.discover ?? allRows.first?.discover { discover(link: link) }
+        // (Lumen 3's Home is its own lists, with no catalog behind them: Cinemeta's Popular films)
+        else { discover(base: Page.cinemeta, type: "movie", catalog: "top") }
     }
 
     func loadLibrary(_ type: String? = nil) {
