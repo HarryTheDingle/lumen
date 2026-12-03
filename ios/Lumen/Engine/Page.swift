@@ -218,19 +218,87 @@ final class Page: NSObject {
         case "viewers.select":
             core.chooseProfile(id: args.first as? String ?? "")
             save()
+            tell("viewers", parse(core.phone.viewers()))
             tell("continue_watching_preview", parse(core.phone.continueWatching()))
+            _ = picksAnswer()
+            // (Home's cards carry My List and watched marks: made again for this profile)
+            Task { if let board = try? await core.phone.board() { lastBoard = parse(board); tell("board", lastBoard) } }
         case "phone.marks":
             return ["library": myListTitles().map { $0.string("id") }, "watched": Array(core.watchedIds())] as JSON
         case "phone.myList":
             let items = myListTitles()
             return items.isEmpty ? [Any]() : [["name": "My List", "items": items] as JSON]
-        case "phone.picks": return ["rows": [Any](), "stale": false] as JSON
+        // Profiles, synced (the TV's viewers.*)
+        case "viewers.add":
+            _ = core.addProfile(name: text(args, 0), colour: text(args, 1), now: Self.now)
+            tell("viewers", parse(core.phone.viewers())); await changed()
+        case "viewers.rename":
+            core.renameProfile(id: text(args, 0), name: text(args, 1), now: Self.now)
+            tell("viewers", parse(core.phone.viewers())); await changed()
+        case "viewers.recolour":
+            core.recolourProfile(id: text(args, 0), colour: text(args, 1), now: Self.now)
+            tell("viewers", parse(core.phone.viewers())); await changed()
+        case "viewers.remove":
+            core.removeProfile(id: text(args, 0), now: Self.now)
+            tell("viewers", parse(core.phone.viewers())); await changed()
+        // Taste, Home's layout and ratings: synced values, per profile, as on the TV
+        case "phone.taste": return core.value(key: "taste:" + text(args, 0)).flatMap(parse)
+        case "phone.setTaste":
+            if args.count > 1, let t = args[1] as? JSON { core.setValue(key: "taste:" + text(args, 0), jsonText: Json.encode(t), now: Self.now); await changed() }
+        case "phone.layout": return core.value(key: "homeLayout:" + core.viewer).flatMap(parse)
+        case "homeLayout.save":
+            if let l = args.first as? JSON { core.setValue(key: "homeLayout:" + core.viewer, jsonText: Json.encode(l), now: Self.now); await changed() }
+        case "phone.ratings": return core.value(key: "ratings:" + core.viewer).flatMap(parse) ?? JSON()
+        case "phone.rating":
+            let r = core.value(key: "ratings:" + core.viewer).flatMap(parse)?[text(args, 0)]
+            return ((r as? NSNumber)?.intValue).flatMap { (1...10).contains($0) ? $0 : nil }
+        case "phone.setRating":
+            let id = text(args, 0)
+            let score = number(args, 1).map(Int.init) ?? 0
+            guard !id.isEmpty else { return nil }
+            var map = core.value(key: "ratings:" + core.viewer).flatMap(parse) ?? JSON()
+            if (1...10).contains(score) { map[id] = score } else { map[id] = nil }
+            core.setValue(key: "ratings:" + core.viewer, jsonText: Json.encode(map), now: Self.now)
+            picksMemo[core.viewer] = nil
+            _ = picksAnswer()
+            await changed()
+        // Top Picks from the sync server, as the TV's picksAnswer
+        case "phone.picks": return picksAnswer()
+        case "phone.aiSearch":
+            let q = text(args, 0).trimmingCharacters(in: .whitespaces)
+            if q.count < 3 { return [Any]() }
+            guard core.signedIn, let answer = try? await core.ask(viewer: core.viewer, prompt: q) else { return nil }
+            return parse(answer)?["titles"] as? [Any]
         case "phone.billboard":
-            // (Lumen's billboard came from its picks: until they're ported, the first row's titles with art)
+            // (Lumen's billboard came from its picks: until they're ported, the first row's titles with art,
+            // with My List and watched marks for whoever's watching now)
             let first = lastBoard?.objects("catalogs").first { !$0.objects("items").isEmpty }
-            return Array((first?.objects("items") ?? []).prefix(8))
-        case "phone.airing", "phone.related", "phone.networks", "phone.animeSeasons": return [Any]()
-        case "phone.describe", "phone.ratings": return JSON()
+            let watched = core.watchedIds()
+            return (first?.objects("items") ?? []).prefix(8).map { t -> JSON in
+                var t = t
+                t["inLibrary"] = core.inMyList(id: t.string("id"))
+                t["watched"] = watched.contains(t.string("id"))
+                return t
+            }
+        // Match my internet speed: the networks the engine has learnt
+        case "phone.networks": return Json.decode((try? await core.phone.networks()) ?? "[]") ?? [Any]()
+        case "phone.networkSample":
+            if let mbps = number(args, 0) { core.phone.networkSample(mbps: mbps) }
+            return true
+        case "phone.setNetwork":
+            let c = (args.count > 1 ? args[1] as? JSON : nil) ?? JSON()
+            core.phone.setNetwork(id: text(args, 0), name: c["name"] as? String, cap: Int32((c["cap"] as? NSNumber)?.intValue ?? -1), relearn: c.bool("relearn"))
+            save(); return true
+        case "phone.forgetNetwork":
+            core.phone.forgetNetwork(id: text(args, 0)); save(); return true
+        // A film's editions (Theatrical, Director's Cut…)
+        case "phone.versions": return Json.decode(core.phone.versions()) ?? [Any]()
+        case "phone.chooseVersion":
+            let v = text(args, 0)
+            core.phone.chooseVersion(edition: v.isEmpty ? nil : v)
+            return true
+        case "phone.airing", "phone.related", "phone.animeSeasons", "phone.calendar": return [Any]()
+        case "phone.describe": return JSON()
         case "phone.streams": return parse(core.phone.streams())
         case "phone.play":
             guard let index = args.first as? Int ?? (args.first as? NSNumber)?.intValue else { return nil }
@@ -255,6 +323,70 @@ final class Page: NSObject {
         default: return nil
         }
         return nil
+    }
+
+    private func text(_ args: [Any], _ i: Int) -> String { args.count > i ? (args[i] as? String ?? "") : "" }
+
+    // MARK: - Top Picks (the TV's picksAnswer)
+
+    /** Each profile's last picks from the sync server, and when they came */
+    private var picksMemo: [String: (at: Int64, answer: JSON)] = [:]
+    private var picksAsking: Set<String> = []
+    private var picksFailed: Int64 = 0
+
+    /**
+     * The picks for whoever's watching: the last ones at once (stale when older than half an hour, or partial), and
+     * fresh ones asked for meanwhile, told as "picks" when they come. A profile with no history gets none, said as
+     * not stale, so Home offers the taste screens; one with history waits for the server (stale), as the TV does.
+     */
+    private func picksAnswer() -> JSON {
+        let v = core.viewer
+        let memo = picksMemo[v]
+        let hasRatings = !(core.value(key: "ratings:" + v).flatMap(parse) ?? [:]).isEmpty
+        let history = !core.watchedIds().isEmpty || !core.continueWatching().isEmpty || core.value(key: "taste:" + v) != nil || hasRatings
+        if !history && memo == nil {
+            let empty: JSON = ["rows": [Any](), "stale": false]
+            tell("picks", empty)
+            return empty
+        }
+        let fresh = memo.map { Self.now - $0.at < 30 * 60_000 && !$0.answer.bool("partial") } ?? false
+        let resting = Self.now - picksFailed < 5 * 60_000
+        if !fresh && !resting && core.signedIn && !picksAsking.contains(v) {
+            picksAsking.insert(v)
+            Task {
+                defer { picksAsking.remove(v) }
+                do {
+                    guard let answer = parse(try await core.picks(viewer: v)) else { throw URLError(.cannotParseResponse) }
+                    // (a partial answer with fewer rows doesn't replace a whole one)
+                    let had = memo?.answer.objects("rows").count ?? 0
+                    var stored = answer
+                    if answer.bool("partial") && answer.objects("rows").count < had, var kept = memo?.answer { kept["partial"] = true; stored = kept }
+                    picksMemo[v] = (Self.now, stored)
+                    if v == core.viewer { tell("picks", ["rows": withoutTurnedDown(stored.objects("rows")), "stale": stored.bool("partial")]) }
+                } catch {
+                    picksFailed = Self.now
+                }
+            }
+        }
+        let current: JSON = ["rows": withoutTurnedDown(memo?.answer.objects("rows") ?? []), "stale": !fresh]
+        tell("picks", current)
+        return current
+    }
+
+    /** Picks without what this profile turned down (Not for Me, hidden) or has watched */
+    private func withoutTurnedDown(_ rows: [JSON]) -> [JSON] {
+        var out = Set(core.watchedIds())
+        for h in (core.value(key: "hidden:" + core.viewer).flatMap { Json.decode($0) as? [Any] } ?? []).compactMap({ $0 as? JSON }) {
+            if let id = h["id"] as? String, !id.isEmpty { out.insert(id) }
+            // (Lumen kept some as {key: "movie:tt…"})
+            if let key = h["key"] as? String, let tt = key.split(separator: ":", maxSplits: 1).last, tt.hasPrefix("tt") { out.insert(String(tt)) }
+        }
+        if out.isEmpty { return rows }
+        return rows.compactMap { row in
+            let left = row.objects("items").filter { !out.contains($0.string("id")) }
+            guard !left.isEmpty else { return nil }
+            var r = row; r["items"] = left; return r
+        }
     }
 
     private func number(_ args: [Any], _ i: Int) -> Double? {
