@@ -21,6 +21,9 @@ struct TVView: View {
                     ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                // (an iPad's is a short bar in the middle, not right across)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Dx.gutter)
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                     TVSearchResults(query: query)
@@ -266,6 +269,7 @@ private struct ChannelGroup: View {
 // MARK: - Guide
 
 private struct TVGuide: View {
+    @Environment(\.horizontalSizeClass) private var width
     @State private var live = LiveTV.shared
     /** The time chosen along the top: nil is now */
     @State private var at: Date?
@@ -315,6 +319,21 @@ private struct TVGuide: View {
         }
     }
 
+    /** A programme after this one (iPad): its time and title, tapped for more */
+    private func later(_ row: GuideRow, _ p: Programme) -> some View {
+        Button { shown = (row, p) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p.title).font(.subheadline).foregroundStyle(Dx.muted).lineLimit(1)
+                Text(p.times).font(.caption).foregroundStyle(Dx.faint)
+            }
+            .frame(width: 220, alignment: .leading)
+            .padding(.leading, 12)
+            .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.12)).frame(width: 1) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
     private func day(_ t: Date) -> String {
         Calendar.current.isDateInToday(t) ? "" : Calendar.current.isDateInTomorrow(t) ? "Tomorrow " : t.formatted(.dateTime.weekday(.abbreviated)) + " "
     }
@@ -349,7 +368,13 @@ private struct TVGuide: View {
                             if onNow { LiveProgress(value: p.progress()).frame(width: 60) }
                         }
                     }
-                    if let next { Text("Then \(next.title)").font(.caption).foregroundStyle(Dx.faint).lineLimit(1) }
+                    if let next, width != .regular { Text("Then \(next.title)").font(.caption).foregroundStyle(Dx.faint).lineLimit(1) }
+                }
+                .frame(maxWidth: width == .regular ? 320 : .infinity, alignment: .leading)
+                // An iPad's width: what's on after, side by side, like a TV guide
+                if width == .regular, let next {
+                    later(row, next)
+                    if let then = row.after(next) { later(row, then) }
                 }
                 Spacer(minLength: 0)
                 if row.channelId == nil {
