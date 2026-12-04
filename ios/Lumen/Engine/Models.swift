@@ -338,6 +338,13 @@ extension StreamOption {
     }
 }
 
+extension StreamOption {
+    /** Download's [name] size, or the nearest there is (High: the biggest offered; else the smallest) */
+    static func downloadSize(_ name: String, in sizes: [(name: String, option: StreamOption)]) -> StreamOption? {
+        sizes.first { $0.name == name }?.option ?? (name == "High" ? sizes.last?.option : sizes.first?.option)
+    }
+}
+
 /** Streams offered in the player, under what they change (lower resolution, lighter, HDR…) */
 struct StreamGroup: Identifiable {
     var title: String

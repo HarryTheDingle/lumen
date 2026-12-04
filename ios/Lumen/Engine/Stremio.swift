@@ -654,6 +654,55 @@ final class Stremio {
         }
     }
 
+    // MARK: - Downloading episodes
+
+    /** Episodes being downloaded one after another (each one's streams are found first): how far it's got, else nil */
+    var episodeQueue: (done: Int, total: Int)?
+    @ObservationIgnored private var episodeQueueTask: Task<Void, Never>?
+
+    /**
+     * Downloads [ids] (episodes of the open series), one at a time: each is opened, its streams found, and the file
+     * of [size] (Download's Small, Standard or High) handed to Downloads before the next is opened. Stops if
+     * another title is opened meanwhile, rather than taking that page's place.
+     */
+    func downloadEpisodes(_ type: String, _ metaId: String, _ ids: [String], size: String) {
+        episodeQueueTask?.cancel()
+        episodeQueue = (0, ids.count)
+        episodeQueueTask = Task {
+            var missed = 0
+            for (i, id) in ids.enumerated() {
+                if Task.isCancelled { break }
+                guard details?.metaId == metaId else {
+                    show("Stopped downloading episodes: another title was opened")
+                    break
+                }
+                if details?.videoId != id { open(type, metaId, videoId: id) }
+                // (the addons answer over a few seconds: once they've all answered, or a while has gone and
+                // there's something to download)
+                var found: [StreamOption] = []
+                let began = Date()
+                while !Task.isCancelled, Date().timeIntervalSince(began) < 15 {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard let c = await streams(), c.videoId == id else { continue }
+                    found = c.items
+                    if c.settled || (Date().timeIntervalSince(began) > 6 && !StreamOption.downloadSizes(found).isEmpty) { break }
+                }
+                if Task.isCancelled { break }
+                if let pick = StreamOption.downloadSize(size, in: StreamOption.downloadSizes(found)) {
+                    play(pick, in: .download)
+                    // (handed over before the next episode's streams take this one's place)
+                    for _ in 0..<40 where nextTarget == .download { try? await Task.sleep(for: .milliseconds(250)) }
+                    if nextTarget == .download { nextTarget = .player }
+                } else {
+                    missed += 1
+                }
+                episodeQueue = (i + 1, ids.count)
+            }
+            if missed > 0 { show("\(missed) episode\(missed == 1 ? " has" : "s have") no file to download yet") }
+            episodeQueue = nil
+        }
+    }
+
     /** Plays one of [streams] (Lumen keeps the next best ready in case it won't play) */
     func play(_ option: StreamOption, in target: Target = .player) {
         nextTarget = target == .player && otherApp != nil ? .otherApp : target

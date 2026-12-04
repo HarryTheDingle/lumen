@@ -20,6 +20,8 @@ struct TitleView: View {
     @State private var series: (name: String, films: [Title])?
     /** Download's More: every stream, to download one */
     @State private var downloadsOpen = false
+    /** A series' Download: episodes to tick, the size to choose */
+    @State private var episodeDownload: EpisodePick?
     /** An anime's other seasons (Kitsu keeps each as a show of its own), shown together on each */
     @State private var seasons: [AnimeSeason] = []
     @State private var reviews: Reviews?
@@ -118,6 +120,22 @@ struct TitleView: View {
         }
         .sheet(isPresented: $streamsOpen) { streamsSheet }
         .sheet(isPresented: $downloadsOpen) { downloadSheet }
+        .sheet(item: $episodeDownload) { pick in
+            if let d = details {
+                EpisodeDownloadSheet(details: d, current: current, start: pick, onPreview: { showEpisode($0) }, onChooseFile: {
+                    episodeDownload = nil
+                    Task {
+                        // (one sheet at a time: the list once this one's gone)
+                        try? await Task.sleep(for: .milliseconds(450))
+                        downloadsOpen = true
+                    }
+                }, onDownload: { ids, size in
+                    stremio.downloadEpisodes(ref.type, ref.id, ids, size: size)
+                })
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+        }
         .sheet(isPresented: $reviewsOpen) { ReviewsView(title: title, reviews: reviews) }
         .sheet(isPresented: $ratingSheetOpen) {
             RatingSheet(titleName: title.name, userRating: $userRating) { score in
@@ -419,10 +437,11 @@ struct TitleView: View {
             // (the trailer plays under the art, which fades away once it's going: WebKit won't start a
             // video in a view that can't be seen)
             ZStack {
+                // (black under everything: the art's place until it's in, never over the trailer)
+                Rectangle().fill(.black)
                 if previewOn, let trailer = title.trailer {
                     TrailerPreview(id: trailer, controller: preview)
                 }
-                Rectangle().fill(.black)
                 if let backdrop {
                     Art(url: backdrop)
                         .transition(.opacity)
@@ -548,10 +567,15 @@ struct TitleView: View {
                 if details?.videoId != nil {
                     Button { streamsOpen = true } label: { Label("Choose a Stream", systemImage: "list.bullet") }
                 }
+                if ref.type == "series", let d = details, d.state == .ready, let v = nextVideo(d) {
+                    Button { episodeDownload = EpisodePick(selected: [v.id], season: v.season ?? 1) } label: { Label("Download…", systemImage: "arrow.down.circle") }
+                }
                 if let pick = current?.picked {
                     Button { play(pick, in: .otherApp) } label: { Label("Play with External Player", systemImage: "arrow.up.forward.app") }
                     let sizes = StreamOption.downloadSizes(current?.items ?? [])
-                    if sizes.isEmpty {
+                    if ref.type == "series" {
+                        // (a series: Download… above, with its episodes to tick)
+                    } else if sizes.isEmpty {
                         // (no sizes known: the whole list, to choose from)
                         Button { downloadsOpen = true } label: { Label("Download…", systemImage: "arrow.down.circle") }
                     } else {
@@ -763,9 +787,8 @@ struct TitleView: View {
             // (this episode's streams, with their sizes: tapping one downloads it)
             if !v.upcoming {
                 Button {
-                    showEpisode(v.id)
-                    downloadsOpen = true
-                } label: { Label("Download", systemImage: "arrow.down.circle") }
+                    episodeDownload = EpisodePick(selected: [v.id], season: v.season ?? 1)
+                } label: { Label("Download…", systemImage: "arrow.down.circle") }
             }
             Divider()
             if v.watched {
