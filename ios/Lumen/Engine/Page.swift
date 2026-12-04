@@ -203,7 +203,7 @@ final class Page: NSObject {
             play(link: args.string("link"))
         case "dx":
             let method = args.string("method")
-            if method == "phone.party.start" || method == "phone.party.join" { throw Failure(message: "Watch Party isn't in Lumen 3 yet.") }
+            if method == "phone.party.start" || method == "phone.party.join" { throw Failure(message: "Watch Party isn't in Lumen yet.") }
             if method == "report.send" {
                 guard let code = await sendReport(((args["args"] as? [Any])?.first as? String) ?? "") else { throw Failure(message: "The report couldn't be sent. Check you're online and signed in.") }
                 return code

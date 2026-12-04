@@ -1,4 +1,4 @@
-# Lumen 3 for iPhone and iPad (installs beside Lumen 2 until it takes its place). XcodeGen makes the Xcode project from this: `xcodegen` here, or ./deploy.sh.
+# Lumen for iPhone and iPad (Lumen 3: took Lumen 2's place on 2026-12-04). XcodeGen makes the Xcode project from this: `xcodegen` here, or ./deploy.sh.
 # The engine (../engine, Kotlin) is built first into LumosEngine.xcframework.
 name: Lumen
 options:
@@ -40,7 +40,7 @@ targets:
     info:
       path: Lumen/Info.plist
       properties:
-        CFBundleDisplayName: Lumen 3
+        CFBundleDisplayName: Lumen
         # Lumen's TMDB key (cast photos, person pages): deploy.sh passes it from Lumen's tv/keystore.properties
         LumenTmdbKey: $(LUMEN_TMDB_KEY)
         DxbiUpdateRepo: ""

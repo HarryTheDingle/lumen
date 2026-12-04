@@ -167,4 +167,4 @@ name. It has every TV feature, uses Lumen 2 iOS's layout (archive/dxbi-stremio/i
    For You, Because you watched, Genius Browse, franchises, genres, streaming services, calendar, score marks
 4. Downloads, play in another app, picture in picture and AirPlay checked, problem reports
 5. Live TV and Sports
-6. Lumen 3 takes Lumen 2's place on the devices
+6. Lumen 3 takes Lumen 2's place on the devices: renamed "Lumen" and installed 2026-12-04 (bundle id stays com.harrythedingle.lumen3); Lumen 2 still to delete
