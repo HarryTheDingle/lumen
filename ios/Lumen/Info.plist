@@ -39,6 +39,13 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+		<string>_CC1AD845._googlecast._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Lumen looks for Chromecasts and TVs on your network to play videos on them.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lumen listens while you describe what you want to watch.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
