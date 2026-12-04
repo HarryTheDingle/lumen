@@ -207,8 +207,8 @@ struct Stack<Content: View>: View {
                     Group {
                         switch route {
                         case .title(let ref):
+                            // (slides in, as other pages: the zoom let a pull down close it by mistake. Back, or a swipe from the left edge)
                             TitleView(ref: ref)
-                                .navigationTransition(.zoom(sourceID: ref.id, in: zoom))
                         case .browse(let link, let name):
                             BrowseView(link: link, name: name)
                         case .library:
