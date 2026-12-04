@@ -269,11 +269,18 @@ final class Page: NSObject {
     private func followStreams() {
         streamsPoll?.cancel()
         streamsPoll = Task { @MainActor in
+            // (only when something changed: every read redrew the whole title page, three times a second, which froze
+            // an older iPad while the addons answered)
+            var last = ""
             for _ in 0..<80 {
                 try? await Task.sleep(for: .milliseconds(350))
                 if Task.isCancelled { return }
-                details = parse(core.phone.details())
-                tell("meta_details", details)
+                let text = core.phone.details()
+                if text != last {
+                    last = text
+                    details = parse(text)
+                    tell("meta_details", details)
+                }
                 let groups = details?.objects("streams") ?? []
                 if !groups.isEmpty, groups.allSatisfy({ $0.string("state") != "Loading" }) { return }
             }

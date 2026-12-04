@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ios/deploy.sh: builds Lumen 3 (engine first) and puts it on the iPhone and iPad. Adapted from Lumen's ios/deploy.sh.
+# ios/deploy.sh: builds Lumen 3 (engine first, both optimised: Release) and puts it on the iPhone and iPad. Adapted from Lumen's ios/deploy.sh.
 #
 # Development signing with this Mac's Apple account: on a free account the build expires after 7 days,
 # so run this again then. The iPhone has to be unlocked, and on the same Wi-Fi as this Mac (or plugged in).
@@ -18,7 +18,7 @@ BUNDLE=com.harrythedingle.lumen3
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 step "Engine"
-(cd .. && JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}" ./gradlew -q :engine:assembleLumosEngineDebugXCFramework)
+(cd .. && JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}" ./gradlew -q :engine:assembleLumosEngineReleaseXCFramework)
 
 step "Project"
 xcodegen generate --quiet
@@ -31,8 +31,8 @@ sed -i '' \
 step "Building"
 # (Lumen's TMDB key, for cast photos and person pages: tmdbKey=… in tv/lumen-keystore.properties, not in git)
 TMDB_KEY="$(sed -n 's/^tmdbKey=//p' ../tv/lumen-keystore.properties 2>/dev/null | head -1 | tr -d '\r" ')"
-xcodebuild -project Lumen.xcodeproj -scheme Lumen -destination 'generic/platform=iOS' -allowProvisioningUpdates -quiet build LUMEN_TMDB_KEY="$TMDB_KEY"
-APP="$(xcodebuild -project Lumen.xcodeproj -scheme Lumen -destination 'generic/platform=iOS' -showBuildSettings 2>/dev/null \
+xcodebuild -project Lumen.xcodeproj -scheme Lumen -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates -quiet build LUMEN_TMDB_KEY="$TMDB_KEY"
+APP="$(xcodebuild -project Lumen.xcodeproj -scheme Lumen -configuration Release -destination 'generic/platform=iOS' -showBuildSettings 2>/dev/null \
   | awk -F' = ' '/ BUILT_PRODUCTS_DIR /{print $2; exit}')/Lumen.app"
 echo "  $APP"
 

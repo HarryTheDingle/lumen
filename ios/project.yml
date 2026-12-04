@@ -35,7 +35,7 @@ targets:
         product: MPVKit-GPL
       - package: GoogleCast
         product: GoogleCastStatic
-      - framework: ../engine/build/XCFrameworks/debug/LumosEngine.xcframework
+      - framework: ../engine/build/XCFrameworks/release/LumosEngine.xcframework
         embed: false
     info:
       path: Lumen/Info.plist
