@@ -1,0 +1,44 @@
+{
+  "name": "Lumen",
+  "identifier": "com.harrythedingle.lumen.source",
+  "subtitle": "Lumen for iPhone and iPad",
+  "iconURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-source/icon-1024.png",
+  "tintColor": "#FFFFFF",
+  "apps": [
+    {
+      "name": "Lumen",
+      "bundleIdentifier": "com.harrythedingle.lumen3",
+      "developerName": "Harry",
+      "subtitle": "Films, series and live TV",
+      "localizedDescription": "Lumen for iPhone and iPad: films and series from your Stremio addons, Live TV and Sports, downloads, AirPlay and Chromecast.",
+      "iconURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-source/icon-1024.png",
+      "tintColor": "#FFFFFF",
+      "category": "entertainment",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Lumen looks for Chromecasts and TVs on your network to play videos on them.",
+          "NSMicrophoneUsageDescription": "Lumen listens while you describe what you want to watch.",
+          "NSSpeechRecognitionUsageDescription": "Lumen turns your voice into text so you can describe what you want to watch."
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "152",
+          "date": "2026-12-04T10:47:20Z",
+          "localizedDescription": "First SideStore release: Lumen 3 for iPhone and iPad (TV tab, AirPlay and Chromecast, episode downloads).",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v1.0.0/Lumen.ipa",
+          "size": 26172256,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "version": "1.0.0",
+      "versionDate": "2026-12-04T10:47:20Z",
+      "versionDescription": "First SideStore release: Lumen 3 for iPhone and iPad (TV tab, AirPlay and Chromecast, episode downloads).",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v1.0.0/Lumen.ipa",
+      "size": 26172256
+    }
+  ],
+  "news": []
+}
