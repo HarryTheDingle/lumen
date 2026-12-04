@@ -10,6 +10,7 @@ struct DxbiApp: App {
     init() {
         // Posters and backdrops: kept so rows scroll and the app opens without fetching them again
         URLCache.shared = URLCache(memoryCapacity: 80 << 20, diskCapacity: 600 << 20)
+        Casting.shared.setUp()
         let stremio = Stremio()
         LiveTV.shared.attach(stremio)
         _stremio = State(initialValue: stremio)

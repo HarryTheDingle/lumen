@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import GoogleCast
 import MediaPlayer
 import Observation
 import UIKit
@@ -124,6 +125,16 @@ final class Playback: Identifiable {
     @ObservationIgnored private var speedReadings: [Double] = []
     @ObservationIgnored private var offeredLighter = false
 
+    /** Another screen playing it (an Apple TV or a Chromecast): the phone's the remote meanwhile */
+    var remote: (any RemoteScreen)?
+    /** Opening Apple's player for AirPlay (it's checking the file can go) */
+    @ObservationIgnored private var airPlayOpening = false
+    /** The AirPlay device that only took the sound (a speaker): not tried again until the route changes */
+    @ObservationIgnored private var soundOnlyRoute: String?
+    /** The stream playing now (switching streams changes it), for handing to another screen and back */
+    @ObservationIgnored private var streamURL = ""
+    @ObservationIgnored private var streamHeaders: [String: String] = [:]
+
     /** A Live TV channel (its id): no saved place, previews, other streams or Up Next; closing hands it back to LiveTV */
     var live: String? { payload.text("live") }
 
@@ -179,6 +190,8 @@ final class Playback: Identifiable {
             else { self.finish(ended: false, error: error) }
         }
         let headers = (payload.object("headers") ?? [:]).compactMapValues { $0 as? String }
+        streamURL = payload.string("url")
+        streamHeaders = headers
         if let size = payload.object("subtitleStyle")?.double("size"), size > 0 { mpv.subtitleScale(size / 100) }
         mpv.gravity(fit.gravity)
         // (after a stream switch, exactly where the other one was)
@@ -201,6 +214,10 @@ final class Playback: Identifiable {
         remoteCommands()
         nowPlaying()
         loadArtwork()
+        // An Apple TV or Chromecast already chosen: straight there
+        Casting.shared.playback = self
+        if let session = Casting.shared.castSession { cast(to: session) }
+        else if let route = Casting.shared.airPlayRoute { airPlay(to: route) }
     }
 
     /**
@@ -220,6 +237,17 @@ final class Playback: Identifiable {
         subtitlesDecided = false
         compositing = false
         pictureTold = false
+        streamURL = url
+        streamHeaders = headers
+        if let remote {
+            // (on the TV: the TV gets the other stream)
+            let name = remote.name
+            endRemote(resume: false)
+            if remote is CastScreen, let session = Casting.shared.castSession { position = at; cast(to: session) }
+            else { position = at; airPlay(to: name) }
+            show(label.isEmpty ? "Switching stream" : "Switching to \(label)")
+            return
+        }
         mpv.property("cache-pause-wait", "1")
         mpv.load(url, start: at, headers: headers, audioLanguage: payload.text("audioLanguage"), subtitleLanguage: payload.text("subtitleLanguage"))
         thumbs?.change(url: url, headers: headers)
@@ -252,6 +280,7 @@ final class Playback: Identifiable {
     }
 
     private func update() {
+        guard remote == nil else { return }
         // (only what changed: each change redraws what shows it, open menus included)
         if position != mpv.position { position = mpv.position }
         if duration != mpv.duration { duration = mpv.duration }
@@ -301,6 +330,7 @@ final class Playback: Identifiable {
      * Apple TV app does. Not when full subtitles are on already, nor for more than a minute back. (Lumen TV does the same.)
      */
     func back(_ seconds: Double = 10) {
+        if remote != nil { seek(by: -seconds); return }
         let from = mpv.position
         mpv.seek(by: -seconds)
         replaySubtitles(from: from, to: max(0, from - seconds))
@@ -520,8 +550,9 @@ final class Playback: Identifiable {
 
     private func tick() {
         guard !closing else { return }
+        if let remote { followRemote(remote) }
         if !paused { claimSound() }
-        offerLighterIfStalling()
+        if remote == nil { offerLighterIfStalling() }
         if showStats { readStats() }
         // (only while it's filling the buffer: with the buffer full it reads nothing, and that's no speed)
         if settledIn, !paused, payload.text("offline") == nil, (mpv.number("demuxer-cache-duration") ?? 999) < 40,
@@ -547,7 +578,7 @@ final class Playback: Identifiable {
     func skip() {
         guard let s = segment else { return }
         skipped.insert("\(s.type)\(s.start)")
-        if s.end > 0 { mpv.seek(to: s.end) } else { finish(ended: true, next: nextTitle != nil) }
+        if s.end > 0 { seek(to: s.end) } else { finish(ended: true, next: nextTitle != nil) }
     }
 
     private func autoSkipIfDue() {
@@ -593,10 +624,10 @@ final class Playback: Identifiable {
 
     func control(_ c: JSON) {
         switch c.string("cmd") {
-        case "play": mpv.play()
-        case "pause": mpv.pause()
-        case "seek": mpv.seek(to: c.double("ms") / 1000)
-        case "rate": mpv.setSpeed(c.double("rate", 1))
+        case "play": play()
+        case "pause": pause()
+        case "seek": seek(to: c.double("ms") / 1000)
+        case "rate": setSpeed(c.double("rate", 1))
         case "close": finish(ended: false)
         case "party": party = c.bool("on") ? (c.string("code"), c.strings("people")) : nil
         case "toast": show(c.string("text"))
@@ -690,15 +721,15 @@ final class Playback: Identifiable {
                         center.skipBackwardCommand, center.changePlaybackPositionCommand] {
             command.isEnabled = true
         }
-        center.playCommand.addTarget { [weak self] _ in self?.mpv.play(); return .success }
-        center.pauseCommand.addTarget { [weak self] _ in self?.mpv.pause(); return .success }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.mpv.toggle(); return .success }
+        center.playCommand.addTarget { [weak self] _ in self?.play(); return .success }
+        center.pauseCommand.addTarget { [weak self] _ in self?.pause(); return .success }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.toggle(); return .success }
         center.skipForwardCommand.preferredIntervals = [10]
         center.skipBackwardCommand.preferredIntervals = [10]
-        center.skipForwardCommand.addTarget { [weak self] e in self?.mpv.seek(by: (e as? MPSkipIntervalCommandEvent)?.interval ?? 10); return .success }
+        center.skipForwardCommand.addTarget { [weak self] e in self?.seek(by: (e as? MPSkipIntervalCommandEvent)?.interval ?? 10); return .success }
         center.skipBackwardCommand.addTarget { [weak self] e in self?.back((e as? MPSkipIntervalCommandEvent)?.interval ?? 10); return .success }
         center.changePlaybackPositionCommand.addTarget { [weak self] e in
-            if let e = e as? MPChangePlaybackPositionCommandEvent { self?.mpv.seek(to: e.positionTime) }
+            if let e = e as? MPChangePlaybackPositionCommandEvent { self?.seek(to: e.positionTime) }
             return .success
         }
         if nextTitle != nil {
@@ -738,6 +769,109 @@ final class Playback: Identifiable {
         Log.note("player taken back from before, at \(Int(position)) s")
     }
 
+    // MARK: - Playing, here or on another screen
+
+    func play() { if let remote { remote.play(); paused = false } else { mpv.play() } }
+    func pause() { if let remote { remote.pause(); paused = true } else { mpv.pause() } }
+    func toggle() { paused ? play() : pause() }
+    func seek(to seconds: Double) {
+        if let remote { remote.seek(to: seconds); position = seconds } else { mpv.seek(to: seconds) }
+    }
+    func seek(by seconds: Double) {
+        if let remote { seek(to: max(0, min(position + seconds, duration > 0 ? duration : .infinity))) } else { mpv.seek(by: seconds) }
+    }
+    /** (a TV plays at its own speed) */
+    func setSpeed(_ rate: Double) { if remote == nil { mpv.setSpeed(rate) } }
+
+    /** What the other screen says, once a second */
+    private func followRemote(_ r: any RemoteScreen) {
+        let p = r.position
+        if p > 0 || live != nil { position = p }
+        if r.duration > 0, r.duration != duration { duration = r.duration }
+        if r.paused != paused { paused = r.paused }
+        if r.buffering != buffering { buffering = r.buffering }
+    }
+
+    /**
+     * AirPlay picked (or already on as it starts): Apple's player sends it to the Apple TV, from here.
+     * Files Apple's player can't open (MKV and the like) stay on the phone with the sound on the TV,
+     * for Screen Mirroring to show; a speaker takes only the sound, so it stays here too
+     */
+    func airPlay(to name: String) {
+        guard remote == nil, !airPlayOpening, soundOnlyRoute != name, !closing else { return }
+        airPlayOpening = true
+        let at = position, url = RedirectMemory.target(streamURL) ?? streamURL, headers = streamHeaders
+        Task {
+            defer { airPlayOpening = false }
+            guard let asset = await AirPlayScreen.open(url: url, headers: headers, live: live != nil), !closing, remote == nil,
+                  Casting.shared.airPlayRoute == name else {
+                if !closing, Casting.shared.airPlayRoute == name {
+                    soundOnlyRoute = name
+                    show("This file can't AirPlay on its own: use Screen Mirroring for the picture")
+                    Log.note("AirPlay: Apple's player can't open this stream (sound only to \(name))")
+                }
+                return
+            }
+            let screen = AirPlayScreen(asset: asset, name: name, start: live != nil ? 0 : at)
+            handOff(to: screen)
+            // (a speaker: Apple's player never goes external, and the phone carries on)
+            try? await Task.sleep(for: .seconds(4))
+            if remote === screen, !screen.external {
+                soundOnlyRoute = name
+                endRemote()
+            }
+        }
+    }
+
+    /** A Chromecast connected: the stream goes to it (not a download: a Chromecast can't reach the phone's files) */
+    func cast(to session: GCKCastSession) {
+        guard remote == nil, !closing else { return }
+        guard payload.text("offline") == nil else {
+            show("Downloads can't play on a Chromecast")
+            return
+        }
+        if !streamHeaders.isEmpty { Log.note("Chromecast: this stream needs headers the Chromecast can't send") }
+        let screen = CastScreen(session: session, url: RedirectMemory.target(streamURL) ?? streamURL, live: live != nil,
+                                title: title, subtitle: subtitle, poster: payload.text("poster") ?? payload.text("background"),
+                                start: position, duration: duration)
+        handOff(to: screen)
+    }
+
+    private func handOff(to screen: any RemoteScreen) {
+        remote = screen
+        screen.onEnd = { [weak self] ended, error in self?.remoteEnded(ended: ended, error: error) }
+        // (the phone stops loading: the TV fetches it, and an IPTV line has one connection)
+        mpv.command(["stop"])
+        ready = true
+        buffering = true
+        pip.end()
+        show("Playing on \(screen.name)")
+        Log.note("playing on \(screen.name) at \(Int(position)) s")
+    }
+
+    private func remoteEnded(ended: Bool, error: String?) {
+        if ended {
+            finish(ended: true, next: nextTitle != nil && upNextSeconds > 0)
+            return
+        }
+        let name = remote?.name ?? "the TV"
+        if let error { Log.note("\(name) stopped: \(error)"); show("\(name) couldn't play this: back on the phone") }
+        endRemote()
+    }
+
+    /** Back on the phone, where the TV was (paused: the TV just stopped) */
+    func endRemote(resume: Bool = true) {
+        guard let r = remote else { return }
+        let at = live != nil ? 0 : (r.position > 0 ? r.position : position)
+        r.stop()
+        remote = nil
+        guard resume, !closing else { return }
+        Log.note("back on the phone at \(Int(at)) s")
+        mpv.load(RedirectMemory.target(streamURL) ?? streamURL, start: at, headers: streamHeaders, audioLanguage: payload.text("audioLanguage"), subtitleLanguage: payload.text("subtitleLanguage"))
+        if live == nil { mpv.pause() }
+        show("Playing on this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")")
+    }
+
     // MARK: - Closing
 
     func finish(ended: Bool, error: String? = nil, next: Bool = false) {
@@ -747,6 +881,10 @@ final class Playback: Identifiable {
         timer?.invalidate()
         let at = position, length = duration
         thumbs?.stop()
+        let wasRemote = remote != nil
+        remote?.stop()
+        remote = nil
+        if Casting.shared.playback === self { Casting.shared.playback = nil }
         // What this network really gave: a high reading (the 75th of 100), from enough of them
         if speedReadings.count >= 10 {
             let sorted = speedReadings.sorted()
@@ -756,7 +894,7 @@ final class Playback: Identifiable {
         // Closed by the viewer (not the end, not a failure): kept a few minutes, paused, with all it's downloaded, for Play
         // or Resume on the same stream to carry straight on (HeldPlayback)
         // (not Live TV: a paused channel still holds the provider's one connection)
-        if !ended, error == nil, !next, ready, party == nil, payload.text("offline") == nil, live == nil {
+        if !ended, error == nil, !next, ready, party == nil, payload.text("offline") == nil, live == nil, !wasRemote {
             mpv.pause()
             HeldPlayback.hold(self, url: payload.string("url"))
         } else {

@@ -18,6 +18,10 @@ packages:
   MPVKit:
     url: https://github.com/streamyfin/MPVKit.git
     exactVersion: 0.41.0-av5
+  # Chromecast (Google's own package)
+  GoogleCast:
+    url: https://github.com/googlecast/google-cast-ios-sdk
+    exactVersion: 4.8.6
 targets:
   Lumen:
     type: application
@@ -29,6 +33,8 @@ targets:
     dependencies:
       - package: MPVKit
         product: MPVKit-GPL
+      - package: GoogleCast
+        product: GoogleCastStatic
       - framework: ../engine/build/XCFrameworks/debug/LumosEngine.xcframework
         embed: false
     info:
@@ -42,6 +48,11 @@ targets:
           - bebas_neue.ttf
         NSSpeechRecognitionUsageDescription: Lumen turns your voice into text so you can describe what you want to watch.
         NSMicrophoneUsageDescription: Lumen listens while you describe what you want to watch.
+        # Chromecasts are found on the home network (Google Cast's default receiver, CC1AD845)
+        NSLocalNetworkUsageDescription: Lumen looks for Chromecasts and TVs on your network to play videos on them.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _CC1AD845._googlecast._tcp
         LSApplicationQueriesSchemes:
           - infuse
           - vlc-x-callback
@@ -76,6 +87,7 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGN_IDENTITY: ""
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        OTHER_LDFLAGS: "$(inherited) -lsqlite3"
+        # (-ObjC: the Cast SDK is a static library whose categories are otherwise dropped)
+        OTHER_LDFLAGS: "$(inherited) -lsqlite3 -ObjC"
         # (the engine is built for Apple-silicon simulators only)
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64

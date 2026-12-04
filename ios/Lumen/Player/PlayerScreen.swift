@@ -35,7 +35,8 @@ struct PlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VideoSurface(mpv: playback.mpv).ignoresSafeArea()
+            if let remote = playback.remote { RemoteBackdrop(playback: playback, remote: remote).ignoresSafeArea() }
+            else { VideoSurface(mpv: playback.mpv).ignoresSafeArea() }
             if !playback.subtitleLine.isEmpty { subtitles }
             Gestures(handler: gestures).ignoresSafeArea()
             if playback.buffering && stremio.launch == nil { ProgressView().controlSize(.large).tint(.white).allowsHitTesting(false) }
@@ -105,7 +106,7 @@ struct PlayerScreen: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled && !playback.paused && scrubbing == nil { visible = false }
+            if !Task.isCancelled && !playback.paused && scrubbing == nil && playback.remote == nil { visible = false }
         }
     }
 
@@ -129,7 +130,7 @@ struct PlayerScreen: View {
         h.doubleTap = { x, width in
             guard !locked else { return }
             let forward = x > width / 2
-            if forward { playback.mpv.seek(by: 10) } else { playback.back() }
+            if forward { playback.seek(by: 10) } else { playback.back() }
             playback.show(forward ? "+10 seconds" : "−10 seconds")
         }
         // Up and down along a side: brightness (left) or volume (right), following the finger one for one. The value
@@ -171,13 +172,13 @@ struct PlayerScreen: View {
             switch phase {
             case .began:
                 heldSpeed = playback.speed
-                playback.mpv.setSpeed(2)
+                playback.setSpeed(2)
             case .changed:
                 // slide right for faster (up to 4×), left for slower (down to 1.25×), a quarter at a time
                 let steps = (dx / 36).rounded()
-                playback.mpv.setSpeed(min(max(2 + Double(steps) * 0.25, 1.25), 4))
+                playback.setSpeed(min(max(2 + Double(steps) * 0.25, 1.25), 4))
             default:
-                if let held = heldSpeed { playback.mpv.setSpeed(held) }
+                if let held = heldSpeed { playback.setSpeed(held) }
                 heldSpeed = nil
             }
         }
@@ -224,6 +225,19 @@ struct PlayerScreen: View {
                 Text("Ends at \(now.addingTimeInterval((playback.duration - playback.position) / max(playback.speed, 0.1)), format: .dateTime.hour().minute())")
                     .font(.footnote).foregroundStyle(Dx.muted).padding(.top, 12)
             }
+            // (Apple TV and Chromecast: picking one sends it there, picking the phone brings it back)
+            AirPlayButton()
+                .frame(width: 30, height: 30)
+                .padding(8)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("AirPlay")
+            if Casting.shared.castAvailable {
+                CastButton()
+                    .frame(width: 26, height: 26)
+                    .padding(10)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Cast")
+            }
             GlassCircle(icon: "lock.open.fill", label: "Lock", size: 46) {
                 locked = true
                 visible = false
@@ -238,7 +252,7 @@ struct PlayerScreen: View {
                 GlassCircle(icon: "gobackward.10", label: "Back 10 seconds", size: 62) { playback.back(); poke() }
             }
             Button {
-                playback.mpv.toggle()
+                playback.toggle()
                 poke()
             } label: {
                 Image(systemName: playback.paused ? "play.fill" : "pause.fill")
@@ -250,7 +264,7 @@ struct PlayerScreen: View {
             .buttonBorderShape(.circle)
             .accessibilityLabel(playback.paused ? "Play" : "Pause")
             if playback.live == nil {
-                GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.mpv.seek(by: 10); poke() }
+                GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.seek(by: 10); poke() }
             }
         }
     }
@@ -264,7 +278,7 @@ struct PlayerScreen: View {
                 .background(.white, in: .capsule)
                 .foregroundStyle(.black)
             Spacer()
-            TracksMenu(playback: playback, onOpen: hold)
+            if playback.remote == nil { TracksMenu(playback: playback, onOpen: hold) }
         }
         .font(.subheadline.weight(.semibold))
     }
@@ -273,7 +287,7 @@ struct PlayerScreen: View {
         VStack(spacing: 10) {
             Scrubber(position: scrubbing ?? landing ?? playback.position, duration: playback.duration, accent: Color(playback.accent), segments: playback.segments, buffered: playback.buffered) { value, done in
                 if done {
-                    playback.mpv.seek(to: value)
+                    playback.seek(to: value)
                     landing = value
                     scrubbing = nil
                     poke()
@@ -295,7 +309,7 @@ struct PlayerScreen: View {
                 // (opening a menu keeps the controls up until the screen is tapped: they hid, and took
                 // the open menu with them)
                 // (the rest behind More: it opens out to the left, Subtitles and Next stay)
-                if moreOpen {
+                if moreOpen, playback.remote == nil {
                     Group {
                         if !playback.alternatives.isEmpty {
                             Button {
@@ -321,6 +335,7 @@ struct PlayerScreen: View {
                     }
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
+                if playback.remote == nil {
                 Button {
                     hold()
                     withAnimation(.snappy) { moreOpen.toggle() }
@@ -328,6 +343,7 @@ struct PlayerScreen: View {
                     .buttonStyle(.glass)
                     .accessibilityLabel(moreOpen ? "Fewer options" : "More options")
                 TracksMenu(playback: playback, onOpen: hold)
+                }
                 if playback.nextTitle != nil {
                     Button { playback.playNext() } label: { Label("Next", systemImage: "forward.end.fill").frame(height: 24) }
                         .buttonStyle(.glass)
@@ -887,4 +903,42 @@ private struct LevelBar: View {
         .padding(.horizontal, 14)
         .glassEffect(.regular, in: .capsule)
     }
+}
+
+
+/** On another screen: the title's picture, dimmed, and where it's playing (AirPlay's player layer kept underneath) */
+struct RemoteBackdrop: View {
+    let playback: Playback
+    let remote: any RemoteScreen
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let layer = remote.layer { LayerView(layer: layer).opacity(0.01) }
+            if let art = (playback.payload.text("background") ?? playback.payload.text("poster")).flatMap(URL.init(string:)) {
+                AsyncImage(url: art) { $0.resizable().scaledToFill() } placeholder: { Color.black }
+                    .overlay(Color.black.opacity(0.65))
+                    .blur(radius: 18)
+                    .clipped()
+            }
+            VStack(spacing: 12) {
+                Image(systemName: remote.icon).font(.system(size: 44, weight: .light))
+                Text("Playing on \(remote.name)").font(.title3.weight(.semibold))
+            }
+            .foregroundStyle(.white)
+        }
+    }
+}
+
+/** A layer as a view, sized to it */
+private struct LayerView: UIViewRepresentable {
+    let layer: CALayer
+    final class Host: UIView {
+        let hosted: CALayer
+        init(_ l: CALayer) { hosted = l; super.init(frame: .zero); layer.addSublayer(l) }
+        required init?(coder: NSCoder) { nil }
+        override func layoutSubviews() { super.layoutSubviews(); hosted.frame = bounds }
+    }
+    func makeUIView(context: Context) -> Host { Host(layer) }
+    func updateUIView(_ v: Host, context: Context) {}
 }
