@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.6.0",
+          "buildVersion": "154",
+          "date": "2026-12-04T11:05:34Z",
+          "localizedDescription": "Lumen 3.6.0 for iPhone and iPad, numbered as the TV app: TV tab, AirPlay and Chromecast, episode downloads.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0/Lumen.ipa",
+          "size": 26172253,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "152",
           "date": "2026-12-04T10:47:20Z",
@@ -33,11 +42,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "1.0.0",
-      "versionDate": "2026-12-04T10:47:20Z",
-      "versionDescription": "First SideStore release: Lumen 3 for iPhone and iPad (TV tab, AirPlay and Chromecast, episode downloads).",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v1.0.0/Lumen.ipa",
-      "size": 26172256
+      "version": "3.6.0",
+      "versionDate": "2026-12-04T11:05:34Z",
+      "versionDescription": "Lumen 3.6.0 for iPhone and iPad, numbered as the TV app: TV tab, AirPlay and Chromecast, episode downloads.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0/Lumen.ipa",
+      "size": 26172253
     }
   ],
   "news": []
