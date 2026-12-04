@@ -124,6 +124,9 @@ final class Playback: Identifiable {
     @ObservationIgnored private var speedReadings: [Double] = []
     @ObservationIgnored private var offeredLighter = false
 
+    /** A Live TV channel (its id): no saved place, previews, other streams or Up Next; closing hands it back to LiveTV */
+    var live: String? { payload.text("live") }
+
     init(payload: JSON, stremio: Stremio) {
         self.payload = payload
         self.stremio = stremio
@@ -179,10 +182,10 @@ final class Playback: Identifiable {
         if let size = payload.object("subtitleStyle")?.double("size"), size > 0 { mpv.subtitleScale(size / 100) }
         mpv.gravity(fit.gravity)
         // (after a stream switch, exactly where the other one was)
-        let start = stremio?.resumePoint(for: payload.string("videoId")) ?? payload.double("startMs") / 1000
-        thumbs = SeekPreview(url: payload.string("url"), headers: headers)
+        let start = live != nil ? 0 : stremio?.resumePoint(for: payload.string("videoId")) ?? payload.double("startMs") / 1000
+        if live == nil { thumbs = SeekPreview(url: payload.string("url"), headers: headers) }
         // (a lighter stream of the same video for the previews, when there is one; not for a download)
-        if payload.text("offline") == nil {
+        if payload.text("offline") == nil, live == nil {
             let videoId = payload.string("videoId")
             Task { [weak self] in
                 if let light = await self?.stremio?.previewSource(videoId: videoId) {
@@ -225,6 +228,7 @@ final class Playback: Identifiable {
 
     /** The Streams list, from the page (again when the button's opened: the list may have grown) */
     func loadAlternatives() {
+        guard live == nil else { return }
         let size = mpv.number("file-size") ?? 0
         let nowMbps = size > 0 && duration > 0 ? size * 8 / duration / 1e6 : 0
         Task {
@@ -506,6 +510,7 @@ final class Playback: Identifiable {
             return
         }
         offeredLighter = true
+        guard live == nil else { return }
         Task {
             let options = await stremio?.lighter(mbps: mbps, nowMbps: nowMbps) ?? []
             guard !closing else { return }
@@ -525,7 +530,7 @@ final class Playback: Identifiable {
         }
         stremio?.partyTick(position: position, duration: duration, paused: paused, buffering: buffering, rate: speed)
         // Stremio's watch progress, every few seconds
-        if Date().timeIntervalSince(lastReport) > 5, mpv.started {
+        if Date().timeIntervalSince(lastReport) > 5, mpv.started, live == nil {
             lastReport = Date()
             stremio?.progress(position: position, duration: duration, paused: paused)
         }
@@ -750,7 +755,8 @@ final class Playback: Identifiable {
         pip.end()
         // Closed by the viewer (not the end, not a failure): kept a few minutes, paused, with all it's downloaded, for Play
         // or Resume on the same stream to carry straight on (HeldPlayback)
-        if !ended, error == nil, !next, ready, party == nil, payload.text("offline") == nil {
+        // (not Live TV: a paused channel still holds the provider's one connection)
+        if !ended, error == nil, !next, ready, party == nil, payload.text("offline") == nil, live == nil {
             mpv.pause()
             HeldPlayback.hold(self, url: payload.string("url"))
         } else {

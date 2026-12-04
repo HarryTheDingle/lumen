@@ -1195,6 +1195,15 @@ final class Stremio {
         }
     }
 
+    /** A Live TV channel (or a programme from catch-up), from LiveTV */
+    func play(live payload: JSON) {
+        HeldPlayback.release()
+        if let old = playback, old.live != nil { old.mpv.quit() }
+        let playback = Playback(payload: payload, stremio: self)
+        self.playback = playback
+        PlayerHost.show(playback, stremio: self)
+    }
+
     /** A download, from the phone */
     func play(download item: Downloads.Item) {
         guard let payload = Downloads.shared.playback(item) else { return }
@@ -1224,6 +1233,14 @@ final class Stremio {
     /** The player closed: the page records where it got to, and goes on to the next episode when asked */
     func closed(position: Double, duration: Double, ended: Bool, error: String?, next: Bool = false) {
         let active = playback?.payload
+        // Live TV: its own (the next stream when this one failed)
+        if let channel = active?.text("live") {
+            playback = nil
+            let failed = error != nil || ended
+            if !failed { PlayerHost.hide() }
+            LiveTV.shared.closed(channel: channel, failed: failed, stremio: self)
+            return
+        }
         // (the stream from last time wouldn't play: forgotten, and the title's page plays its own pick)
         if let video = savedAttempt {
             savedAttempt = nil

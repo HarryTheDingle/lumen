@@ -41,6 +41,8 @@ struct TitleView: View {
     @State private var blurUnwatched = false
     /** Lumen settings → Play Trailers (nil until read) */
     @State private var playTrailers: Bool?
+    /** The art at the top, chosen once the title's details are in and kept: it showed a stand-in, then swapped to another picture */
+    @State private var backdrop: URL?
 
     private var details: Details? { stremio.details?.metaId == ref.id ? stremio.details : nil }
     private var title: Title { details?.title ?? Title(id: ref.id, type: ref.type, name: ref.name) }
@@ -99,6 +101,10 @@ struct TitleView: View {
     var body: some View {
         page
         // the trailer: a moment after the page is ready (not on mobile data or Low Data Mode)
+        // the art: the details' own, once they're in (before then, the page's art is black rather than a stand-in)
+        .onChange(of: details?.title?.backdrop, initial: true) { _, url in
+            if backdrop == nil, let url { backdrop = url }
+        }
         .task(id: previewKey) {
             guard title.trailer != nil, playTrailers == true, !NetworkStatus.shared.saving, !previewOn else { return }
             try? await Task.sleep(for: .seconds(1.5))
@@ -416,11 +422,16 @@ struct TitleView: View {
                 if previewOn, let trailer = title.trailer {
                     TrailerPreview(id: trailer, controller: preview)
                 }
-                Art(url: title.backdrop)
-                    .opacity(preview.playing ? 0 : 1)
+                Rectangle().fill(.black)
+                if let backdrop {
+                    Art(url: backdrop)
+                        .transition(.opacity)
+                        .opacity(preview.playing ? 0 : 1)
                     // (in slowly over the trailer's start; back at once when it stops)
-                    .animation(preview.playing ? .easeIn(duration: 0.9) : .easeOut(duration: 0.25), value: preview.playing)
+                        .animation(preview.playing ? .easeIn(duration: 0.9) : .easeOut(duration: 0.25), value: preview.playing)
+                }
             }
+            .animation(.easeOut(duration: 0.3), value: backdrop)
                 .frame(width: width, height: artHeight)
                 .clipped()
                 .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.22), .init(color: .clear, location: wide ? 0.42 : 0.3), .init(color: .black.opacity(wide ? 0.4 : 0.55), location: 0.6), .init(color: .black.opacity(wide ? 0.72 : 0.82), location: 0.8), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))

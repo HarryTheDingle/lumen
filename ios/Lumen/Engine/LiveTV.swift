@@ -1,0 +1,418 @@
+import Foundation
+import LumosEngine
+
+/** A programme in the guide (the engine's EpgProgramme) */
+struct Programme: Identifiable, Hashable {
+    var id: String
+    var channelId: String
+    var title: String
+    var subtitle: String?
+    var description: String?
+    var category: String?
+    var start: Date
+    var end: Date
+    var icon: URL?
+    var sport: Bool
+
+    init?(_ o: JSON?) {
+        guard let o, let id = o.text("id") else { return nil }
+        self.id = id
+        channelId = o.string("channelId")
+        title = o.string("title")
+        subtitle = o.text("subtitle")
+        description = o.text("description")
+        category = o.text("category")
+        start = Date(timeIntervalSince1970: o.double("startMs") / 1000)
+        end = Date(timeIntervalSince1970: o.double("endMs") / 1000)
+        icon = o.text("iconUrl").flatMap(URL.init(string:))
+        sport = o.bool("isLiveSport")
+    }
+
+    func isOn(at date: Date = Date()) -> Bool { date >= start && date < end }
+    func progress(at date: Date = Date()) -> Double {
+        let length = end.timeIntervalSince(start)
+        return length > 0 ? min(max(date.timeIntervalSince(start) / length, 0), 1) : 0
+    }
+    /** "21:00 – 22:30" (24-hour, as everywhere in Live TV) */
+    var times: String { "\(LiveTV.clock(start)) – \(LiveTV.clock(end))" }
+    var minutesLeft: Int { max(Int(end.timeIntervalSinceNow / 60 + 0.99), 0) }
+}
+
+/** A channel from the profile's providers */
+struct LiveChannel: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var number: Int?
+    var group: String
+    var logo: URL?
+    var catchupDays: Int
+    var favourite: Bool
+    var now: Programme?
+    var next: Programme?
+
+    init?(_ o: JSON?) {
+        guard let o, let id = o.text("id") else { return nil }
+        self.id = id
+        name = o.string("name")
+        number = o.isNull("number") ? nil : o.int("number")
+        group = o.string("category")
+        logo = o.text("logo").flatMap(URL.init(string:))
+        catchupDays = o.int("catchupDays")
+        favourite = o.bool("favourite")
+        now = Programme(o.object("now"))
+        next = Programme(o.object("next"))
+    }
+}
+
+/** A channel in the guide (the UK guide's own list), linked to a provider's channel when one has it */
+struct GuideRow: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var number: Int?
+    var logo: URL?
+    var channelId: String?
+    var favourite: Bool
+    var quality: String?
+    var catchup: Bool
+    var programmes: [Programme]
+
+    init?(_ o: JSON) {
+        guard let id = o.text("id") else { return nil }
+        self.id = id
+        name = o.string("name")
+        number = o.isNull("number") ? nil : o.int("number")
+        logo = o.text("logo").flatMap(URL.init(string:))
+        channelId = o.bool("playable") ? o.text("channelId") : nil
+        favourite = o.bool("favourite")
+        quality = o.text("quality")
+        catchup = o.bool("catchup")
+        programmes = o.objects("programmes").compactMap(Programme.init)
+    }
+
+    func on(at date: Date) -> Programme? { programmes.first { $0.isOn(at: date) } }
+    func after(_ p: Programme?) -> Programme? {
+        guard let p else { return nil }
+        // (the next that's something else: off-air filler repeats itself all night)
+        return programmes.first { $0.start >= p.end && $0.title != p.title }
+    }
+}
+
+/** A match or race (the engine's SportsFixture), with the channels here that show it */
+struct Fixture: Identifiable, Hashable {
+    struct Side: Hashable {
+        var name: String
+        var short: String?
+        var logo: URL?
+        var score: String?
+        var winner: Bool
+        init?(_ o: JSON?) {
+            guard let o, let name = o.text("name") else { return nil }
+            self.name = name
+            short = o.text("shortName") ?? o.text("abbreviation")
+            logo = o.text("logoUrl").flatMap(URL.init(string:))
+            score = o.text("score")
+            winner = o.bool("winner")
+        }
+    }
+    struct Channel: Hashable { var id: String; var name: String; var logo: URL? }
+    enum Status: String { case upcoming = "UPCOMING", live = "LIVE", final = "FINAL" }
+
+    var id: String
+    var sport: String
+    var league: String
+    var leagueName: String
+    var name: String
+    var start: Date
+    var status: Status
+    var detail: String?
+    var clock: String?
+    var venue: String?
+    var home: Side?
+    var away: Side?
+    var broadcasts: [String]
+    var ukChannel: String?
+    var channels: [Channel]
+
+    init?(_ o: JSON) {
+        guard let id = o.text("id") else { return nil }
+        self.id = id
+        sport = o.string("sport")
+        league = o.string("league")
+        leagueName = o.string("leagueName")
+        name = o.string("name")
+        start = Date(timeIntervalSince1970: o.double("startMs") / 1000)
+        status = Status(rawValue: o.string("status")) ?? .upcoming
+        detail = o.text("statusDetail")
+        clock = o.text("clock")
+        venue = o.text("venue")
+        home = Side(o.object("home"))
+        away = Side(o.object("away"))
+        broadcasts = o.strings("broadcasts")
+        ukChannel = o.text("ukChannelName")
+        channels = o.objects("channels").compactMap { c in c.text("id").map { Channel(id: $0, name: c.string("name"), logo: c.text("logo").flatMap(URL.init(string:))) } }
+    }
+
+    /** Where it's on, in words: "On Sky Sports Main Event" */
+    var whereText: String? {
+        if status == .final { return nil }  // a finished match isn't on anywhere
+        if let c = channels.first { return "On \(c.name)" }
+        if let uk = ukChannel { return "On \(uk)" }
+        return broadcasts.first.map { "On \($0)" }
+    }
+}
+
+/** A team the profile follows, with its matches */
+struct TeamSchedule: Identifiable {
+    var team: JSON
+    var name: String { team.string("name") }
+    var logo: URL? { team.text("logoUrl").flatMap(URL.init(string:)) }
+    var league: String { team.string("leagueName") }
+    var id: String { team.string("league") + ":" + team.string("teamId") }
+    var live: [Fixture]
+    var past: [Fixture]
+    var upcoming: [Fixture]
+}
+
+/**
+ * Live TV on the phone: the profile's IPTV providers (added on the TV, synced), the UK guide, and Sports, through the
+ * engine's PhoneLive (the TV's LiveTvStore, in the shared engine). Playing a channel takes its best stream, falls over to
+ * the next when one won't play, and tells the other devices this one is watching (a one-connection line can't be shared).
+ */
+@MainActor @Observable
+final class LiveTV {
+    static let shared = LiveTV()
+
+    @ObservationIgnored private weak var stremio: Stremio?
+    private var core: Lumos? { stremio?.page.core }
+
+    var state = Load.none
+    var error: String?
+    var hasSources = false
+    var channelCount = 0
+    var favourites: [LiveChannel] = []
+    var recents: [LiveChannel] = []
+    var sportNow: [(channel: LiveChannel, programme: Programme)] = []
+    var groups: [(name: String, count: Int)] = []
+    var guide: [GuideRow] = []
+    /** The guide's time window (it's asked again when the chosen time leaves it) */
+    @ObservationIgnored private var guideWindow: ClosedRange<Date>?
+    /** What's playing: the channel, its name and the stream tried (failing over counts up) */
+    @ObservationIgnored private var playing: (channel: String, name: String, attempt: Int, sourceId: String, catchup: (Date, Date)?)?
+    @ObservationIgnored private var heartbeat: Task<Void, Never>?
+
+    var playingChannel: String? { playing?.channel }
+
+    nonisolated static func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+    nonisolated static func ms(_ d: Date) -> Int64 { Int64(d.timeIntervalSince1970 * 1000) }
+    /** "21:05": 24-hour, as everywhere in Live TV */
+    nonisolated static func clock(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    func attach(_ stremio: Stremio) { self.stremio = stremio }
+
+    /** Whether this profile has Live TV (a provider switched on): the TV tab says how to add one when not */
+    func checkSources() { hasSources = core?.phoneLive.hasSources() ?? false }
+
+    /** The channels and the guide (again only when stale, unless [force]) */
+    func load(force: Bool = false) async {
+        guard let core else { return }
+        checkSources()
+        guard hasSources else { state = .ready; return }
+        if state != .ready { state = .loading }
+        error = nil
+        let answer = try? await core.phoneLive.load(nowMs: Self.now(), force: force)
+        let o = answer.flatMap { Json.decode($0) as? JSON } ?? [:]
+        channelCount = o.int("channels")
+        error = o.text("error") ?? (answer == nil ? "Couldn't reach your Live TV providers. Check your connection." : nil)
+        refreshLists()
+        guideWindow = nil
+        await loadGuide(around: Date())
+        state = channelCount > 0 ? .ready : (error == nil ? .ready : .failed)
+    }
+
+    /** Favourites, recently watched, sport on now, the channel groups */
+    func refreshLists() {
+        guard let core, let o = Json.decode(core.phoneLive.overview(nowMs: Self.now())) as? JSON else { return }
+        favourites = o.objects("favourites").compactMap(LiveChannel.init)
+        recents = o.objects("recents").compactMap(LiveChannel.init)
+        sportNow = o.objects("sportNow").compactMap { p in
+            guard let c = LiveChannel(p.object("channel")), let prog = Programme(p.object("programme")) else { return nil }
+            return (c, prog)
+        }
+        groups = o.objects("groups").map { ($0.string("name"), $0.int("count")) }
+    }
+
+    /** The guide from an hour before [date] to six hours after (asked again only when [date] leaves what's loaded) */
+    func loadGuide(around date: Date) async {
+        if let w = guideWindow, w.contains(date), w.contains(date.addingTimeInterval(3 * 3600)) { return }
+        guard let core else { return }
+        let from = date.addingTimeInterval(-3600), to = date.addingTimeInterval(8 * 3600)
+        let text = core.phoneLive.guide(nowMs: Self.now(), fromMs: Self.ms(from), toMs: Self.ms(to), sports: false)
+        guide = (Json.decode(text) as? [Any])?.compactMap { ($0 as? JSON).flatMap(GuideRow.init) } ?? []
+        guideWindow = from...to
+    }
+
+    func channels(in group: String) -> [LiveChannel] {
+        guard let core else { return [] }
+        return (Json.decode(core.phoneLive.channels(group: group, nowMs: Self.now())) as? [Any])?.compactMap { LiveChannel($0 as? JSON) } ?? []
+    }
+
+    func channel(_ id: String) -> LiveChannel? {
+        guard let text = core?.phoneLive.channelInfo(channelId: id, nowMs: Self.now()) else { return nil }
+        return LiveChannel(Json.decode(text) as? JSON)
+    }
+
+    /** A channel's programmes from [from] to [to] (its schedule page) */
+    func programmes(_ channel: String, from: Date, to: Date) -> [Programme] {
+        guard let core else { return [] }
+        return (Json.decode(core.phoneLive.programmes(channelId: channel, fromMs: Self.ms(from), toMs: Self.ms(to))) as? [Any])?.compactMap { Programme($0 as? JSON) } ?? []
+    }
+
+    struct SearchResults {
+        var channels: [LiveChannel] = []
+        var onNow: [(LiveChannel, Programme)] = []
+        var upcoming: [(LiveChannel, Programme)] = []
+        var isEmpty: Bool { channels.isEmpty && onNow.isEmpty && upcoming.isEmpty }
+    }
+
+    func search(_ q: String) -> SearchResults {
+        guard let core, let o = Json.decode(core.phoneLive.search(query: q, nowMs: Self.now())) as? JSON else { return SearchResults() }
+        func pairs(_ key: String) -> [(LiveChannel, Programme)] {
+            o.objects(key).compactMap { p in
+                guard let c = LiveChannel(p.object("channel")), let prog = Programme(p.object("programme")) else { return nil }
+                return (c, prog)
+            }
+        }
+        return SearchResults(channels: o.objects("channels").compactMap(LiveChannel.init), onNow: pairs("onNow"), upcoming: pairs("upcoming"))
+    }
+
+    @discardableResult
+    func toggleFavourite(_ channel: String) -> Bool {
+        guard let core else { return false }
+        let on = core.phoneLive.toggleFavourite(channelId: channel, nowMs: Self.now())
+        refreshLists()
+        if let i = guide.firstIndex(where: { $0.channelId == channel }) { guide[i].favourite = on }
+        Task { _ = try? await core.syncNow() }
+        return on
+    }
+
+    // MARK: - Playing
+
+    /** Someone else is on the provider: asked before playing over them */
+    var conflict: (channel: String, name: String, text: String, catchup: (Date, Date)?)?
+
+    /**
+     * Plays a channel live, or [programme] from catch-up when it's over. [anyway]: after the viewer said Watch Anyway to
+     * someone else being on the provider
+     */
+    func play(_ channel: String, name: String, programme: Programme? = nil, anyway: Bool = false) {
+        let catchup = programme.flatMap { $0.end < Date() ? ($0.start, $0.end) : nil }
+        playing = (channel, name, 0, "", catchup)
+        Task { await tune(anyway: anyway) }
+    }
+
+    private func tune(anyway: Bool = false) async {
+        guard let core, let stremio, let p = playing else { return }
+        let from = p.catchup.map { Self.ms($0.0) } ?? 0, to = p.catchup.map { Self.ms($0.1) } ?? 0
+        if p.attempt == 0 { stremio.show(p.catchup == nil ? "Loading \(p.name)" : "Loading from catch-up") }
+        guard let text = try? await core.phoneLive.play(channelId: p.channel, attempt: Int32(p.attempt), nowMs: Self.now(), startMs: from, endMs: to, anyway: anyway),
+              let o = Json.decode(text) as? JSON else {
+            playing = nil
+            PlayerHost.hide()
+            stremio.show(p.attempt == 0 ? "None of your providers has \(p.name) right now." : "\(p.name) wouldn't play on any of your providers.")
+            return
+        }
+        if let busy = o.text("conflict") {
+            conflict = (p.channel, p.name, busy, p.catchup)
+            playing = nil
+            return
+        }
+        playing?.sourceId = o.string("sourceId")
+        let now = channel(p.channel)?.now
+        var payload: JSON = [
+            "live": p.channel,
+            "url": o.string("url"),
+            "headers": o.object("headers") ?? [:],
+            "title": p.catchup == nil ? p.name : (now?.title ?? p.name),
+            "subtitle": p.catchup == nil ? (now.map { "\($0.title) · \($0.times)" } ?? "Live") : p.name,
+            "streamId": o.string("streamId"),
+        ]
+        if let logo = o.text("logo") { payload["poster"] = logo }
+        if p.attempt > 0 { stremio.show("Trying another stream (\(p.attempt + 1) of \(o.int("total")))") }
+        Log.note("live: \(p.name) stream \(p.attempt + 1)/\(o.int("total")) \(o.string("quality")) · \(o.string("source"))")
+        stremio.play(live: payload)
+        core.phoneLive.recordRecent(channelId: p.channel, nowMs: Self.now())
+        let source = o.string("sourceId")
+        Task { try? await core.phoneLive.presence(action: "start", sourceId: source, channelName: p.name) }
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard !Task.isCancelled, let self, let p = self.playing else { return }
+                try? await self.core?.phoneLive.presence(action: "heartbeat", sourceId: p.sourceId, channelName: p.name)
+            }
+        }
+    }
+
+    /** The player closed: on to the next stream if this one failed, else the provider is let go */
+    func closed(channel: String, failed: Bool, stremio: Stremio) {
+        guard let p = playing, p.channel == channel else { PlayerHost.hide(); return }
+        heartbeat?.cancel()
+        let source = p.sourceId
+        Task { try? await core?.phoneLive.presence(action: "stop", sourceId: source, channelName: nil) }
+        if failed, p.attempt < 4 {
+            playing?.attempt += 1
+            Task { await tune(anyway: true) }
+            return
+        }
+        playing = nil
+        if failed {
+            PlayerHost.hide()
+            stremio.show("\(p.name) stopped playing.")
+        }
+        refreshLists()
+    }
+
+    // MARK: - Sports
+
+    var fixtures: [Fixture] = []
+    var teams: [TeamSchedule] = []
+    var sportsState = Load.none
+    var hideScores = false
+
+    func loadSports() async {
+        guard let core else { return }
+        if sportsState != .ready { sportsState = .loading }
+        hideScores = core.phoneLive.hideScores()
+        async let f = try? core.phoneLive.fixtures(sport: nil, date: nil, nowMs: Self.now())
+        async let t = try? core.phoneLive.myTeams(nowMs: Self.now())
+        let (fText, tText) = await (f, t)
+        fixtures = (fText.flatMap { Json.decode($0) as? [Any] } ?? []).compactMap { ($0 as? JSON).flatMap(Fixture.init) }
+            .sorted { ($0.status == .live ? 0 : 1, $0.start) < ($1.status == .live ? 0 : 1, $1.start) }
+        teams = (tText.flatMap { Json.decode($0) as? [Any] } ?? []).compactMap { $0 as? JSON }.map { g in
+            TeamSchedule(team: g.object("team") ?? [:],
+                         live: g.objects("live").compactMap(Fixture.init),
+                         past: g.objects("past").compactMap(Fixture.init),
+                         upcoming: g.objects("upcoming").compactMap(Fixture.init))
+        }
+        sportsState = .ready
+    }
+
+    func searchTeams(_ q: String) async -> [JSON] {
+        guard let core, let text = try? await core.phoneLive.searchTeams(query: q) else { return [] }
+        return (Json.decode(text) as? [Any])?.compactMap { $0 as? JSON } ?? []
+    }
+
+    func isFollowing(_ team: JSON) -> Bool {
+        teams.contains { $0.team.string("teamId") == team.string("teamId") && $0.team.string("league") == team.string("league") }
+    }
+
+    func toggleTeam(_ team: JSON) async {
+        guard let core else { return }
+        _ = core.phoneLive.toggleTeam(teamJson: Json.encode(team), nowMs: Self.now())
+        Task { _ = try? await core.syncNow() }
+        await loadSports()
+    }
+}

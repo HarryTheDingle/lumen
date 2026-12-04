@@ -280,6 +280,9 @@ class Lumos(syncServer: String) {
 
     val phone = Phone(this)
 
+    /** Live TV for the iPhone and iPad (the TV keeps its own LiveTvStore) */
+    val phoneLive = PhoneLive(this)
+
     /** Where this profile left [id] (null: not started, or finished) */
     fun resumeOf(id: String): Resume? = progress()[id]?.obj()?.let(::resume)?.copy(id = id)?.takeIf { it.position > 0 && it.fraction < FINISHED }
 

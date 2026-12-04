@@ -198,7 +198,7 @@ struct PlayerScreen: View {
             VStack(spacing: 0) {
                 topBar
                 Spacer()
-                bottomBar
+                if playback.live != nil { liveBar } else { bottomBar }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
@@ -220,7 +220,7 @@ struct PlayerScreen: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .glassEffect(.regular, in: .capsule)
             }
-            if playback.duration > 0 {
+            if playback.duration > 0, playback.live == nil {
                 Text("Ends at \(now.addingTimeInterval((playback.duration - playback.position) / max(playback.speed, 0.1)), format: .dateTime.hour().minute())")
                     .font(.footnote).foregroundStyle(Dx.muted).padding(.top, 12)
             }
@@ -234,7 +234,9 @@ struct PlayerScreen: View {
 
     private var centre: some View {
         HStack(spacing: 56) {
-            GlassCircle(icon: "gobackward.10", label: "Back 10 seconds", size: 62) { playback.back(); poke() }
+            if playback.live == nil {
+                GlassCircle(icon: "gobackward.10", label: "Back 10 seconds", size: 62) { playback.back(); poke() }
+            }
             Button {
                 playback.mpv.toggle()
                 poke()
@@ -247,8 +249,24 @@ struct PlayerScreen: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .accessibilityLabel(playback.paused ? "Play" : "Pause")
-            GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.mpv.seek(by: 10); poke() }
+            if playback.live == nil {
+                GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.mpv.seek(by: 10); poke() }
+            }
         }
+    }
+
+    /** Live TV: no seek bar (a live channel has no end), just LIVE, and audio and subtitles */
+    private var liveBar: some View {
+        HStack(spacing: 10) {
+            Text("LIVE")
+                .font(.caption.weight(.heavy))
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.white, in: .capsule)
+                .foregroundStyle(.black)
+            Spacer()
+            TracksMenu(playback: playback, onOpen: hold)
+        }
+        .font(.subheadline.weight(.semibold))
     }
 
     private var bottomBar: some View {

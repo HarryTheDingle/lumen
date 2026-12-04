@@ -10,7 +10,9 @@ struct DxbiApp: App {
     init() {
         // Posters and backdrops: kept so rows scroll and the app opens without fetching them again
         URLCache.shared = URLCache(memoryCapacity: 80 << 20, diskCapacity: 600 << 20)
-        _stremio = State(initialValue: Stremio())
+        let stremio = Stremio()
+        LiveTV.shared.attach(stremio)
+        _stremio = State(initialValue: stremio)
     }
 
     var body: some Scene {
@@ -53,7 +55,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-enum AppTab: Hashable { case home, discover, library, search }
+enum AppTab: Hashable { case home, discover, tv, library, search }
 
 /** Where a tab's stack can go */
 enum Route: Hashable {
@@ -162,6 +164,9 @@ struct RootView: View {
             }
             Tab("Discover", systemImage: "square.grid.2x2.fill", value: AppTab.discover) {
                 Stack { DiscoverView() }
+            }
+            Tab("TV", systemImage: "tv.fill", value: AppTab.tv) {
+                Stack { TVView() }
             }
             Tab("Library", systemImage: "rectangle.stack.fill", value: AppTab.library) {
                 Stack { LibraryView() }
