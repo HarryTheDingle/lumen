@@ -56,6 +56,11 @@ final class Stremio {
     @ObservationIgnored var returnToGuest = false
 
     var details: Details?
+    /**
+     * The title pages showing, in the order they appeared. Stremio has one open title, so the last one owns it: a
+     * page under another (the one before, or the one a swipe back half-uncovered) re-opens its own when it's last again
+     */
+    var titlePages: [UUID] = []
     var search: [Row] = []
     var discover: Discover?
     var library: [Title] = []

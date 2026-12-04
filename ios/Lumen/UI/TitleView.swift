@@ -11,6 +11,8 @@ struct TitleView: View {
     var ref: TitleRef
 
     @State private var choices: StreamChoices?
+    /** This page, among the title pages showing (see Stremio.titlePages) */
+    @State private var pageToken = UUID()
     /** Play was pressed for this video: Lumen's pick plays as soon as it's sure */
     @State private var waitingFor: String?
     @State private var streamsOpen = false
@@ -113,8 +115,21 @@ struct TitleView: View {
             if !Task.isCancelled { previewOn = true }
         }
         // quiet while another page is on top, or a video plays
-        .onDisappear { preview.pause() }
-        .onAppear { if previewOn { preview.resume() } }
+        .onDisappear {
+            preview.pause()
+            stremio.titlePages.removeAll { $0 == pageToken }
+        }
+        .onAppear {
+            if previewOn { preview.resume() }
+            stremio.titlePages.removeAll { $0 == pageToken }
+            stremio.titlePages.append(pageToken)
+        }
+        // another title page took Stremio's one open title (this page's details went, and Play greyed out): this one's
+        // again once it's the page showing
+        .onChange(of: "\(stremio.titlePages.last == pageToken)-\(stremio.details?.metaId ?? "")") {
+            guard stremio.titlePages.last == pageToken, stremio.details?.metaId != ref.id else { return }
+            stremio.open(ref.type, ref.id)
+        }
         .onChange(of: stremio.playback != nil) { _, playing in
             if playing { preview.setMuted(true); preview.pause() } else { preview.resume() }
         }

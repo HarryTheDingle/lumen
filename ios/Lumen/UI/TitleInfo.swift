@@ -95,8 +95,12 @@ struct TitleInfo<Facts: View, Buttons: View>: View {
 
     /** Apple TV's order: "2026 · 2 hr 6 min", what the best stream offers (frosted badges: 4K, Dolby Vision…), then the scores */
     private var factsLine: some View {
-        HStack(spacing: 10) {
-            Text([title.year, runtimeText(title.runtime)].compactMap { $0 }.joined(separator: " · "))
+        // (wraps: a title with every badge and four scores is wider than a phone, and one long row pushed the
+        // whole header off both sides of the screen)
+        Flow(spacing: 10, lineSpacing: 8) {
+            let when = [title.year, runtimeText(title.runtime)].compactMap { $0 }.joined(separator: " · ")
+            // (none yet: no empty gap before the scores)
+            if !when.isEmpty { Text(when) }
             ForEach(formats, id: \.self) { f in
                 Text(f)
                     .font(.system(size: 11, weight: .bold))
@@ -104,11 +108,55 @@ struct TitleInfo<Facts: View, Buttons: View>: View {
                     .background(.white.opacity(0.12), in: .rect(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.35), lineWidth: 1))
             }
-            facts.padding(.leading, formats.isEmpty ? 0 : 4)
+            facts
         }
         .font(.subheadline)
         .foregroundStyle(.white.opacity(0.85))
         .lineLimit(1)
+    }
+}
+
+/** Lays its views out left to right, starting a new line when the next one won't fit */
+struct Flow: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(proposal.width ?? .infinity, subviews)
+        let width = rows.map { $0.width }.max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width.map { min(width, $0) } ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(bounds.width, subviews) {
+            var x = bounds.minX
+            for (i, size) in row.items {
+                subviews[i].place(at: CGPoint(x: x, y: y + row.height / 2), anchor: .leading, proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row { var items: [(Int, CGSize)] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(_ maxWidth: CGFloat, _ subviews: Subviews) -> [Row] {
+        var rows = [Row()]
+        for (i, view) in subviews.enumerated() {
+            var size = view.sizeThatFits(.unspecified)
+            size.width = min(size.width, maxWidth)
+            let gap = rows[rows.count - 1].items.isEmpty ? 0 : spacing
+            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + gap + size.width > maxWidth {
+                rows.append(Row())
+            }
+            let g = rows[rows.count - 1].items.isEmpty ? 0 : spacing
+            rows[rows.count - 1].items.append((i, size))
+            rows[rows.count - 1].width += g + size.width
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+        }
+        return rows.filter { !$0.items.isEmpty }
     }
 }
 
