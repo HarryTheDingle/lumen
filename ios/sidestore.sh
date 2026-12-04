@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # ios/sidestore.sh: publishes Lumen for SideStore, which signs and renews it on the iPhone and iPad itself.
 #
-#   ios/sidestore.sh 1.0.1 "What's new, one line"
+#   ios/sidestore.sh "What's new, one line"
+#
+# The version is the TV's (lumen3's versionName in tv/build.gradle.kts), so both apps read the same; an iPhone and
+# iPad update between TV releases adds a fourth number (3.6.0.1, 3.6.0.2…) so SideStore still sees it as newer.
+# LUMEN_IOS_VERSION=… sets it yourself.
 #
 # Builds the engine and app optimised (Release), unsigned (SideStore signs it with its own Apple ID), as an IPA;
 # puts it on a GitHub pre-release "ios-v<version>" of this repo; and adds the version to the SideStore source,
@@ -12,9 +16,14 @@
 # (Pre-releases, never "Latest": the TV's updater reads the latest release, and skips tags that aren't versions.)
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${1:?usage: ios/sidestore.sh VERSION NOTES}"
-NOTES="${2:-}"
+NOTES="${1:-}"
 REPO=HarryTheDingle/lumen
+TV="$(awk '/create\("lumen3"\)/{f=1} f && /versionName/{gsub(/[^0-9.]/,"",$3); print $3; exit}' ../tv/build.gradle.kts)"
+VERSION="${LUMEN_IOS_VERSION:-$TV}"
+if [ -z "${LUMEN_IOS_VERSION:-}" ]; then
+  n=0
+  while gh release view "ios-v$VERSION" --repo "$REPO" >/dev/null 2>&1; do n=$((n + 1)); VERSION="$TV.$n"; done
+fi
 TAG="ios-v$VERSION"
 BUILD="$(git rev-list --count HEAD)"
 OUT="$(mktemp -d)"
