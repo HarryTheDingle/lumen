@@ -677,8 +677,15 @@ struct TitleView: View {
         }
     }
 
+    /** Related, less what the rows above already show (the film's series, an anime's other seasons) */
+    private var relatedShown: [Title] {
+        let shown = Set((series?.films.map(\.id) ?? []) + seasons.map(\.id))
+        return related.filter { !shown.contains($0.id) }
+    }
+
     @ViewBuilder
     private var relatedRow: some View {
+        let related = relatedShown
         if !related.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: "Related")
