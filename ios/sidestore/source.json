@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.6.0.1",
+          "buildVersion": "157",
+          "date": "2026-12-04T23:50:33Z",
+          "localizedDescription": "Title pages: margins kept on every title, no greyed-out page after going back, no pull-down to close (Back or swipe from the left)",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0.1/Lumen.ipa",
+          "size": 26185993,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.6.0",
           "buildVersion": "154",
           "date": "2026-12-04T11:05:34Z",
@@ -42,11 +51,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.6.0",
-      "versionDate": "2026-12-04T11:05:34Z",
-      "versionDescription": "Lumen 3.6.0 for iPhone and iPad, numbered as the TV app: TV tab, AirPlay and Chromecast, episode downloads.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0/Lumen.ipa",
-      "size": 26172253
+      "version": "3.6.0.1",
+      "versionDate": "2026-12-04T23:50:33Z",
+      "versionDescription": "Title pages: margins kept on every title, no greyed-out page after going back, no pull-down to close (Back or swipe from the left)",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0.1/Lumen.ipa",
+      "size": 26185993
     }
   ],
   "news": []
