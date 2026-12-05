@@ -48,7 +48,13 @@ struct TitleView: View {
     /** The art at the top, chosen once the title's details are in and kept: it showed a stand-in, then swapped to another picture */
     @State private var backdrop: URL?
 
-    private var details: Details? { stremio.details?.metaId == ref.id ? stremio.details : nil }
+    /** The engine's open title, when it's this one (it holds one at a time: the page on top has it) */
+    private var live: Details? { stremio.details?.metaId == ref.id ? stremio.details : nil }
+    /** This page's own copy of its title, kept while another page has the engine (back to it, nothing greys out) */
+    @State private var held: Details?
+    private var details: Details? { live ?? held }
+    /** Play pressed while the engine was on another title: started once it's back on this one */
+    @State private var pendingStart: (videoId: String?, fromStart: Bool, shuffle: Bool)?
     private var title: Title { details?.title ?? Title(id: ref.id, type: ref.type, name: ref.name) }
     private var current: StreamChoices? {
         guard let c = choices, let v = details?.videoId, c.videoId == v else { return nil }
@@ -128,7 +134,18 @@ struct TitleView: View {
         // again once it's the page showing
         .onChange(of: "\(stremio.titlePages.last == pageToken)-\(stremio.details?.metaId ?? "")") {
             guard stremio.titlePages.last == pageToken, stremio.details?.metaId != ref.id else { return }
-            stremio.open(ref.type, ref.id)
+            // (the episode it was on, so its streams come back with it: kept a while by the engine, not asked again)
+            stremio.open(ref.type, ref.id, videoId: held?.videoId)
+        }
+        // the copy kept up to date while the engine's on this title
+        .onChange(of: live.map { "\($0.state)|\($0.streamsKey)|\($0.videoId ?? "")|\($0.videos.filter(\.watched).count)|\($0.title?.inLibrary == true)" }, initial: true) {
+            if let live, live.state == .ready { held = live }
+        }
+        .onChange(of: live?.state == .ready) { _, ready in
+            guard ready, let p = pendingStart else { return }
+            pendingStart = nil
+            choices = nil
+            start(p.videoId, fromStart: p.fromStart, shuffle: p.shuffle)
         }
         .onChange(of: stremio.playback != nil) { _, playing in
             if playing { preview.setMuted(true); preview.pause() } else { preview.resume() }
@@ -213,8 +230,8 @@ struct TitleView: View {
             }
         }
         // Lumen's reading of the streams, again as more addons answer
-        .task(id: details?.streamsKey) {
-            guard details?.videoId != nil else { return }
+        .task(id: "\(details?.streamsKey ?? "")|\(live != nil)") {
+            guard live?.videoId != nil else { return }  // (only the engine's own title: another page's streams would replace this one's)
             choices = await stremio.streams()
             // The pick checked (its server asked for the file) and its skip times fetched while the page is read, once the
             // addons have answered or it's a ready one: Play then has nothing left to wait for
@@ -272,6 +289,12 @@ struct TitleView: View {
     }
 
     private func start(_ videoId: String?, fromStart: Bool = false, shuffle: Bool = false) {
+        // (the engine's still on the page that was on top: this one's back in a moment, then it plays)
+        guard live?.state == .ready else {
+            pendingStart = (videoId, fromStart, shuffle)
+            stremio.open(ref.type, ref.id, videoId: held?.videoId)
+            return
+        }
         let target = videoId ?? details?.videoId ?? ref.id
         stremio.startFromBeginning(target, on: fromStart)
         // (Shuffle carries on with random episodes after this one, Next episode included; any other Play ends it)
