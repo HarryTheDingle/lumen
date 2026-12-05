@@ -203,7 +203,6 @@ final class Page: NSObject {
             play(link: args.string("link"))
         case "dx":
             let method = args.string("method")
-            if method == "phone.party.start" || method == "phone.party.join" { throw Failure(message: "Watch Party isn't in Lumen yet.") }
             if method == "report.send" {
                 guard let code = await sendReport(((args["args"] as? [Any])?.first as? String) ?? "") else { throw Failure(message: "The report couldn't be sent. Check you're online and signed in.") }
                 return code
@@ -403,8 +402,6 @@ final class Page: NSObject {
         // (an account's own things are on the sync server, not this phone: nothing to carry between accounts)
         case "phone.accountData": return JSON()
         case "phone.useAccountData": return true
-        case "phone.party.state": return nil
-        case "phone.party.leave", "phone.party.say": return nil
         case "report.send": return await sendReport(text(args, 0))
         case "phone.streams": return parse(core.phone.streams())
         case "phone.play":

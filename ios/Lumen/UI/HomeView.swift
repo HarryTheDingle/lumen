@@ -7,7 +7,6 @@ import SwiftUI
 struct HomeView: View {
     @Environment(Stremio.self) private var stremio
     @State private var account = false
-    @State private var party = false
     @State private var pastBillboard = false
 
     var body: some View {
@@ -82,11 +81,6 @@ struct HomeView: View {
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { party = true } label: { Image(systemName: "person.2.fill") }
-                    .accessibilityLabel("Watch party")
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             // The picture is the button, a perfect circle (not inside the bar's glass capsule)
             ToolbarItem(placement: .topBarTrailing) {
                 Button { account = true } label: {
@@ -102,7 +96,6 @@ struct HomeView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .sheet(isPresented: $account) { AccountView() }
-        .sheet(isPresented: $party) { PartyView() }
         .refreshable { stremio.refreshExtras() }
     }
 

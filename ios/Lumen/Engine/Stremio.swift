@@ -1078,21 +1078,6 @@ final class Stremio {
         }
     }
 
-    // MARK: - Watch party (Lumen's own: end-to-end encrypted, everyone streams from their own addons)
-
-    func party() async -> JSON? { await dx("phone.party.state") as? JSON }
-
-    func startParty(name: String) async -> String? {
-        await attempt("dx", ["method": "phone.party.start", "args": [name]])
-    }
-
-    func joinParty(code: String, name: String) async -> String? {
-        await attempt("dx", ["method": "phone.party.join", "args": [code, name]])
-    }
-
-    func leaveParty() { Task { await dx("phone.party.leave") } }
-    func sayInParty(_ text: String) { Task { await dx("phone.party.say", text) } }
-
     // MARK: - Playback: the page hands a stream over (dxbi-tv.js startHandoff), the player reports back
 
     private func handOver(_ json: String) {
@@ -1278,10 +1263,6 @@ final class Stremio {
     func progress(position: Double, duration: Double, paused: Bool) {
         // (Lumos: the engine keeps the place, not Stremio's page)
         page.progress(position: position, duration: duration)
-    }
-
-    func partyTick(position: Double, duration: Double, paused: Bool, buffering: Bool, rate: Double) {
-        page.js("window.__dxbiTv && window.__dxbiTv.onPartyTick(\(Int(position * 1000)), \(Int(duration * 1000)), \(paused), \(buffering), \(rate))")
     }
 
     /** The player closed: the page records where it got to, and goes on to the next episode when asked */

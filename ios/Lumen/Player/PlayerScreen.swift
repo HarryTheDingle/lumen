@@ -215,12 +215,6 @@ struct PlayerScreen: View {
             }
             .padding(.top, 4)
             Spacer()
-            if let party = playback.party {
-                Label("\(party.people.count)", systemImage: "person.2.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .glassEffect(.regular, in: .capsule)
-            }
             if playback.duration > 0, playback.live == nil {
                 Text("Ends at \(now.addingTimeInterval((playback.duration - playback.position) / max(playback.speed, 0.1)), format: .dateTime.hour().minute())")
                     .font(.footnote).foregroundStyle(Dx.muted).padding(.top, 12)

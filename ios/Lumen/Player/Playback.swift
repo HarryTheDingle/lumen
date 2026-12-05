@@ -7,7 +7,7 @@ import UIKit
 
 /**
  * One stream playing: what the page handed over (dxbi-tv.js's play payload), the player, and what
- * goes back to the page (watch progress, the watch party, how it closed).
+ * goes back to the page (watch progress, how it closed).
  */
 @MainActor
 @Observable
@@ -69,7 +69,6 @@ final class Playback: Identifiable {
     var fit = Fit.fit {
         didSet { mpv.gravity(fit.gravity) }
     }
-    var party: (code: String, people: [String])?
     var flash: String?
     /** It buffered while playing: the speed it was really getting, and lighter streams that fit it */
     var slow: (mbps: Double, options: [StreamOption])?
@@ -515,7 +514,7 @@ final class Playback: Identifiable {
     }
 
     /**
-     * A real stall (playing a while, not just after a seek, not a download or a watch party): first it
+     * A real stall (playing a while, not just after a seek, not a download): first it
      * waits for more before carrying on, 15 seconds (5 when the connection is clearly quicker than the
      * stream needs: over 3 times its bitrate), which rides out a slow patch. Stalling
      * again after that (or at the second stall when the server is clearly slower than the stream needs),
@@ -524,7 +523,7 @@ final class Playback: Identifiable {
     private func offerLighterIfStalling() {
         guard !offeredLighter, let since = stalledSince, Date().timeIntervalSince(since) >= 1.5,
               settledIn, Date().timeIntervalSince(mpv.lastSeek) > 4,
-              payload.text("offline") == nil, party == nil, stallStep < stallCount else { return }
+              payload.text("offline") == nil, stallStep < stallCount else { return }
         stallStep = stallCount
         // (bytes a second while it's catching up: all the server can give)
         let mbps = (mpv.number("cache-speed") ?? 0) * 8 / 1e6
@@ -559,7 +558,6 @@ final class Playback: Identifiable {
            let speed = mpv.number("cache-speed"), speed > 40_000, speedReadings.count < 1800 {
             speedReadings.append(speed * 8 / 1e6)
         }
-        stremio?.partyTick(position: position, duration: duration, paused: paused, buffering: buffering, rate: speed)
         // Stremio's watch progress, every few seconds
         if Date().timeIntervalSince(lastReport) > 5, mpv.started, live == nil {
             lastReport = Date()
@@ -620,7 +618,7 @@ final class Playback: Identifiable {
         return subtitles.first { $0.url == track.file }?.source ?? "addon"
     }
 
-    // MARK: - From the page's watch party
+    // MARK: - From the page (controls)
 
     func control(_ c: JSON) {
         switch c.string("cmd") {
@@ -629,7 +627,6 @@ final class Playback: Identifiable {
         case "seek": seek(to: c.double("ms") / 1000)
         case "rate": setSpeed(c.double("rate", 1))
         case "close": finish(ended: false)
-        case "party": party = c.bool("on") ? (c.string("code"), c.strings("people")) : nil
         case "toast": show(c.string("text"))
         default: break
         }
@@ -894,7 +891,7 @@ final class Playback: Identifiable {
         // Closed by the viewer (not the end, not a failure): kept a few minutes, paused, with all it's downloaded, for Play
         // or Resume on the same stream to carry straight on (HeldPlayback)
         // (not Live TV: a paused channel still holds the provider's one connection)
-        if !ended, error == nil, !next, ready, party == nil, payload.text("offline") == nil, live == nil, !wasRemote {
+        if !ended, error == nil, !next, ready, payload.text("offline") == nil, live == nil, !wasRemote {
             mpv.pause()
             HeldPlayback.hold(self, url: payload.string("url"))
         } else {
