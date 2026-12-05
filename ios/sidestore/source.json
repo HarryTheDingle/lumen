@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.6.2",
+          "buildVersion": "159",
+          "date": "2026-12-05T00:02:31Z",
+          "localizedDescription": "Going back to a title page is instant and never greys out",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.2/Lumen.ipa",
+          "size": 26189820,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.6.0.1",
           "buildVersion": "157",
           "date": "2026-12-04T23:50:33Z",
@@ -51,11 +60,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.6.0.1",
-      "versionDate": "2026-12-04T23:50:33Z",
-      "versionDescription": "Title pages: margins kept on every title, no greyed-out page after going back, no pull-down to close (Back or swipe from the left)",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.0.1/Lumen.ipa",
-      "size": 26185993
+      "version": "3.6.2",
+      "versionDate": "2026-12-05T00:02:31Z",
+      "versionDescription": "Going back to a title page is instant and never greys out",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.2/Lumen.ipa",
+      "size": 26189820
     }
   ],
   "news": []
