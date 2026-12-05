@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.6.3",
+          "buildVersion": "161",
+          "date": "2026-12-05T00:26:31Z",
+          "localizedDescription": "Watch party removed",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.3/Lumen.ipa",
+          "size": 26154369,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.6.2",
           "buildVersion": "159",
           "date": "2026-12-05T00:02:31Z",
@@ -60,11 +69,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.6.2",
-      "versionDate": "2026-12-05T00:02:31Z",
-      "versionDescription": "Going back to a title page is instant and never greys out",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.2/Lumen.ipa",
-      "size": 26189820
+      "version": "3.6.3",
+      "versionDate": "2026-12-05T00:26:31Z",
+      "versionDescription": "Watch party removed",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.3/Lumen.ipa",
+      "size": 26154369
     }
   ],
   "news": []
