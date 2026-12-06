@@ -149,6 +149,17 @@ class PlayerActivity : AppCompatActivity() {
     }
     /** How fast the stream came, as the player measured it while loading (bits a second) */
     private var measuredBps = 0L
+    /** Each load's speed (Mbit/s) while it played: a high one goes to the network's memory as it closes, as on iOS */
+    private val speedReadings = ArrayList<Double>()
+    // How it went once playing, for the log and the network's memory: stalls (buffering not after a seek), dropped frames
+    private var playingFrom = 0L
+    private var stalls = 0
+    private var stallStarted = 0L
+    private var stallsReported = 0
+    private var lastSeekAt = 0L
+    private var dropped = 0
+    /** The TV's display mode was looked at for this video's frame rate (once a stream) */
+    private var rateMatched = false
     private var clipChecked = false
     // Lumen's Streams list: the sources a swap changes headers on, the subtitles to keep, which stream plays, and
     // where a stream chosen from the list goes back to if it won't play
@@ -366,8 +377,47 @@ class PlayerActivity : AppCompatActivity() {
             init { exoAnalytics += this }
             override fun onBandwidthEstimate(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
                 if (totalBytesLoaded > 4_000_000) measuredBps = bitrateEstimate
+                if (totalLoadTimeMs >= 250 && totalBytesLoaded >= 1_000_000 && speedReadings.size < 400)
+                    speedReadings += totalBytesLoaded * 8.0 / totalLoadTimeMs / 1000.0
+            }
+            override fun onVideoInputFormatChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+                matchFrameRate(format)
+            }
+            override fun onPositionDiscontinuity(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastSeekAt = android.os.SystemClock.elapsedRealtime()
+            }
+            // Once playing: each stall and its length, and frames the TV couldn't show in time (adb logcat -s lumen-play)
+            override fun onPlaybackStateChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, state: Int) {
+                if (playingFrom == 0L) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                val line = bandwidth.bitrateEstimate / 1e6
+                if (state == Player.STATE_BUFFERING && stallStarted == 0L) {
+                    stallStarted = now
+                    val afterSeek = now - lastSeekAt < 4000
+                    if (!afterSeek) stalls++
+                    android.util.Log.i("lumen-play", "${if (afterSeek) "loading after a seek" else "STALL $stalls"} at ${exo.currentPosition / 1000} s, ${exo.totalBufferedDuration} ms in hand, line %.1f Mbps, stream %.1f Mbps".format(line, streamMbps(exo)))
+                } else if (state == Player.STATE_READY && stallStarted > 0L) {
+                    val took = now - stallStarted
+                    val afterSeek = stallStarted - lastSeekAt < 4000
+                    stallStarted = 0L
+                    android.util.Log.i("lumen-play", "${if (afterSeek) "seek" else "stall"} over after $took ms, line %.1f Mbps".format(line))
+                    // (a real stall, not a blink: what the line really gave goes to the network's memory, so the next pick fits it)
+                    if (!afterSeek && took >= 1500 && stallsReported < 3 && line > 0) {
+                        stallsReported++
+                        Phone.pageCall("phone.lighter", org.json.JSONArray().put(line).put(streamMbps(exo))) {}
+                    }
+                }
+            }
+            override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                dropped += droppedFrames
+                if (playingFrom > 0L) android.util.Log.i("lumen-play", "dropped $droppedFrames frames in $elapsedMs ms at ${exo.currentPosition / 1000} s ($dropped in all)")
+            }
+            override fun onRenderedFirstFrame(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                if (playingFrom == 0L) playingFrom = android.os.SystemClock.elapsedRealtime()
             }
         })
+        // (a kept player carries on: it's playing already, and its video's format came before)
+        if (reused) { playingFrom = android.os.SystemClock.elapsedRealtime(); exo.videoFormat?.let(::matchFrameRate) }
         fitControls()
         findViewById<View>(R.id.up_next_play).setOnClickListener { finishWith(next = true) }
         findViewById<View>(R.id.up_next_cancel).setOnClickListener {
@@ -887,6 +937,37 @@ class PlayerActivity : AppCompatActivity() {
         PlaybackBus.listener?.onProgress(exo.currentPosition, duration, !exo.isPlaying)
     }
 
+    /** What the stream playing needs (Mbit/s), from its tracks; 0 when they don't say */
+    private fun streamMbps(exo: ExoPlayer): Double =
+        ((exo.videoFormat?.bitrate ?: -1).coerceAtLeast(0) + (exo.audioFormat?.bitrate ?: -1).coerceAtLeast(0)) / 1e6
+
+    /**
+     * Matches the TV to the video's frame rate (Match Frame Rate, on unless turned off): most films and series are 24 frames
+     * a second, which a 60 Hz screen can only show unevenly, a small judder on slow pans. The screen goes dark for a moment
+     * as it changes; Lumen's loading screen is still up then. Back to the TV's own mode when the player closes.
+     */
+    private fun matchFrameRate(format: androidx.media3.common.Format) {
+        if (rateMatched || phone || format.frameRate <= 0f) return
+        rateMatched = true
+        val fps = format.frameRate
+        val display = (if (android.os.Build.VERSION.SDK_INT >= 30) display else null) ?: @Suppress("DEPRECATION") windowManager.defaultDisplay
+        val current = display.mode
+        val modes = display.supportedModes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+        // (how far a refresh rate is from a whole number of the video's frames: 0 for 23.976 at 23.976, 0.001 for it at 24 Hz)
+        fun off(rate: Float): Double { val k = Math.round(rate / fps).coerceAtLeast(1); return Math.abs(rate - k * fps) / (k * fps).toDouble() }
+        val desc = "video ${format.width}x${format.height} %.3f fps, screen ${current.physicalWidth}x${current.physicalHeight} %.3f Hz".format(fps, current.refreshRate)
+        if (!matchFrameRateEnabled(this)) { android.util.Log.i("lumen-play", "$desc (Match Frame Rate off)"); return }
+        if (off(current.refreshRate) < 0.0005) { android.util.Log.i("lumen-play", "$desc: already matches"); return }
+        // (the closest match; of equals the higher rate, 50 Hz rather than 25 for 25 fps)
+        val best = modes.filter { off(it.refreshRate) < 0.002 }.minWithOrNull(compareBy({ Math.round(off(it.refreshRate) * 10_000) }, { -it.refreshRate }))
+        if (best == null) {
+            android.util.Log.i("lumen-play", "$desc: no mode for it (the TV has ${display.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@%.3f".format(it.refreshRate) }})")
+            return
+        }
+        android.util.Log.i("lumen-play", "$desc: to %.3f Hz".format(best.refreshRate))
+        window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
+    }
+
     /** Closes the player and says how it went ([positionMs]/[durationMs]: where another app left it, instead of this one) */
     private fun finishWith(ended: Boolean = false, error: String? = null, next: Boolean = false, positionMs: Long? = null, durationMs: Long? = null, keep: Boolean = false) {
         if (closed) return
@@ -902,6 +983,10 @@ class PlayerActivity : AppCompatActivity() {
         if (toNext) loading?.next(nextTitle, nextId)
         // (Lumen starts the next episode itself, as Play does: the page just goes back, as for any close)
         PlaybackBus.closed(position, duration, ended, error, next && !toNext, measuredBps / 1_000_000.0)
+        // How it went, and what this network really gave: a high reading (the 75th of 100), from enough of them
+        val high = speedReadings.sorted().let { if (it.size >= 10) it[it.size * 3 / 4] else 0.0 }
+        if (playingFrom > 0L) android.util.Log.i("lumen-play", "played ${(android.os.SystemClock.elapsedRealtime() - playingFrom) / 1000} s: $stalls stalls, $dropped frames dropped, line %.1f Mbps (${speedReadings.size} readings)".format(high))
+        if (high > 0) Phone.pageCall("phone.networkSample", org.json.JSONArray().put(high)) {}
         // Back (not the end, not a failure): the player's kept a few minutes, paused, with what it's downloaded, for Play
         // or Resume on the same stream to carry straight on (HeldPlayer)
         val exoNow = player
@@ -1184,6 +1269,14 @@ class PlayerActivity : AppCompatActivity() {
         private const val SEEK_STEP_MS = 10_000L
         private const val DEVICE_PREFS = "lumen_device"
         private const val KEY_PASSTHROUGH = "hdmi_passthrough"
+        private const val KEY_MATCH_RATE = "match_frame_rate"
+
+        fun matchFrameRateEnabled(context: android.content.Context): Boolean =
+            context.getSharedPreferences(DEVICE_PREFS, android.content.Context.MODE_PRIVATE).getBoolean(KEY_MATCH_RATE, true)
+
+        fun setMatchFrameRate(context: android.content.Context, enabled: Boolean) {
+            context.getSharedPreferences(DEVICE_PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(KEY_MATCH_RATE, enabled).apply()
+        }
 
         fun defaultPassthrough(): Boolean {
             val mfg = android.os.Build.MANUFACTURER

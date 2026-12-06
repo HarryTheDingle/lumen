@@ -92,6 +92,14 @@ class PickTest {
         assertEquals(Triple(2160, 1080, "speed"), pick.lowered)
     }
 
+    @Test fun fourKNeedsRoomForItsPeaks() {
+        // 4K guesses 20 Mbps: with a fifth more for its busy scenes (24) it doesn't fit 30 * 0.75 = 22.5, but fits 35 * 0.75
+        val (tight, tightList) = lumosWith(baseStreams, speed = 30.0)
+        assertEquals(1080, tightList[tight.phone.pick(tightList)!!.index].second.res)
+        val (room, roomList) = lumosWith(baseStreams, speed = 35.0)
+        assertEquals(2160, roomList[room.phone.pick(roomList)!!.index].second.res)
+    }
+
     @Test fun preferImaxWinsAtSameResolution() {
         val streams = listOf(
             s("Torz", "4K DV Remux", title = "Dune.2160p.DV.Remux"),

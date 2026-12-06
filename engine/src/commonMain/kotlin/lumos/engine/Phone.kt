@@ -621,7 +621,9 @@ class Phone(private val lumos: Lumos) {
         val rate = { x: IndexedValue<Pair<Stream, Described>> -> mbps(x.value.first, x.value.second) }
         var fit = usable
         if (fitSpeed > 0) {
-            val fits = usable.filter { rate(it) <= fitSpeed * Speed.HEADROOM }
+            // (a 4K file's busy scenes run well above its average: it needs a fifth more room to play through them)
+            val peak = { x: IndexedValue<Pair<Stream, Described>> -> if (x.value.second.res >= 2160) Speed.PEAK_4K else 1.0 }
+            val fits = usable.filter { rate(it) * peak(it) <= fitSpeed * Speed.HEADROOM }
             val lightest = usable.minOf(rate)
             fit = fits.ifEmpty { usable.filter { rate(it) == lightest } }
         }

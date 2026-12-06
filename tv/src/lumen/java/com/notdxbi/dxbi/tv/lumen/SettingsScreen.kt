@@ -123,6 +123,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
     var speed by remember { mutableStateOf<String?>(null) }
     var refocus by remember { mutableStateOf<String?>(null) }
     var passthroughOn by remember { mutableStateOf(com.notdxbi.dxbi.tv.PlayerActivity.passthroughEnabled(context)) }
+    var matchRateOn by remember { mutableStateOf(com.notdxbi.dxbi.tv.PlayerActivity.matchFrameRateEnabled(context)) }
     val viewers by stremio.viewers.collectAsState()
     val sectionFocus = remember { Section.entries.associateWith { FocusRequester() } }
     val rightFirst = remember { FocusRequester() }
@@ -171,6 +172,15 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
             ) {
                 passthroughOn = !passthroughOn
                 com.notdxbi.dxbi.tv.PlayerActivity.setPassthroughEnabled(context, passthroughOn)
+            })
+            if (section == Section.Player) add(Item.Toggle(
+                "matchFrameRate",
+                "Match frame rate",
+                matchRateOn,
+                "Switch the TV to each film's own frame rate, so slow pans are smooth. The screen goes dark for a moment as a film starts.",
+            ) {
+                matchRateOn = !matchRateOn
+                com.notdxbi.dxbi.tv.PlayerActivity.setMatchFrameRate(context, matchRateOn)
             })
         }
         Section.Home -> listOf(

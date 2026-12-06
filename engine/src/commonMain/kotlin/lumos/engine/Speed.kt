@@ -188,5 +188,7 @@ class Speed(private val http: HttpClient, private val now: () -> Long) {
     companion object {
         /** A stream fits when it needs at most this share of the measured speed: speeds dip */
         const val HEADROOM = 0.75
+        /** A 4K stream's peaks, over its average bitrate, when matching it to the line */
+        const val PEAK_4K = 1.2
     }
 }
