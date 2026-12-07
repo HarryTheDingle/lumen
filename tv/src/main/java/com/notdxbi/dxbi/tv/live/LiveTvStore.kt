@@ -1274,6 +1274,15 @@ class LiveTvStore(
                 Triple(res, srcElapsedMs, ukElapsedMs)
             }
 
+            // Every provider failed this time (offline, a provider down): what was there stays, on screen and in the
+            // cache, rather than an empty Live TV saying it didn't load. The next refresh tries again.
+            if (loadResult.channels.isEmpty() && loadResult.reports.any { !it.success } && !initialEmpty) {
+                Log.w(TAG, "refresh: every provider failed, keeping ${_channels.value.size} channels")
+                _sourceReports.value = loadResult.reports
+                _uiState.value = _uiState.value.copy(loading = false, refreshing = false, error = null)
+                return@withLock
+            }
+
             synchronized(healthLock) {
                 for (evt in pendingHealthOutcomes) {
                     if (evt.success) {

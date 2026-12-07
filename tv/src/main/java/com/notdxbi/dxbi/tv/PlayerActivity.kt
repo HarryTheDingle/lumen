@@ -219,8 +219,11 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Phones turn freely; TVs stay landscape
-        if (phone) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        // A phone plays sideways (either way round), as the iPhone's player does; a tablet or an opened Fold turns
+        // freely, as the iPad's; TVs stay landscape
+        if (phone) requestedOrientation =
+            if (resources.configuration.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         // (Lumen for phones keeps the screen on only while a video plays: its player view says so, see PhonePlayer)
         if (!(lumenLook && !Phone.ownsKeys())) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)

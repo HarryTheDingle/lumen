@@ -191,6 +191,10 @@ class LivePlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // (the phone app: sideways on a phone, as the iPhone's player; free on a tablet or an opened Fold)
+        if (com.notdxbi.dxbi.tv.BuildConfig.PHONE_UI) requestedOrientation =
+            if (resources.configuration.smallestScreenWidthDp < 600) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
 
         val liveStore = LiveTvRuntime.currentStore()
         val channelId = intent.getStringExtra(EXTRA_CHANNEL_ID)
