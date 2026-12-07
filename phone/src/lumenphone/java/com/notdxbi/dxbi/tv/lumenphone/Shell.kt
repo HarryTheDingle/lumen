@@ -1,6 +1,13 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,8 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.GridView
@@ -58,17 +63,18 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 
-/** The tabs, as the iOS app has them (App.swift's AppTab): Home, Discover, Library, and Search last. Profile opens from Home's picture. */
+/** The tabs, as the iOS app has them (App.swift's AppTab): Home, Discover, TV, Library, and Search last. Profile opens from Home's picture. */
 enum class Tab(val label: String, val on: ImageVector, val off: ImageVector) {
     Home("Home", Icons.Filled.Home, Icons.Outlined.Home),
     Discover("Discover", Icons.Filled.GridView, Icons.Outlined.GridView),
+    Live("TV", Icons.Filled.Tv, Icons.Outlined.Tv),
     Library("Library", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-    Live("Live TV", Icons.Filled.LiveTv, Icons.Outlined.LiveTv),
     Search("Search", Icons.Filled.Search, Icons.Outlined.Search),
 }
 
-/** How tall the tab bar is above the gesture bar: screens leave this much room under their last row */
+/** How tall the floating tab bar is, and the gap under it: screens leave this much room above the gesture bar */
 private val BarHeight = 64.dp
+private val BarGap = 10.dp
 
 /**
  * The app once they're in: the tabs and the pages on them. On a phone (and the Fold folded) the tabs are a bar
@@ -94,7 +100,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                     val gesture = navigationBarHeight()
                     // (the bar stays on pushed pages too, as the iOS tab bar does on a title)
                     val barShown = bottomBar
-                    val bottomSpace = gesture + if (barShown) BarHeight else 0.dp
+                    val bottomSpace = gesture + if (barShown) BarHeight + BarGap else 0.dp
                     Box(Modifier.fillMaxSize().haze(haze)) {
                         NavStack(
                             nav,
@@ -141,29 +147,48 @@ private fun navigationBarHeight(): Dp =
     with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
 /**
- * The tab bar: frosted black over the screen, a hairline along its top, icons outlined and the chosen one filled
- * and white (Apple TV's selection: no colour, no pill behind it).
+ * The tab bar, as iOS 26's: a glass pill floating over the screen (what's under it blurred and a little brighter, a
+ * fine light edge, a brighter line along its top where the light catches it), every tab's icon and name white, and a
+ * darker pill behind the chosen one.
  */
 @Composable
 private fun TabBar(current: Tab, haze: HazeState, modifier: Modifier, onSelect: (Tab) -> Unit) {
-    Column(
+    val pill = RoundedCornerShape(percent = 50)
+    Box(
         modifier
             .fillMaxWidth()
-            .hazeChild(haze, style = HazeStyle(backgroundColor = Dx.Background, tint = HazeTint(Color.Black.copy(alpha = 0.72f)), blurRadius = 24.dp, noiseFactor = 0f))
-            .border(width = 0.5.dp, color = Dx.Line, shape = RectangleShape)
-            .windowInsetsPadding(WindowInsets.navigationBars),
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, bottom = BarGap),
     ) {
-        Row(Modifier.fillMaxWidth().height(BarHeight).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(BarHeight)
+                .shadow(18.dp, pill, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(pill)
+                .hazeChild(haze, style = HazeStyle(backgroundColor = Dx.Background, tints = listOf(HazeTint(Color.Black.copy(alpha = 0.28f)), HazeTint(Color.White.copy(alpha = 0.06f))), blurRadius = 22.dp, noiseFactor = 0f))
+                // the light on the glass: brighter along the top edge, fainter round the rest
+                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.35f to Color.Transparent))
+                .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.18f))), pill)
+                .padding(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Tab.entries.forEach { t ->
                 val on = t == current
+                val behind by animateColorAsState(if (on) Color.Black.copy(alpha = 0.42f) else Color.Transparent, label = "tab")
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) },
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(pill)
+                        .background(behind)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(if (on) t.on else t.off, contentDescription = t.label, tint = if (on) Dx.Selected else Dx.Muted, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(t.label, color = if (on) Dx.Text else Dx.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    Icon(t.on, contentDescription = t.label, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(2.dp))
+                    Text(t.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

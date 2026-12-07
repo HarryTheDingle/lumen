@@ -76,7 +76,7 @@ private fun LiveSignedIn(stremio: Stremio, store: LiveTvStore, engine: LiveEngin
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         Row(Modifier.fillMaxWidth().padding(start = layout.gutter, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Live TV", color = Dx.Text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text("TV", color = Dx.Text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             Box(Modifier.clickable { settings = true }.padding(12.dp)) { Icon(Icons.Filled.Settings, "Live TV settings", tint = Dx.Muted) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = layout.gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
