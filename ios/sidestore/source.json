@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.7.0",
+          "buildVersion": "182",
+          "date": "2026-12-07T13:01:45Z",
+          "localizedDescription": "Settings split into Playback, Audio & Subtitles, Player & Episodes; rewind live TV and From the Start; seek bar in catch-up; no MORE on title pages",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.7.0/Lumen.ipa",
+          "size": 26188095,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.6.4",
           "buildVersion": "167",
           "date": "2026-12-07T11:38:10Z",
@@ -78,11 +87,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.6.4",
-      "versionDate": "2026-12-07T11:38:10Z",
-      "versionDescription": "Home: the billboard grows when you pull down, like title pages (no black bar)",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.4/Lumen.ipa",
-      "size": 26155656
+      "version": "3.7.0",
+      "versionDate": "2026-12-07T13:01:45Z",
+      "versionDescription": "Settings split into Playback, Audio & Subtitles, Player & Episodes; rewind live TV and From the Start; seek bar in catch-up; no MORE on title pages",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.7.0/Lumen.ipa",
+      "size": 26188095
     }
   ],
   "news": []
