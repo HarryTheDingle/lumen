@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,8 +66,10 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 
 /** The tabs, as the iOS app has them (App.swift's AppTab): Home, Discover, TV, Library, and Search last. Profile opens from Home's picture. */
-enum class Tab(val label: String, val on: ImageVector, val off: ImageVector) {
-    Home("Home", Icons.Filled.Home, Icons.Outlined.Home),
+enum class Tab(val label: String, val on: ImageVector, val off: ImageVector, val iconSize: Dp = 26.dp, val iconNudge: Dp = 0.dp) {
+    // (Material's house sits small and high in its box, with room under it: drawn larger and lower, so it's the size of
+    // the others and as close to its name, as iOS's house.fill)
+    Home("Home", Icons.Filled.Home, Icons.Outlined.Home, iconSize = 30.dp, iconNudge = 2.dp),
     Discover("Discover", Icons.Filled.GridView, Icons.Outlined.GridView),
     Live("TV", Icons.Filled.Tv, Icons.Outlined.Tv),
     Library("Library", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
@@ -186,9 +190,11 @@ private fun TabBar(current: Tab, haze: HazeState, modifier: Modifier, onSelect: 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(t.on, contentDescription = t.label, tint = Color.White, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(2.dp))
-                    Text(t.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    // (iOS 26's tab bar: the symbol a touch larger than Material's 24, its name just under it)
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.BottomCenter) {
+                        Icon(t.on, contentDescription = t.label, tint = Color.White, modifier = Modifier.requiredSize(t.iconSize).offset(y = t.iconNudge))
+                    }
+                    Text(t.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.offset(y = (-3).dp))
                 }
             }
         }
