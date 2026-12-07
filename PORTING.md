@@ -171,6 +171,10 @@ name. It has every TV feature, uses Lumen 2 iOS's layout (archive/dxbi-stremio/i
 
 # Lumen 3 for Android phones and the Pixel Fold (started 2026-12-07)
 
+**Released 2026-12-07** as the main Android phone app: Lumen 2's id (com.harrythedingle.lumen) and key, version 3.6.0,
+lumen-phone.apk on the v3.6.0 release; Lumen 2 phones are offered it. Each later release: bump the phone's version with
+the TV's (phone/build.gradle.kts) and attach lumen-phone.apk (`:phone:assembleLumen3LumenphoneRelease`) as well.
+
 Lumen 2 had a phone app: the `lumenphone` flavor of dxbi-stremio/tv/app (about 15,000 lines of its own Kotlin, plus
 src/phonecommon's player, Chromecast, downloads and other-app playing), native Compose screens in the iPhone app's
 layout over Stremio's hidden web page. It's ported the way the TV was: Lumen 2's screens copied unchanged, only the
