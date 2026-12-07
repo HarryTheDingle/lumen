@@ -19,11 +19,40 @@ object PlayerCaps {
 
     val dolbyVision: Boolean get() = "video/dolby-vision" in decoders
 
+    private fun videoDecoders(mime: String) = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { c -> !c.isEncoder && c.supportedTypes.any { it.equals(mime, true) } }
+    }.getOrDefault(emptyList())
+
+    /** 10-bit HEVC (Main10): every HDR and Dolby Vision file is, and most 4K. (True when the phone can't say) */
+    private val hevcMain10: Boolean by lazy {
+        val list = videoDecoders("video/hevc")
+        list.isEmpty() || list.any { c ->
+            c.getCapabilitiesForType("video/hevc").profileLevels.any {
+                it.profile == android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 ||
+                    it.profile == android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10
+            }
+        }
+    }
+
+    /** Whether a decoder for [mime] takes a 4K picture (true when the phone can't say) */
+    private val fourK = mutableMapOf<String, Boolean>()
+    private fun decodes4K(mime: String): Boolean = synchronized(fourK) {
+        fourK.getOrPut(mime) {
+            val list = videoDecoders(mime)
+            list.isEmpty() || list.any { c -> runCatching { c.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(3840, 2160) }.getOrNull() != false }
+        }
+    }
+
+    private fun mimeOf(codec: String) = when (codec) { "HEVC" -> "video/hevc"; "AV1" -> "video/av01"; else -> "video/avc" }
+
     /** Why [s] won't play well on this phone (null: it should) */
     fun problem(s: StreamOption): String? = when {
         s.dvOnly && !dolbyVision -> "Dolby Vision only: this phone can't show it properly"
         s.codec == "AV1" && "video/av01" !in decoders -> "AV1: this phone can't decode it"
         s.codec == "HEVC" && "video/hevc" !in decoders -> "HEVC: this phone can't decode it"
+        // (HDR and Dolby Vision are 10-bit; a phone without a 10-bit decoder shows nothing but sound)
+        (s.hdr || s.dv) && !hevcMain10 -> "HDR: this phone can't decode 10-bit video"
+        s.res >= 2160 && !decodes4K(mimeOf(s.codec)) -> "4K: this phone can't decode it"
         else -> null
     }
 
