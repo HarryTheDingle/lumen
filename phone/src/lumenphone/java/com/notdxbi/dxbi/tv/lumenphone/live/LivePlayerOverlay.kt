@@ -338,7 +338,9 @@ private fun Controls(state: LiveOverlayState, actions: LiveOverlayActions, onPip
             if (prog != null && !state.isCatchup) {
                 val now = System.currentTimeMillis()
                 val len = (prog.endMs - prog.startMs).coerceAtLeast(1L)
-                ProgressLine(((now - prog.startMs).toFloat() / len))
+                // (a channel with catch-up: drag back along it to rewind what's on, as the TV's left button does)
+                if (ch.hasCatchup) LiveRewind(prog.startMs, prog.endMs, actions)
+                else ProgressLine(((now - prog.startMs).toFloat() / len))
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("LIVE", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFE5484D)).padding(horizontal = 6.dp, vertical = 2.dp))
@@ -356,6 +358,41 @@ private fun Controls(state: LiveOverlayState, actions: LiveOverlayActions, onPip
                 else if (state.nowProgramme != null && ch.hasCatchup) LiveButton("From the start", primary = false, onClick = actions.onWatchFromStart)
             }
         }
+    }
+}
+
+/**
+ * What's on, as far as now, on a channel with catch-up: dragging back along it picks a moment of the programme (its
+ * time and how far behind live show as it moves), and letting go plays from there (catch-up). It can't go past now.
+ */
+@Composable
+private fun LiveRewind(startMs: Long, endMs: Long, actions: LiveOverlayActions) {
+    var dragging by remember { mutableStateOf(false) }
+    var value by remember { mutableFloatStateOf(0f) }
+    val now = System.currentTimeMillis()
+    val len = (endMs - startMs).coerceAtLeast(1L)
+    val live = ((now - startMs).toFloat() / len).coerceIn(0f, 1f)
+    Column {
+        if (dragging) {
+            val at = startMs + (value * len).toLong()
+            val behind = ((now - at) / 60_000L).coerceAtLeast(0L)
+            Text(
+                "${LiveTime.hm(at)}  ·  ${if (behind == 0L) "live" else "$behind min behind"}",
+                color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Slider(
+            value = if (dragging) value else live,
+            onValueChange = { dragging = true; value = it.coerceAtMost(live) },
+            onValueChangeFinished = {
+                val at = startMs + (value * len).toLong()
+                dragging = false
+                // (let go near the live point: it stays live)
+                if (System.currentTimeMillis() - at > 15_000L) actions.onRewindTo(at)
+            },
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
+            modifier = Modifier.height(28.dp),
+        )
     }
 }
 

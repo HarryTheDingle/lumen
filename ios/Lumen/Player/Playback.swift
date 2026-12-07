@@ -136,6 +136,11 @@ final class Playback: Identifiable {
 
     /** A Live TV channel (its id): no saved place, previews, other streams or Up Next; closing hands it back to LiveTV */
     var live: String? { payload.text("live") }
+    /** Live TV: the programme on when it started (its times), and whether the channel keeps catch-up to rewind into */
+    var liveProgramme: (start: Date, end: Date)?
+    var liveCatchup = false
+    /** Live TV from catch-up: the moment the stream starts at (nil: live). The seek bar and ±10 show while it's set */
+    var catchupFrom: Date?
 
     init(payload: JSON, stremio: Stremio) {
         self.payload = payload
@@ -143,6 +148,11 @@ final class Playback: Identifiable {
         subtitleStyle = payload.object("subtitleStyle") ?? [:]
         title = payload.string("title")
         subtitle = payload.string("subtitle")
+        if payload.double("programmeStart") > 0, payload.double("programmeEnd") > 0 {
+            liveProgramme = (Date(timeIntervalSince1970: payload.double("programmeStart") / 1000), Date(timeIntervalSince1970: payload.double("programmeEnd") / 1000))
+        }
+        liveCatchup = payload.bool("catchupChannel")
+        if payload.double("catchupFrom") > 0 { catchupFrom = Date(timeIntervalSince1970: payload.double("catchupFrom") / 1000) }
         accent = UIColor(hex: payload.string("accent")) ?? UIColor(red: 0.9, green: 0.04, blue: 0.08, alpha: 1)
         segments = payload.objects("skips").compactMap { o in
             let type = o.string("type")
@@ -223,6 +233,23 @@ final class Playback: Identifiable {
      * Another stream of the same video, in this player at this second (the Streams button, or lighter
      * ones offered after stalls): the other file opens where this one was, nothing closes
      */
+    /**
+     * Live TV: the same channel from another point, in this player: catch-up of what's on from [from], or live again
+     * (nil). The stream starts at its own beginning.
+     */
+    func retune(url: String, headers: [String: String], from: Date?, programme: (start: Date, end: Date)?) {
+        catchupFrom = from
+        if let programme { liveProgramme = programme }
+        position = 0
+        duration = 0
+        streamURL = url
+        streamHeaders = headers
+        mpv.property("cache-pause-wait", "1")
+        mpv.load(url, start: 0, headers: headers, audioLanguage: payload.text("audioLanguage"), subtitleLanguage: payload.text("subtitleLanguage"))
+        if paused { toggle() }
+        show(from == nil ? "Back to live" : "From \(LiveTV.clock(from!))")
+    }
+
     func switchTo(url: String, headers: [String: String], label: String) {
         let at = position
         slow = nil

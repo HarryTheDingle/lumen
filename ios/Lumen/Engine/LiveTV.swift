@@ -340,6 +340,14 @@ final class LiveTV {
             "streamId": o.string("streamId"),
         ]
         if let logo = o.text("logo") { payload["poster"] = logo }
+        // (for the player's rewind: what's on, and whether the channel keeps catch-up)
+        let ch = channel(p.channel)
+        if let prog = ch?.now {
+            payload["programmeStart"] = Double(Self.ms(prog.start))
+            payload["programmeEnd"] = Double(Self.ms(prog.end))
+        }
+        payload["catchupChannel"] = (ch?.catchupDays ?? 0) > 0
+        if let c = p.catchup { payload["catchupFrom"] = Double(Self.ms(c.0)) }
         if p.attempt > 0 { stremio.show("Trying another stream (\(p.attempt + 1) of \(o.int("total")))") }
         Log.note("live: \(p.name) stream \(p.attempt + 1)/\(o.int("total")) \(o.string("quality")) · \(o.string("source"))")
         stremio.play(live: payload)
@@ -354,6 +362,35 @@ final class LiveTV {
                 try? await self.core?.phoneLive.presence(action: "heartbeat", sourceId: p.sourceId, channelName: p.name)
             }
         }
+    }
+
+    /**
+     * The channel playing, from another point in the same player: what's on now from [at] (catch-up; its start when
+     * nil), as the TV's left button and the phone's live bar do.
+     */
+    func rewind(to at: Date? = nil) {
+        guard let p = playing, let ch = channel(p.channel), ch.catchupDays > 0, let prog = ch.now else { return }
+        let from = min(max(at ?? prog.start, prog.start), Date())
+        Task { await retune(p.channel, catchup: (from, prog.end), programme: (prog.start, prog.end)) }
+    }
+
+    /** Back to live, in the same player */
+    func goLive() {
+        guard let p = playing else { return }
+        Task { await retune(p.channel, catchup: nil, programme: channel(p.channel)?.now.map { ($0.start, $0.end) }) }
+    }
+
+    private func retune(_ channelId: String, catchup: (Date, Date)?, programme: (start: Date, end: Date)?) async {
+        guard let core, let stremio, playing?.channel == channelId else { return }
+        let from = catchup.map { Self.ms($0.0) } ?? 0, to = catchup.map { Self.ms($0.1) } ?? 0
+        guard let text = try? await core.phoneLive.play(channelId: channelId, attempt: 0, nowMs: Self.now(), startMs: from, endMs: to, anyway: true),
+              let o = Json.decode(text) as? JSON, o.text("conflict") == nil, let url = o.text("url") else {
+            stremio.show(catchup == nil ? "Live wouldn't play" : "Catch-up isn't there for this")
+            return
+        }
+        playing?.catchup = catchup
+        let headers = (o.object("headers") ?? [:]).compactMapValues { $0 as? String }
+        stremio.playback?.retune(url: url, headers: headers, from: catchup?.0, programme: programme)
     }
 
     /** The player closed: on to the next stream if this one failed, else the provider is let go */

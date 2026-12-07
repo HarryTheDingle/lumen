@@ -199,7 +199,7 @@ struct PlayerScreen: View {
             VStack(spacing: 0) {
                 topBar
                 Spacer()
-                if playback.live != nil { liveBar } else { bottomBar }
+                if playback.live == nil { bottomBar } else if playback.catchupFrom != nil { catchupBar } else { liveBar }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
@@ -242,7 +242,7 @@ struct PlayerScreen: View {
 
     private var centre: some View {
         HStack(spacing: 56) {
-            if playback.live == nil {
+            if playback.live == nil || playback.catchupFrom != nil {
                 GlassCircle(icon: "gobackward.10", label: "Back 10 seconds", size: 62) { playback.back(); poke() }
             }
             Button {
@@ -257,24 +257,74 @@ struct PlayerScreen: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .accessibilityLabel(playback.paused ? "Play" : "Pause")
-            if playback.live == nil {
+            if playback.live == nil || playback.catchupFrom != nil {
                 GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.seek(by: 10); poke() }
             }
         }
     }
 
-    /** Live TV: no seek bar (a live channel has no end), just LIVE, and audio and subtitles */
+    /**
+     * Live TV: LIVE, and audio and subtitles. On a channel with catch-up, what's on as far as now: dragging back along
+     * it picks a moment of the programme and letting go plays from there (as the TV's left button), and From the
+     * Start plays it from its beginning.
+     */
     private var liveBar: some View {
-        HStack(spacing: 10) {
-            Text("LIVE")
-                .font(.caption.weight(.heavy))
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.white, in: .capsule)
-                .foregroundStyle(.black)
-            Spacer()
-            if playback.remote == nil { TracksMenu(playback: playback, onOpen: hold) }
+        VStack(alignment: .leading, spacing: 10) {
+            if playback.liveCatchup, let prog = playback.liveProgramme, prog.end > now {
+                LiveRewindBar(start: prog.start, end: prog.end, now: now, accent: Color(playback.accent)) { at in
+                    LiveTV.shared.rewind(to: at)
+                    poke()
+                } onDrag: { hideTask?.cancel() }
+            }
+            HStack(spacing: 10) {
+                Text("LIVE")
+                    .font(.caption.weight(.heavy))
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(.white, in: .capsule)
+                    .foregroundStyle(.black)
+                if let prog = playback.liveProgramme {
+                    Text("\(LiveTV.clock(prog.start)) – \(LiveTV.clock(prog.end))").foregroundStyle(Dx.muted)
+                }
+                Spacer()
+                if playback.liveCatchup, playback.liveProgramme != nil {
+                    Button { LiveTV.shared.rewind(to: nil); poke() } label: { Label("From the Start", systemImage: "backward.end.fill") }
+                        .buttonStyle(.glass)
+                }
+                if playback.remote == nil { TracksMenu(playback: playback, onOpen: hold) }
+            }
         }
         .font(.subheadline.weight(.semibold))
+    }
+
+    /** Live TV from catch-up: the stream's own seek bar, the time of day it's at, and Live to go back */
+    private var catchupBar: some View {
+        VStack(spacing: 10) {
+            Scrubber(position: scrubbing ?? landing ?? playback.position, duration: playback.duration, accent: Color(playback.accent), segments: [], buffered: playback.buffered) { value, done in
+                if done {
+                    playback.seek(to: value)
+                    landing = value
+                    scrubbing = nil
+                    poke()
+                    Task {
+                        try? await Task.sleep(for: .seconds(3))
+                        if landing == value { landing = nil }
+                    }
+                } else {
+                    scrubbing = value
+                    hideTask?.cancel()
+                }
+            }
+            HStack(spacing: 10) {
+                if let from = playback.catchupFrom {
+                    Text(LiveTV.clock(from.addingTimeInterval(scrubbing ?? landing ?? playback.position))).monospacedDigit()
+                }
+                Spacer()
+                Button { LiveTV.shared.goLive(); poke() } label: { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
+                    .buttonStyle(.glass)
+                if playback.remote == nil { TracksMenu(playback: playback, onOpen: hold) }
+            }
+            .font(.subheadline.weight(.semibold))
+        }
     }
 
     private var bottomBar: some View {
@@ -935,4 +985,57 @@ private struct LayerView: UIViewRepresentable {
     }
     func makeUIView(context: Context) -> Host { Host(layer) }
     func updateUIView(_ v: Host, context: Context) {}
+}
+
+/**
+ * A live programme from its start to its end, filled as far as now: drag back along it to pick a moment (its time and
+ * how far behind live show above it), and letting go plays from there. It can't go past now.
+ */
+private struct LiveRewindBar: View {
+    var start: Date
+    var end: Date
+    var now: Date
+    var accent: Color
+    var onRewind: (Date) -> Void
+    var onDrag: () -> Void
+    @State private var picked: Double?
+
+    var body: some View {
+        let len = max(end.timeIntervalSince(start), 1)
+        let live = min(max(now.timeIntervalSince(start) / len, 0), 1)
+        let shown = picked ?? live
+        VStack(alignment: .leading, spacing: 6) {
+            if let picked {
+                let at = start.addingTimeInterval(picked * len)
+                let behind = Int(now.timeIntervalSince(at) / 60)
+                Text("\(LiveTV.clock(at))  ·  \(behind <= 0 ? "live" : "\(behind) min behind")")
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.25)).frame(height: 5)
+                    Capsule().fill(.white.opacity(0.45)).frame(width: g.size.width * live, height: 5)
+                    Capsule().fill(accent).frame(width: g.size.width * shown, height: 5)
+                    Circle().fill(.white).frame(width: picked == nil ? 12 : 20).offset(x: g.size.width * shown - (picked == nil ? 6 : 10))
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            onDrag()
+                            picked = min(max(v.location.x / g.size.width, 0), live)
+                        }
+                        .onEnded { _ in
+                            guard let p = picked else { return }
+                            picked = nil
+                            let at = start.addingTimeInterval(p * len)
+                            // (let go near the live point: it stays live)
+                            if now.timeIntervalSince(at) > 15 { onRewind(at) }
+                        }
+                )
+            }
+            .frame(height: 24)
+        }
+    }
 }

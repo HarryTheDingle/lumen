@@ -124,6 +124,8 @@ data class LiveOverlayActions(
     val onGoLive: () -> Unit,
     /** The programme on now, from its start (catch-up) */
     val onWatchFromStart: () -> Unit = {},
+    /** The programme on now, from this moment of it (epoch ms; catch-up): a phone's drag back along the live bar */
+    val onRewindTo: (Long) -> Unit = {},
     /** Lumen has what's on: play it there (true: from its start; false: from where the channel is) */
     val onWatchInLumen: (Boolean) -> Unit = {},
     val onDismissLumenOffer: () -> Unit = {},
@@ -337,6 +339,19 @@ class LivePlayerActivity : AppCompatActivity() {
                         channel = currentChannelFlow.value,
                         preferredStreamId = activeStreamIdFlow.value,
                         catchup = prog,
+                    )
+                }
+            },
+            onRewindTo = { atMs ->
+                cancelScrub(restorePlay = false)
+                val now = System.currentTimeMillis()
+                val prog = store?.nowAndNext(currentChannelFlow.value, now)?.first
+                if (prog != null && currentChannelFlow.value.hasCatchup) {
+                    startChannelTune(
+                        channel = currentChannelFlow.value,
+                        preferredStreamId = activeStreamIdFlow.value,
+                        catchup = prog,
+                        catchupStartAtMs = atMs.coerceIn(prog.startMs, now),
                     )
                 }
             },
