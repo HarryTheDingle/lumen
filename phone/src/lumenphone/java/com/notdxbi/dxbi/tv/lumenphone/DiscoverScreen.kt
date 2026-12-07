@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -168,12 +169,18 @@ private fun PlatformChip(name: String, on: Boolean, colour: Color, icon: String?
     }
 }
 
-/** Lumen's app icon (For You's mark, as the iPhone's LumenIcon) */
+/**
+ * Lumen's app icon (For You's mark, as the iPhone's LumenIcon). The launcher icon is adaptive (layers Compose can't
+ * draw), so its two layers are drawn here: the background colour, and the foreground at the size the launcher shows it
+ * (its middle two-thirds).
+ */
 @Composable
-fun LumenIcon(modifier: Modifier) = androidx.compose.foundation.Image(
-    androidx.compose.ui.res.painterResource(com.notdxbi.dxbi.tv.R.mipmap.ic_launcher), contentDescription = null, modifier = modifier,
-    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-)
+fun LumenIcon(modifier: Modifier) = Box(modifier.background(androidx.compose.ui.res.colorResource(com.notdxbi.dxbi.tv.R.color.lumen_icon_background))) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.notdxbi.dxbi.tv.R.mipmap.ic_launcher_foreground), contentDescription = null,
+        modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f },
+    )
+}
 
 /**
  * The page's heading: the service's own logo, large, with its name (For You: Lumen's icon). The same height on

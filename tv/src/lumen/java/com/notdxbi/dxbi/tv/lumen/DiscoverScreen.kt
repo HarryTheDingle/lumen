@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -182,7 +183,10 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
                     GlideScope { group ->
                     Row(Modifier.padding(horizontal = Dx.Gutter, vertical = 6.dp).then(group), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill("For You", selected = forYou, onClick = { choose("") }, compact = true, modifier = if (forYou) Modifier.focusRequester(chosenPill) else Modifier, leading = {
-                            Image(painterResource(com.notdxbi.dxbi.tv.R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(24.dp).clip(RoundedCornerShape(Dx.RCard)))
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(Dx.RCard)).background(androidx.compose.ui.res.colorResource(com.notdxbi.dxbi.tv.R.color.lumen_icon_background))) {
+                                // (the launcher icon is adaptive, which Compose can't draw: its foreground layer, at the launcher's size)
+                                Image(painterResource(com.notdxbi.dxbi.tv.R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                            }
                         })
                         DiscoverFeed.platforms.forEach { p ->
                             Pill(p.name, selected = selected == p.id, onClick = { choose(p.id) }, tint = p.colour, compact = true, modifier = if (selected == p.id) Modifier.focusRequester(chosenPill) else Modifier, leading = {

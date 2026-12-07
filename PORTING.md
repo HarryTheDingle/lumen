@@ -237,8 +237,7 @@ Harry's answers (2026-12-07):
    and the rest, Streaming server), Audio & Subtitles (languages, subtitles at start, style, size; the TV's HDMI
    passthrough), Player & Episodes (skips, Up Next, blur, clock, seek previews, trailers; the TV's frame rate). Subtitle style and size, the player clock and seek previews are
    Android-only there until the iPhone's player draws them.
-   Still different from iOS: Account page (TorBox key, stream addons, Sign In a Device, Stremio import: Android's row
-   opens Lumen 2's AccountsPage), Rate Movies & Series (QuickRate) and the title page's rate star, Library calendar,
+   Still different from iOS: Rate Movies & Series (QuickRate) and the title page's rate star, Library calendar,
    Franchises, Genius Browse, Free UK apps, filmmaker pages; Profile is a full page, not a sheet. Android keeps Check
    for Updates (it updates itself). iOS's Sports page is simpler than Android's: worth porting Android's to iOS.
 2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,

@@ -5,6 +5,14 @@
 // Android phones".
 import java.util.Properties
 
+// Lumen 2's release key, as the TV's (tv/lumen-release.jks, its passwords in tv/lumen-keystore.properties, both kept
+// out of git and backed up): Lumen 3 installs over Lumen 2's phone app, so it must be signed with the same key
+val lumenProps = Properties().apply {
+    val f = file("../tv/lumen-keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val lumenKey = lumenProps.getProperty("storeFile")?.let { file("../tv/$it") }?.takeIf { it.exists() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -24,8 +32,8 @@ android {
         buildConfigField("String", "UPDATE_REPO", "\"HarryTheDingle/lumen\"")
         buildConfigField("String", "UPDATE_FEED", "\"\"")
         buildConfigField("String", "APK_NAME", "\"lumen-phone.apk\"")
-        // Self-updating is switched on once the phone app has a release channel (PORTING.md)
-        buildConfigField("boolean", "SELF_UPDATE", "false")
+        // Updates from Lumen's GitHub releases, as Lumen 2's phone app did: lumen-phone.apk on the Latest release
+        buildConfigField("boolean", "SELF_UPDATE", "true")
         // The status and gesture bars stay, as on the iPhone
         buildConfigField("boolean", "IMMERSIVE", "false")
         buildConfigField("boolean", "PHONE_UI", "true")
@@ -39,10 +47,11 @@ android {
     productFlavors {
         create("lumen3") {
             dimension = "brand"
-            // Installs beside Lumen 2's phone app (com.harrythedingle.lumen) until Harry says it takes its place
-            applicationId = "com.harrythedingle.lumen3"
-            versionName = "3.0.0"
-            versionCode = 30000
+            // Lumen 2's phone app's id: Lumen 3 is its update. The version follows the TV's (tv/build.gradle.kts), as the
+            // two go out on the same GitHub release and Lumen 2 checks the release's version against its own
+            applicationId = "com.harrythedingle.lumen"
+            versionName = "3.6.0"
+            versionCode = 30600
         }
         create("lumenphone") { dimension = "device" }
     }
@@ -63,15 +72,29 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        if (lumenKey != null) create("lumen") {
+            storeFile = lumenKey
+            storePassword = lumenProps.getProperty("storePassword")
+            keyAlias = lumenProps.getProperty("keyAlias")
+            keyPassword = lumenProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
-        debug { ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") } }
+        debug {
+            ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
+            // (beside the real app, as Lumen 2's were, and never offered a release over itself)
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
         release {
             ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "../tv/proguard-rules.pro", "proguard-rules.pro")
-            // (no release key yet: signed with the debug key so it installs for testing)
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (lumenKey != null) signingConfigs.getByName("lumen") else signingConfigs.getByName("debug")
         }
     }
 
