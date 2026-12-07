@@ -65,7 +65,8 @@ fun BrowseHeader(title: String, gutter: Dp, onSeeAll: (() -> Unit)? = null) {
         Modifier.fillMaxWidth().then(if (onSeeAll != null) Modifier.clickable(onClick = onSeeAll) else Modifier).padding(horizontal = gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = Dx.Text, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        // (a long name wraps, as the iPhone's Discover rows do; one with a See All arrow stays on a line)
+        Text(title, color = Dx.Text, style = MaterialTheme.typography.titleLarge, maxLines = if (onSeeAll == null) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (onSeeAll != null) Icon(Icons.Filled.ChevronRight, contentDescription = "See all", tint = Dx.Muted, modifier = Modifier.padding(start = 2.dp).size(22.dp))
     }
 }
