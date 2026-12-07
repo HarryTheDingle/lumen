@@ -3,7 +3,7 @@
   "identifier": "com.harrythedingle.lumen.source",
   "subtitle": "Lumen for iPhone and iPad",
   "iconURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-source/icon-1024.png",
-  "tintColor": "#FFFFFF",
+  "tintColor": "#3478F6",
   "apps": [
     {
       "name": "Lumen",
@@ -12,7 +12,7 @@
       "subtitle": "Films, series and live TV",
       "localizedDescription": "Lumen for iPhone and iPad: films and series from your Stremio addons, Live TV and Sports, downloads, AirPlay and Chromecast.",
       "iconURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-source/icon-1024.png",
-      "tintColor": "#FFFFFF",
+      "tintColor": "#3478F6",
       "category": "entertainment",
       "appPermissions": {
         "entitlements": [],
@@ -23,6 +23,15 @@
         }
       },
       "versions": [
+        {
+          "version": "3.6.4",
+          "buildVersion": "167",
+          "date": "2026-12-07T11:38:10Z",
+          "localizedDescription": "Home: the billboard grows when you pull down, like title pages (no black bar)",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.4/Lumen.ipa",
+          "size": 26155656,
+          "minOSVersion": "26.0"
+        },
         {
           "version": "3.6.3",
           "buildVersion": "161",
@@ -69,11 +78,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.6.3",
-      "versionDate": "2026-12-05T00:26:31Z",
-      "versionDescription": "Watch party removed",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.3/Lumen.ipa",
-      "size": 26154369
+      "version": "3.6.4",
+      "versionDate": "2026-12-07T11:38:10Z",
+      "versionDescription": "Home: the billboard grows when you pull down, like title pages (no black bar)",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.6.4/Lumen.ipa",
+      "size": 26155656
     }
   ],
   "news": []
