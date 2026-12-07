@@ -330,7 +330,7 @@ class Engine(context: Context) {
 
     private fun ctx() = JSONObject()
         .put("signedIn", core.signedIn)
-        .put("user", JSONObject().put("email", "Lumos"))
+        .put("user", JSONObject().put("email", "Lumen"))
         .put("settings", JSONObject())
         .put("addons", JSONArray())
 

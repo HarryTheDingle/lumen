@@ -285,7 +285,7 @@ class Sync(private val server: String, private val http: HttpClient, var session
     private suspend fun call(path: String, body: JsonObject, signed: Boolean = false): JsonObject {
         val r = http.post(server.trimEnd('/') + path) {
             contentType(ContentType.Application.Json)
-            if (signed) bearerAuth(session?.token ?: throw SyncError(401, "Sign in to Lumos."))
+            if (signed) bearerAuth(session?.token ?: throw SyncError(401, "Sign in to Lumen."))
             setBody(body.toString())
         }
         val o = runCatching { json.parseToJsonElement(r.bodyAsText()).obj() }.getOrNull()

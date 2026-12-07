@@ -64,7 +64,7 @@ class Phone(private val lumos: Lumos) {
                         put("key", "lumos:${l.str("id")}")
                         put("name", l.str("name") ?: "")
                         put("type", "")
-                        put("addon", "Lumos")
+                        put("addon", "Lumen")
                         put("numbered", l.bool("numbered") == true)
                         l.str("service")?.let { put("service", it) }
                         put("future", l.bool("future") == true)
