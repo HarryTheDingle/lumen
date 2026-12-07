@@ -360,10 +360,13 @@ private struct Billboard: View {
                             .opacity(i == index ? 1 - fade : i == toward ? fade : 0)
                     }
                 }
-                // (Home scrolled up: the art goes at half its speed, as Apple TV's)
-                .visualEffect { content, proxy in
+                // (Home scrolled up: the art goes at half its speed, as Apple TV's; pulled down, it grows from its
+                // bottom edge to fill the gap, as a title page's does)
+                .visualEffect { [height] content, proxy in
                     let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
-                    return content.offset(y: y < 0 ? -y * 0.5 : 0)
+                    return content
+                        .scaleEffect(y > 0 ? 1 + y / height : 1, anchor: .bottom)
+                        .offset(y: y < 0 ? -y * 0.5 : 0)
                 }
                 ForEach(shown, id: \.self) { i in
                     // (the words go out in the first half of the change, the next ones come in over the second)
@@ -392,7 +395,8 @@ private struct Billboard: View {
             )
         }
         .frame(height: height)
-        .clipped()
+        // (clipped at the sides and bottom only: pulled down, the art grows up past the top instead of black showing there)
+        .mask(alignment: .bottom) { Rectangle().frame(height: height + 2000) }
         .contentShape(.rect)
         // a tap opens the title; a swipe only changes the slide (and Home still scrolls up and down)
         .onTapGesture { opened = current.ref }
