@@ -6,8 +6,17 @@ import com.notdxbi.dxbi.tv.phone.Christmas
 import com.notdxbi.dxbi.tv.phone.Discover
 import com.notdxbi.dxbi.tv.phone.SavedAccount
 import com.notdxbi.dxbi.tv.phone.Stremio
+import com.notdxbi.dxbi.tv.phone.Engine
+import com.notdxbi.dxbi.tv.phone.ListRow
+import com.notdxbi.dxbi.tv.phone.Title
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 
 // What Lumen 2's phone screens asked of their Stremio.kt that Lumen 3's shared one (tv/src/shared) doesn't have, as
@@ -19,7 +28,6 @@ private object PhoneSide {
     val none = MutableStateFlow(false)
     val noAccounts = MutableStateFlow<List<SavedAccount>>(emptyList())
     val noAccountId = MutableStateFlow<String?>(null)
-    val noDiscover = MutableStateFlow<Discover?>(null)
     val noRemoteAddons = MutableStateFlow<JSONObject?>(null)
 }
 
@@ -67,16 +75,84 @@ suspend fun Stremio.install(@Suppress("UNUSED_PARAMETER") addon: Addon): String?
 suspend fun Stremio.uninstall(addon: Addon): String? { engine.removeAddon(addon.transportUrl); return null }
 suspend fun Stremio.installFromLink(@Suppress("UNUSED_PARAMETER") url: String): String? = "Adding addons comes in a later update."
 
-// Discover (batch 3)
-val Stremio.discover: StateFlow<Discover?> get() = PhoneSide.noDiscover
-fun Stremio.discover(@Suppress("UNUSED_PARAMETER") link: String) = Unit
-fun Stremio.discoverStart() = Unit
-fun Stremio.discoverMore() = Unit
-fun Stremio.discoverGenre(@Suppress("UNUSED_PARAMETER") genre: String?) = Unit
+// Discover: Stremio's catalog browser, answered here as the iPhone's Page.swift does (PhoneExtras.discover)
+private object DiscoverSide {
+    val state = MutableStateFlow<Discover?>(null)
+    var last: JSONObject? = null
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    var job: Job? = null
+}
 
-// Pages the TV builds itself from TMDB (batch 3)
-suspend fun Stremio.christmas(): Christmas? = null
-suspend fun Stremio.person(@Suppress("UNUSED_PARAMETER") id: String?, @Suppress("UNUSED_PARAMETER") name: String): JSONObject? = null
+val Stremio.discover: StateFlow<Discover?> get() = DiscoverSide.state
+
+private fun Stremio.loadDiscover(request: JSONObject, skip: Int, previous: JSONArray) {
+    DiscoverSide.job?.cancel()
+    DiscoverSide.job = DiscoverSide.scope.launch {
+        if (previous.length() == 0) DiscoverSide.state.value = Discover.from(JSONObject().put("request", request).put("state", "Loading").put("items", JSONArray()))
+        val urls = listOf(Engine.CINEMETA) + engine.addons.filter { it.isNotBlank() && !it.contains("v3-cinemeta") }
+        val answer = PhoneExtras.discover(request, urls, skip, previous)
+        DiscoverSide.last = answer
+        DiscoverSide.state.value = Discover.from(answer)
+    }
+}
+
+private fun Stremio.discover(base: String, type: String, catalog: String, extra: JSONArray = JSONArray()) =
+    loadDiscover(JSONObject().put("base", base).put("path", JSONObject().put("resource", "catalog").put("type", type).put("id", catalog).put("extra", extra)), 0, JSONArray())
+
+/** A catalog by its link (#/discover/<addon>/<type>/<catalog>?genre=…) */
+fun Stremio.discover(link: String) {
+    val m = Regex("""#/discover/([^/]+)/([^/]+)/([^/?]+)(?:\?(.*))?""").find(link) ?: return
+    val (base, type, catalog, query) = m.destructured
+    val extra = JSONArray()
+    query.split('&').filter { it.contains('=') }.forEach { pair ->
+        val (k, v) = pair.split('=', limit = 2)
+        extra.put(JSONArray().put(android.net.Uri.decode(k)).put(android.net.Uri.decode(v)))
+    }
+    discover(android.net.Uri.decode(base), android.net.Uri.decode(type), android.net.Uri.decode(catalog), extra)
+}
+
+/** Discover opened the first time: the first films row's catalog, else Cinemeta's Popular films */
+fun Stremio.discoverStart() {
+    if (DiscoverSide.state.value?.request != null) return
+    val rows = allRows.value
+    (rows.firstOrNull { it.type == "movie" }?.discover ?: rows.firstOrNull()?.discover)?.let { discover(it); return }
+    discover(Engine.CINEMETA, "movie", "top")
+}
+
+fun Stremio.discoverMore() {
+    val last = DiscoverSide.last ?: return
+    if (!last.optBoolean("nextPage")) return
+    val request = last.optJSONObject("request") ?: return
+    if (DiscoverSide.job?.isActive == true) return
+    loadDiscover(request, last.optInt("skip"), last.optJSONArray("items") ?: JSONArray())
+}
+
+/** The same catalog with another genre (null: all) */
+fun Stremio.discoverGenre(genre: String?) {
+    val request = DiscoverSide.state.value?.request ?: return
+    val path = request.optJSONObject("path") ?: return
+    val extra = JSONArray()
+    path.optJSONArray("extra")?.let { old -> (0 until old.length()).mapNotNull { old.optJSONArray(it) }.filter { it.optString(0) != "genre" }.forEach { extra.put(it) } }
+    if (genre != null) extra.put(JSONArray().put("genre").put(genre))
+    discover(request.optString("base"), path.optString("type"), path.optString("id"), extra)
+}
+
+/** Christmas at Home (TMDB's Christmas keyword), as the iPhone has it */
+suspend fun Stremio.christmas(): Christmas? {
+    val o = PhoneExtras.christmas()
+    val rows = o.optJSONArray("rows") ?: JSONArray()
+    return Christmas(
+        daysToChristmas = o.optInt("daysToChristmas"),
+        inSeason = o.optBoolean("inSeason"),
+        rows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.map { r ->
+            val items = r.optJSONArray("items") ?: JSONArray()
+            ListRow(r.optString("name"), (0 until items.length()).mapNotNull { items.optJSONObject(it) }.map(Title::from))
+        }.filter { it.items.isNotEmpty() },
+    )
+}
+
+/** Someone's page from TMDB (the TV's Tmdb.person): who they are and what they're known for */
+suspend fun Stremio.person(id: String?, name: String): JSONObject? = com.notdxbi.dxbi.tv.lumen.Tmdb.person(id, name)
 
 /** Plays a stream where it's chosen to go (Lumen 2's phone: the player, another app, a Chromecast or a download) */
 fun Stremio.play(option: com.notdxbi.dxbi.tv.phone.StreamOption, target: com.notdxbi.dxbi.tv.Phone.Target): kotlinx.coroutines.Job {

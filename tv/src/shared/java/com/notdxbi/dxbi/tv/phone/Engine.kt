@@ -585,7 +585,16 @@ class Engine(context: Context) {
                     JSONObject(t.toString()).put("inLibrary", core.inMyList(t.optString("id"))).put("watched", t.optString("id") in core.watchedIds())
                 })
             }
-            "phone.airing", "phone.related", "phone.animeSeasons", "phone.calendar" -> JSONArray()
+            // (the phone's extras answer these, as the iPhone's Extras.swift does: TMDB, Cinemeta, Kitsu, Wikipedia; the TV has its own)
+            "phone.airing" -> {
+                val shows = JSONArray()
+                myListTitles().let { l -> for (i in 0 until l.length()) shows.put(l.opt(i)) }
+                obj(core.phone.continueWatching())?.optJSONArray("items")?.let { l -> for (i in 0 until l.length()) shows.put(l.opt(i)) }
+                extras?.invoke(method, JSONArray().put(shows)) ?: JSONArray()
+            }
+            "phone.related", "phone.animeSeasons" -> extras?.invoke(method, args) ?: JSONArray()
+            "phone.cast", "phone.christmas" -> extras?.invoke(method, args)
+            "phone.calendar" -> JSONArray()
             "phone.networks" -> JSONArray(runCatching { core.phone.networks() }.getOrDefault("[]"))
             "phone.networkSample" -> { num(0)?.let { core.phone.networkSample(it) }; true }
             "phone.setNetwork" -> {
@@ -594,7 +603,7 @@ class Engine(context: Context) {
                 save(); true
             }
             "phone.forgetNetwork" -> { core.phone.forgetNetwork(args.optString(0)); save(); true }
-            "phone.describe" -> JSONObject()
+            "phone.describe" -> extras?.invoke(method, args) ?: JSONObject()
             "phone.ratings" -> obj(core.value("ratings:${core.viewer}")) ?: JSONObject()
             "phone.rating" -> {
                 val id = args.optString(0)
@@ -652,6 +661,9 @@ class Engine(context: Context) {
     /** Where the player goes: MainActivity starts PlayerActivity with it */
     @Volatile
     var onPlay: ((String) -> Unit)? = null
+
+    /** Answers for what the engine doesn't keep itself (cast, related titles, descriptions…): the phone's, or none on the TV */
+    var extras: (suspend (method: String, args: JSONArray) -> Any?)? = null
 
     private suspend fun play(link: String) {
         if (!link.startsWith("lumos:")) return

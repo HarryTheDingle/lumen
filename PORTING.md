@@ -216,6 +216,12 @@ Harry's answers (2026-12-07):
    - Rows: iOS has Top 10 Today (numbered) after Continue Watching; Android's rows from the TV's DiscoverFeed are
      still to come (batch 3)
    - Sign-in: Lumen 2's coloured LUMEN wordmark and "Continue Without an Account"; iOS has LumenWelcome
+   Done 2026-12-07: glass tab bar (floating pill, iPhone's order, TV tab named TV); Who's watching without Lumen 2's
+   account switcher; the calls the iPhone answers from Extras.swift now answered on Android too (lumenphone/PhoneExtras.kt,
+   through Engine.extras, which the TV leaves unset): cast with photos, cast member pages (the TV's Tmdb.person), Related,
+   billboard descriptions, anime seasons, airing this week, Christmas at Home, and Discover's catalog browser. Checked on
+   the LumenPhone emulator. Still to match: Home's top bar and Top 10, the iPhone's Franchises, Genius Browse, Quick Rate,
+   Free UK apps, filmmaker pages and reviews, then playing (not yet tried on Android).
 2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,
    sign in a device), profiles add/rename/recolour/remove, Lumen Settings and Playback, Customise Home, taste setup,
    Match my internet speed. Stremio's several accounts per device, guest mode and watch party are gone (Lumen 3 has none)

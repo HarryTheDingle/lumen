@@ -14,10 +14,27 @@ data class SavedAccount(val id: String, val email: String, val avatar: String?) 
 
 data class Pickable(val name: String, val selected: Boolean, val link: String?)
 
-/** Discover's catalog with filters (Lumen 2 had Stremio's): batch 3 */
+/** Discover's catalog with filters, as Lumen 2 read Stremio's (lumenphone/PhoneExtras.discover answers it now) */
 data class Discover(
     val request: JSONObject?, val types: List<Pickable>, val catalogs: List<Pickable>, val genres: List<String>,
     val state: Load, val items: List<Title>, val nextPage: Boolean,
 ) {
-    val genre: String? get() = null
+    val genre: String? get() = request?.optJSONObject("path")?.optJSONArray("extra")?.let { extra ->
+        (0 until extra.length()).mapNotNull { extra.optJSONArray(it) }.firstOrNull { it.optString(0) == "genre" }?.optString(1)
+    }
+
+    companion object {
+        fun from(o: JSONObject) = Discover(
+            o.optJSONObject("request"),
+            o.optJSONArray("types").objects().map { t -> Pickable(t.optString("type"), t.optBoolean("selected"), t.optString("link").ifEmpty { null }) },
+            o.optJSONArray("catalogs").objects().map { c ->
+                val addon = c.optString("addon")
+                Pickable(if (addon.isNotEmpty() && addon != "Cinemeta") "${c.optString("name")} · $addon" else c.optString("name"), c.optBoolean("selected"), c.optString("link").ifEmpty { null })
+            },
+            o.optJSONArray("genres").let { a -> if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) } },
+            when (o.optString("state")) { "Ready" -> Load.Ready; "Err" -> Load.Err; "Loading" -> Load.Loading; else -> Load.None },
+            o.optJSONArray("items").objects().map(Title::from),
+            o.optBoolean("nextPage"),
+        )
+    }
 }

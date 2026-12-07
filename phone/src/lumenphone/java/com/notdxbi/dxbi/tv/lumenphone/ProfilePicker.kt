@@ -153,18 +153,8 @@ fun ProfilePicker(stremio: Stremio, layout: AppLayout, extraBottom: Dp = 0.dp, o
             }
         }
         Box(Modifier.weight(1f))
-        // the account behind them, to switch it
-        Row(
-            Modifier.padding(bottom = 22.dp).clip(CircleShape).clickable { accountsOpen = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccountAvatar(account?.email, account?.avatar, 28.dp)
-            Column(Modifier.padding(start = 10.dp)) {
-                Text(if (account?.signedIn == true) (account?.email ?: "Stremio account") else "No account", color = Dx.Text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(if (accounts.size > 1 || account?.signedIn != true) "Switch account" else "Accounts", color = Dx.Muted, style = MaterialTheme.typography.labelMedium)
-            }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.padding(start = 6.dp).size(20.dp))
-        }
+        // (Lumen 2 switched Stremio accounts here; Lumen 3 has one account, as on the iPhone and the TV: no switcher)
+        Box(Modifier.height(22.dp))
     }
 
     editing?.let { v -> ViewerEditor(stremio, v, layout) { editing = null } }

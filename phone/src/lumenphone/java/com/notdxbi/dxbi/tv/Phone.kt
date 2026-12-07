@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.ComposeView
 import androidx.media3.common.util.UnstableApi
 import com.notdxbi.dxbi.tv.lumenphone.LoadingHandoff
+import com.notdxbi.dxbi.tv.lumenphone.PhoneExtras
 import com.notdxbi.dxbi.tv.lumenphone.LumenPhoneApp
 import com.notdxbi.dxbi.tv.lumenphone.LumenPhoneTheme
 import com.notdxbi.dxbi.tv.lumenphone.PlayerLoading
@@ -75,7 +76,15 @@ object Phone {
     }
 
     /** The app's one engine (made here if the screens haven't made it yet) */
-    fun engineFor(context: Context): Engine = engine ?: synchronized(this) { engine ?: Engine(context.applicationContext).also { engine = it } }
+    fun engineFor(context: Context): Engine = engine ?: synchronized(this) {
+        engine ?: Engine(context.applicationContext).also { e ->
+            // (cast, related titles, descriptions, anime seasons, airing and Christmas: as the iPhone's Extras.swift answers them)
+            PhoneExtras.init(context.applicationContext.cacheDir)
+            com.notdxbi.dxbi.tv.lumen.Tmdb.init(context.applicationContext.cacheDir)
+            e.extras = PhoneExtras::answer
+            engine = e
+        }
+    }
 
     /** A phone is worked by touch: the player's own keys stay its own */
     fun ownsKeys() = false
