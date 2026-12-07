@@ -204,6 +204,18 @@ Harry's answers (2026-12-07):
 1b. Match iOS screen by screen (side by side with the simulator): sign-in as LumenWelcome (TV logo, no "Continue Without
    an Account"), tab bar and its names, Home, title page, profile, then the player's controls; tablet and Fold layouts
    as the iPad's
+   Seen side by side 2026-12-07 (Pixel 8 emulator vs iPhone 17 Pro simulator, Home):
+   - Tab bar: iOS is a floating Liquid Glass capsule (Home, Discover, TV, Library, Search, the chosen one in a glass
+     pill); Android is Lumen 2's flat full-width bar with "Live TV". Glass on Android: Haze's blur (already used, Android
+     12+) plus an AGSL shader for the lens edge and highlight (Android 13+); a plain dark tint below that
+   - Home's top: iOS has a small centred "Home" over the billboard, a profiles (people) glass button and the avatar;
+     Android has a large "Home" title on the left and the avatar only
+   - Billboard: iOS shows the logo, "Film · Fantasy · Drama", two lines of description, Play and a glass +; Android
+     shows the logo, "TV Show", Resume and a ✓, no genres or description
+   - Continue Watching: iOS cards have the progress bar and "S2, E9" on the card
+   - Rows: iOS has Top 10 Today (numbered) after Continue Watching; Android's rows from the TV's DiscoverFeed are
+     still to come (batch 3)
+   - Sign-in: Lumen 2's coloured LUMEN wordmark and "Continue Without an Account"; iOS has LumenWelcome
 2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,
    sign in a device), profiles add/rename/recolour/remove, Lumen Settings and Playback, Customise Home, taste setup,
    Match my internet speed. Stremio's several accounts per device, guest mode and watch party are gone (Lumen 3 has none)
@@ -213,8 +225,10 @@ Harry's answers (2026-12-07):
 5. Live TV and Sports on the app's own engine (no separate Live TV sign-in any more), the Fold's two-pane layouts checked
 6. Release: own release key, lumen-phone.apk on the lumen repo's releases with self-update, then on the family's phones
 
+- Installs beside Lumen 2's phone app while it's built; it takes Lumen 2's place (com.harrythedingle.lumen, Lumen 2's
+  release key, lumen-phone.apk) when Harry is happy to push the release (2026-12-07)
+- Tested on emulators only: Harry has no Android phone. Emulators can't play 4K HEVC / Dolby Vision, so playback is
+  checked with lighter streams there
+
 ## Open questions for Harry
-- Install beside Lumen 2's phone app (as now) or take its place? Taking its place means Lumen 2's id
-  (com.harrythedingle.lumen) and its release key; does anyone in the family still have Lumen 2 on a phone?
-- Which phone to test on (a real phone or the Fold over adb, or only the emulator for now)?
 - Same order as iOS (films and series first, Live TV and Sports later), or Live TV sooner?
