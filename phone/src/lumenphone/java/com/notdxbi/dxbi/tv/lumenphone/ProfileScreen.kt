@@ -112,7 +112,7 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
     var signingOut by remember { mutableStateOf(false) }
     val signedIn = account?.signedIn == true
 
-    ProfilePage("Profile", layout, bottomSpace, onBack = back?.let { { it.onBackPressed() } }) {
+    ProfilePage("Profile", layout, bottomSpace, onBack = null, onDone = back?.let { { it.onBackPressed() } }) {
         item {
             ProfileGroup {
                 // who's watching now (their own Continue Watching, watched marks and picks)

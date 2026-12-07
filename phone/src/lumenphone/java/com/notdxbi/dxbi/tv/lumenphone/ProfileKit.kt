@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -72,6 +73,8 @@ fun ProfilePage(
     bottomSpace: Dp,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    // (iOS's Profile sheet: a white ✓ at the top right closes it, in place of a back chevron)
+    onDone: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(Dx.Background)) {
@@ -82,6 +85,11 @@ fun ProfilePage(
                 }
             }
             Text(title, color = Dx.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.align(Alignment.Center))
+            if (onDone != null) Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color.White).clickable(onClick = onDone),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Check, contentDescription = "Done", tint = Color.Black, modifier = Modifier.size(24.dp)) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
