@@ -1,5 +1,9 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -136,17 +140,8 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                 item(key = "billboard") {
                     // The title and the profile button sit over the billboard and scroll away with it (iOS keeps its bar's
                     // background hidden and fades the rows out under it; here they're simply part of the first screen)
-                    Box(Modifier.fillMaxWidth()) {
-                        if (slides.isNotEmpty()) Billboard(stremio, slides, playLabels, hero, layout, onOpen)
-                        else Box(Modifier.fillMaxWidth().height(hero * 0.3f))
-                        Row(
-                            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = layout.gutter, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Home", modifier = Modifier.weight(1f), color = Dx.Text, style = MaterialTheme.typography.headlineMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 12f)))
-                            ProfileButton(if (viewers.size > 1) viewer?.name else account?.email, if (viewers.size > 1) viewer?.colour else null, onProfile)
-                        }
-                    }
+                    if (slides.isNotEmpty()) Billboard(stremio, slides, playLabels, hero, layout, onOpen)
+                    else Box(Modifier.fillMaxWidth().height(hero * 0.3f))
                 }
                 if (resuming.isNotEmpty()) item(key = "continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -157,6 +152,20 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                         }
                     }
                 }
+                // The iPhone's Home, row for row: Continue Watching, Top 10, My List, Top Picks, New Episodes This Week, what's
+                // new and trending, Because you watched, then the rest of Lumen's lists (films and shows only)
+                val shownRows = rows.filter { it.state != Load.Err && (it.own || it.type in WATCHABLE) }
+                val anyNumbered = shownRows.any { it.numbered }
+                fun listRows(part: List<com.notdxbi.dxbi.tv.phone.Row>) = part.forEach { row ->
+                    item(key = "row:${row.key}:${row.index}") {
+                        when {
+                            row.state == Load.Ready && row.items.isNotEmpty() ->
+                                PosterShelf(row.heading, row.items, layout, onOpen, ranked = if (anyNumbered) row.numbered else row === shownRows.first())
+                            row.state != Load.Ready -> LoadingShelf(row.heading, layout)
+                        }
+                    }
+                }
+                listRows(shownRows.filter { it.key in TOP_LISTS })
                 myList.forEach { row ->
                     if (row.items.isNotEmpty()) item(key = "list:${row.name}") { PosterShelf(row.name, row.items, layout, onOpen) }
                 }
@@ -173,17 +182,10 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                         }
                     }
                 }
+                listRows(shownRows.filter { it.key in LEAD_LISTS })
                 // Because you watched …: on what this profile actually watched
                 lead.drop(1).forEach { row -> item(key = "pick:${row.name}") { PosterShelf(row.name, row.items, layout, onOpen) } }
-                // (films and shows only: no YouTube or live TV channels, as iOS)
-                val shownRows = rows.filter { it.state != Load.Err && it.type in WATCHABLE }
-                items(shownRows.size, key = { "row:${shownRows[it].key}:${shownRows[it].index}" }) { i ->
-                    val row = shownRows[i]
-                    when {
-                        row.state == Load.Ready && row.items.isNotEmpty() -> PosterShelf(row.heading, row.items, layout, onOpen, ranked = i == 0)
-                        row.state != Load.Ready -> LoadingShelf(row.heading, layout)
-                    }
-                }
+                listRows(shownRows.filter { it.key !in TOP_LISTS && it.key !in LEAD_LISTS })
                 if (shownRows.isEmpty()) item(key = "empty") {
                     if (!ready || account == null) LoadingShelf("", layout)
                     else Text(
@@ -194,8 +196,31 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                 }
             }
         }
+        // "Home" and the picture stay at the top, as the iPhone's bar does: over the billboard with nothing behind them,
+        // and once it's scrolled away the rows fade out under them instead of running into the title
+        val heroPx = with(LocalDensity.current) { (hero - 140.dp).toPx() }
+        val past by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > heroPx } }
+        val fade by animateFloatAsState(if (past) 1f else 0f, label = "bar")
+        Box(
+            Modifier.fillMaxWidth()
+                .graphicsLayer { alpha = fade }
+                .background(Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.85f), 1f to Color.Transparent))
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .height(92.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = layout.gutter, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Home", modifier = Modifier.weight(1f), color = Dx.Text, style = MaterialTheme.typography.headlineMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 12f)))
+            ProfileButton(if (viewers.size > 1) viewer?.name else account?.email, if (viewers.size > 1) viewer?.colour else null, onProfile)
+        }
     }
 }
+
+/** Lumen's lists just under Continue Watching (its Top 10), and the ones after Top Picks (what's new and trending), as on the iPhone */
+private val TOP_LISTS = setOf("lumos:top10")
+private val LEAD_LISTS = setOf("lumos:new", "lumos:trendingFilms", "lumos:trendingSeries")
 
 /**
  * The picture at the top right that opens Profile (iOS: the avatar in a glass circle): a dark glass disc with a

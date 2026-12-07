@@ -90,7 +90,7 @@ fun PosterCard(title: Title, width: Dp, modifier: Modifier = Modifier, rank: Int
         if (rank != null) Text(
             "$rank",
             modifier = Modifier.align(Alignment.TopStart).padding(start = width * 0.09f, top = width * 0.02f),
-            style = TextStyle(fontSize = (width.value * 0.22f).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f)),
+            style = TextStyle(fontSize = (width.value * 0.22f).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f), shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)),
         )
         if (title.watched) Icon(
             Icons.Filled.CheckCircle, contentDescription = "Watched", tint = Color.White,

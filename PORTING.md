@@ -220,7 +220,9 @@ Harry's answers (2026-12-07):
    account switcher; the calls the iPhone answers from Extras.swift now answered on Android too (lumenphone/PhoneExtras.kt,
    through Engine.extras, which the TV leaves unset): cast with photos, cast member pages (the TV's Tmdb.person), Related,
    billboard descriptions, anime seasons, airing this week, Christmas at Home, and Discover's catalog browser. Checked on
-   the LumenPhone emulator. Still to match: Home's top bar and Top 10, the iPhone's Franchises, Genius Browse, Quick Rate,
+   the LumenPhone emulator. Home matched too: "Home" and the picture stay at the top with rows fading out under them,
+   rows in the iPhone's order (Continue Watching, Top 10 Today numbered, My List, Top Picks, New Episodes This Week, new
+   and trending, Because you watched, the rest), Lumen's own lists no longer dropped. Still to match: the iPhone's Franchises, Genius Browse, Quick Rate,
    Free UK apps, filmmaker pages and reviews, then playing (not yet tried on Android).
 2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,
    sign in a device), profiles add/rename/recolour/remove, Lumen Settings and Playback, Customise Home, taste setup,
