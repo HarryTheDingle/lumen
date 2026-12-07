@@ -131,8 +131,9 @@ struct AccountView: View {
                     Button { dismiss(); stremio.tuningPending = true } label: { Label("Tune Suggestions", systemImage: "wand.and.stars") }
                     NavigationLink { QuickRateView() } label: { Label("Rate Movies & Series", systemImage: "star.circle.fill").foregroundStyle(.yellow) }
                     NavigationLink { CustomiseHomeView() } label: { Label("Customise Home", systemImage: "square.stack.3d.up.fill") }
-                    NavigationLink { DxbiSettingsView() } label: { Label("Lumen Settings", systemImage: "slider.horizontal.3") }
                     NavigationLink { PlaybackSettingsView() } label: { Label("Playback", systemImage: "play.rectangle.fill") }
+                    NavigationLink { SubtitlesSettingsView() } label: { Label("Audio & Subtitles", systemImage: "captions.bubble.fill") }
+                    NavigationLink { SharedSettingsView(page: "Player & Episodes") { EmptyView() } after: { EmptyView() } } label: { Label("Player & Episodes", systemImage: "slider.horizontal.3") }
                     NavigationLink { NetworksView() } label: { Label("Networks", systemImage: "wifi") }
                 }
                 Section {
@@ -246,57 +247,39 @@ struct AddonsView: View {
 
 // MARK: - Settings
 
-/** Lumen settings: the same list the TV shows */
-struct DxbiSettingsView: View {
+/**
+ * A Profile page of Lumen's settings: [page]'s share of the list every app shows (the engine's LumenSettingDefs:
+ * Playback, Audio & Subtitles, Player & Episodes), by group, between the page's own rows. (There's no "Lumen
+ * Settings" page any more: it's all Lumen's.)
+ */
+struct SharedSettingsView<Before: View, After: View>: View {
+    var page: String
+    @ViewBuilder var before: Before
+    @ViewBuilder var after: After
     @Environment(Stremio.self) private var stremio
     @State private var settings: [Setting]?
-    @State private var ratedCount: Int?
-
-    /** How Stremio's page looks: the app's own screens don't use these */
-    private static let webOnly: Set<String> = [
-        "liteMode", "builtInTheme", "previews", "ratings", "animeTitles", "wideContinue", "librarySort", "trailers", "trailerDelay",
-        "whoIsWatching", "addonTools", "posterAccent", "crispPosters", "streamTools", "streamRows", "splash", "introSound",
-        "profileSync", "uiSounds", "focusColour", "videoRowsOnly", "newEpisodes", "accent", "tvTorrents",
-    ]
 
     var body: some View {
         List {
-            Section("Recommendations & Taste") {
-                NavigationLink {
-                    QuickRateView()
-                } label: {
-                    HStack {
-                        Label("Rate Movies & Series", systemImage: "star.circle.fill")
-                            .foregroundStyle(.yellow)
-                        Spacer()
-                        if let count = ratedCount, count > 0 {
-                            Text("\(count) rated")
-                                .font(.footnote)
-                                .foregroundStyle(Dx.muted)
-                        }
-                    }
-                }
-            }
-
+            before
             if let settings {
                 let groups = settings.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } }
                 ForEach(groups, id: \.self) { group in
-                    Section(group.isEmpty ? "General" : group) {
+                    // (a group named as its page needs no heading: Playback's on Playback)
+                    Section {
                         ForEach(settings.filter { $0.group == group }) { s in SettingRow(setting: s) { json in save(s, json) } }
+                    } header: {
+                        if group != page && !group.isEmpty { Text(group) }
                     }
                 }
             } else {
                 ProgressView()
             }
+            after
         }
-        .navigationTitle("Lumen Settings")
+        .navigationTitle(page)
         .task {
-            settings = await stremio.settings().filter { !Self.webOnly.contains($0.key) }
-        }
-        .onAppear {
-            Task {
-                ratedCount = (await stremio.allRatings()).count
-            }
+            settings = await stremio.settings().filter { $0.page == page }
         }
     }
 
@@ -336,7 +319,7 @@ private struct SettingRow: View {
     }
 }
 
-/** Stremio's own player settings, and where videos play */
+/** Playback: where videos play, how Lumen picks a stream (the engine's list), and the streaming server */
 struct PlaybackSettingsView: View {
     @Environment(Stremio.self) private var stremio
     @State private var server = ""
@@ -344,7 +327,7 @@ struct PlaybackSettingsView: View {
     var body: some View {
         @Bindable var stremio = stremio
         let settings = stremio.profileSettings
-        List {
+        SharedSettingsView(page: "Playback") {
             Section {
                 Picker("Play videos in", selection: $stremio.otherApp) {
                     Text("Lumen").tag(String?.none)
@@ -353,10 +336,7 @@ struct PlaybackSettingsView: View {
             } footer: {
                 Text("Lumen's player plays almost anything. Another app keeps no watch progress in Stremio.")
             }
-            Section("Languages") {
-                LanguagePicker(title: "Audio", value: settings.string("audioLanguage")) { stremio.updateSettings(["audioLanguage": $0]) }
-                LanguagePicker(title: "Subtitles", value: settings.string("subtitlesLanguage")) { stremio.updateSettings(["subtitlesLanguage": $0]) }
-            }
+        } after: {
             Section {
                 TextField("http://192.168.1.10:11470", text: $server)
                     .keyboardType(.URL)
@@ -370,7 +350,21 @@ struct PlaybackSettingsView: View {
                 Text("Torrents need Stremio (or Lumen) running on a computer: put its address here. Debrid streams play without one.")
             }
         }
-        .navigationTitle("Playback")
+    }
+}
+
+/** Audio & Subtitles: the account's languages, then when subtitles come on (the engine's list) */
+struct SubtitlesSettingsView: View {
+    @Environment(Stremio.self) private var stremio
+
+    var body: some View {
+        let settings = stremio.profileSettings
+        SharedSettingsView(page: "Audio & Subtitles") {
+            Section("Languages") {
+                LanguagePicker(title: "Audio", value: settings.string("audioLanguage")) { stremio.updateSettings(["audioLanguage": $0]) }
+                LanguagePicker(title: "Subtitles", value: settings.string("subtitlesLanguage")) { stremio.updateSettings(["subtitlesLanguage": $0]) }
+            }
+        } after: { EmptyView() }
     }
 }
 

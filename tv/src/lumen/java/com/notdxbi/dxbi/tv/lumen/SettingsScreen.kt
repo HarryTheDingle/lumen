@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
@@ -79,11 +78,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Settings' sections, down the left (as tvOS Settings lists them): what's in each shows on the right as the remote moves */
-private enum class Section(val title: String, val icon: ImageVector, val group: String? = null) {
-    Playback("Playback", Icons.Rounded.PlayCircle, LumosSettings.PLAYBACK),
-    Subtitles("Subtitles", Icons.Rounded.Subtitles, LumosSettings.SUBTITLES),
-    Episodes("Episodes", Icons.Rounded.SkipNext, LumosSettings.EPISODES),
-    Player("Player", Icons.Rounded.Tv, LumosSettings.PLAYER),
+// (the first three are the pages every app shares Lumen's settings out to: the engine's LumenSettingDefs)
+private enum class Section(val title: String, val icon: ImageVector, val page: String? = null) {
+    Playback("Playback", Icons.Rounded.PlayCircle, lumos.engine.LumenSettingDefs.PAGE_PLAYBACK),
+    Subtitles("Audio & Subtitles", Icons.Rounded.Subtitles, lumos.engine.LumenSettingDefs.PAGE_SUBTITLES),
+    Player("Player & Episodes", Icons.Rounded.Tv, lumos.engine.LumenSettingDefs.PAGE_PLAYER),
     Home("Home", Icons.Rounded.Home),
     Account("Profiles & Account", Icons.Rounded.Person),
     Addons("Addons", Icons.Rounded.Extension),
@@ -161,10 +160,10 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
     BackHandler(enabled = choosing == null && inRight) { runCatching { sectionFocus.getValue(section).requestFocus() } }
 
     val items: List<Item> = when (section) {
-        Section.Playback, Section.Subtitles, Section.Episodes, Section.Player -> if (settings.isEmpty()) emptyList() else buildList {
-            settings.filter { it.group == section.group }.forEach { add(Item.Value(it)) }
+        Section.Playback, Section.Subtitles, Section.Player -> if (settings.isEmpty()) emptyList() else buildList {
+            settings.filter { it.page == section.page }.forEach { add(Item.Value(it)) }
             if (section == Section.Playback) add(Item.Link("networks", "Networks", "The speed Lumen has learnt on each Wi-Fi or cable connection, and a quality cap for each.") { nav.push(Page.Networks) })
-            if (section == Section.Player) add(Item.Toggle(
+            if (section == Section.Subtitles) add(Item.Toggle(
                 "hdmiPassthrough",
                 "HDMI audio passthrough",
                 passthroughOn,

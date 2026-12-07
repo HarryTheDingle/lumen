@@ -465,7 +465,8 @@ struct TitleView: View {
                 Spacer(minLength: 0)
                 if wide { credits.frame(maxWidth: 340, alignment: .leading) }
             }
-            .padding(.horizontal, wide ? 44 : Dx.gutter)
+            // (a little further in than the rows on a phone: the words over the picture need room from the edge)
+            .padding(.horizontal, wide ? 44 : 28)
             .padding(.bottom, wide ? 50 : 26)
         }
         .frame(width: width)

@@ -224,6 +224,23 @@ Harry's answers (2026-12-07):
    rows in the iPhone's order (Continue Watching, Top 10 Today numbered, My List, Top Picks, New Episodes This Week, new
    and trending, Because you watched, the rest), Lumen's own lists no longer dropped. Still to match: the iPhone's Franchises, Genius Browse, Quick Rate,
    Free UK apps, filmmaker pages and reviews, then playing (not yet tried on Android).
+1c. Page by page against iOS, done 2026-12-07 (no streams played): TV tab (Now, Guide, Sports, search, channel groups;
+   the Live TV settings gear went, as iOS has none), Library (downloads button, segments), Search (centred title, Ask AI
+   button, Films / TV Shows rows), title page (Apple TV facts line with drawn score marks, Watched tag, 16:9 trailer
+   cards, glass back and share, no MORE on the story, on iOS too), Profile (✓ Done), Playback (Lumen 2's dead
+   Subtitle Look and Second subtitles rows gone: the player reads the shared subtitle style and size). Motion: a
+   title zooms out of the card it was tapped on and back into it (Zoom.kt, as iOS's zoomSource), tabs switch at once.
+   Adaptive icon (tv/src/lumen3/res, so the TV gets it too; the TV's launchers show banner.png).
+   Lumen's settings are now one list in the engine (engine/.../SettingDefs.kt, LumenSettingDefs), read by the TV,
+   Android phones and iOS: add or reword a setting there only. No "Lumen Settings" page any more (it's all Lumen's):
+   each setting says which of three pages it's on, the same on every app: Playback (Play videos in, Just press Play
+   and the rest, Streaming server), Audio & Subtitles (languages, subtitles at start, style, size; the TV's HDMI
+   passthrough), Player & Episodes (skips, Up Next, blur, clock, seek previews, trailers; the TV's frame rate). Subtitle style and size, the player clock and seek previews are
+   Android-only there until the iPhone's player draws them.
+   Still different from iOS: Account page (TorBox key, stream addons, Sign In a Device, Stremio import: Android's row
+   opens Lumen 2's AccountsPage), Rate Movies & Series (QuickRate) and the title page's rate star, Library calendar,
+   Franchises, Genius Browse, Free UK apps, filmmaker pages; Profile is a full page, not a sheet. Android keeps Check
+   for Updates (it updates itself). iOS's Sports page is simpler than Android's: worth porting Android's to iOS.
 2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,
    sign in a device), profiles add/rename/recolour/remove, Lumen Settings and Playback, Customise Home, taste setup,
    Match my internet speed. Stremio's several accounts per device, guest mode and watch party are gone (Lumen 3 has none)

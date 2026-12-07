@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.notdxbi.dxbi.tv.phone.Stremio
+import lumos.engine.LumenSettingDefs
 import org.json.JSONObject
 
 /** The languages iOS offers (Stremio's own three-letter codes: "fre", "ger", "chi", so the account's other devices agree) */
@@ -28,12 +29,11 @@ private val LANGUAGES = listOf(
 
 private fun languageName(code: String?) = if (code.isNullOrEmpty()) "Default" else LANGUAGES.firstOrNull { it.first == code }?.second ?: code
 
-private val COLOURS = listOf("#FFFFFFFF" to "White", "#FFFF00FF" to "Yellow", "#000000FF" to "Black", "#808080FF" to "Grey", "#00000000" to "None")
 
 /**
- * Playback (iOS PlaybackSettingsView): where videos play, the languages Stremio keeps for the account, how subtitles
- * look in Lumen's player, and the streaming server torrents need. These are Stremio's own settings (they follow the
- * account to its other devices), not Lumen's.
+ * Playback: where videos play, how Lumen picks a stream (Just press Play and the rest, the engine's list), and the
+ * streaming server torrents need. Where videos play and the server are Stremio's own settings (they follow the account
+ * to its other devices).
  */
 @Composable
 fun SettingsPlaybackPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) {
@@ -44,38 +44,27 @@ fun SettingsPlaybackPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, o
     fun set(key: String, value: Any?) = stremio.updateSettings(JSONObject().put(key, value ?: JSONObject.NULL))
     fun str(key: String) = settings.takeUnless { it.isNull(key) }?.optString(key)?.takeIf { it.isNotEmpty() }
 
-    ProfilePage("Playback", layout, bottomSpace, onBack) {
-        item {
-            ProfileGroup(footer = "Lumen's player plays almost anything. Another app (VLC, mpv, MX Player…) keeps no watch progress in Stremio.") {
-                choose("Play videos in", shown = if (other) "Another app" else "Lumen", options = listOf(false to "Lumen", true to "Another app (ask which)")) { stremio.setPlayInOtherApp(it) }
+    SharedSettingsPage(
+        stremio, layout, bottomSpace, onBack, LumenSettingDefs.PAGE_PLAYBACK,
+        before = {
+            item {
+                ProfileGroup(footer = "Lumen's player plays almost anything. Another app (VLC, mpv, MX Player…) keeps no watch progress in Stremio.") {
+                    choose("Play videos in", shown = if (other) "Another app" else "Lumen", options = listOf(false to "Lumen", true to "Another app (ask which)")) { stremio.setPlayInOtherApp(it) }
+                }
             }
-        }
-        item {
-            ProfileGroup(header = "Languages") {
-                choose("Audio", shown = languageName(str("audioLanguage")), options = LANGUAGES) { set("audioLanguage", it) }
-                choose("Subtitles", shown = if (str("subtitlesLanguage") == null) "None" else languageName(str("subtitlesLanguage")), options = listOf<Pair<String?, String>>(null to "None") + LANGUAGES) { set("subtitlesLanguage", it) }
-                choose("Second subtitles", "Used when the first isn't there", shown = if (str("secondarySubtitlesLanguage") == null) "None" else languageName(str("secondarySubtitlesLanguage")), options = listOf<Pair<String?, String>>(null to "None") + LANGUAGES) { set("secondarySubtitlesLanguage", it) }
+        },
+        after = {
+            item {
+                val up = server?.optString("state") == "Ready"
+                ProfileGroup(
+                    header = "Streaming Server",
+                    footer = "Torrents need Stremio (or Lumen) running on a computer: put its address here. Debrid streams play without one.",
+                ) {
+                    link("Server", note = if (str("streamingServerUrl") != null) (if (up) "Connected" else "Not answering") else null, value = str("streamingServerUrl") ?: "Not set") { editingServer = true }
+                }
             }
-        }
-        item {
-            ProfileGroup(header = "Subtitle Look") {
-                choose("Size", shown = "${settings.optInt("subtitlesSize", 100)}%", options = listOf(75, 100, 125, 150, 175, 200, 250).map { it to "$it%" }) { set("subtitlesSize", it) }
-                toggle("Bold", on = settings.optBoolean("subtitlesBold")) { set("subtitlesBold", it) }
-                choose("Text", shown = COLOURS.firstOrNull { it.first.equals(str("subtitlesTextColor"), true) }?.second ?: "Custom", options = COLOURS.dropLast(1)) { set("subtitlesTextColor", it) }
-                choose("Background", shown = COLOURS.firstOrNull { it.first.equals(str("subtitlesBackgroundColor"), true) }?.second ?: "Custom", options = COLOURS) { set("subtitlesBackgroundColor", it) }
-                choose("Outline", shown = COLOURS.firstOrNull { it.first.take(7).equals(str("subtitlesOutlineColor")?.take(7), true) }?.second ?: "Custom", options = COLOURS) { set("subtitlesOutlineColor", it) }
-            }
-        }
-        item {
-            val up = server?.optString("state") == "Ready"
-            ProfileGroup(
-                header = "Streaming Server",
-                footer = "Torrents need Stremio (or Lumen) running on a computer: put its address here. Debrid streams play without one.",
-            ) {
-                link("Server", note = if (str("streamingServerUrl") != null) (if (up) "Connected" else "Not answering") else null, value = str("streamingServerUrl") ?: "Not set") { editingServer = true }
-            }
-        }
-    }
+        },
+    )
 
     if (editingServer) {
         var url by remember { mutableStateOf(str("streamingServerUrl").orEmpty()) }
@@ -94,3 +83,27 @@ fun SettingsPlaybackPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, o
         )
     }
 }
+
+/** Audio & Subtitles: the languages Stremio keeps for the account, then when subtitles come on and how they look (the engine's list) */
+@Composable
+fun SettingsSubtitlesPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) {
+    val settings by stremio.profileSettings.collectAsState()
+    fun set(key: String, value: Any?) = stremio.updateSettings(JSONObject().put(key, value ?: JSONObject.NULL))
+    fun str(key: String) = settings.takeUnless { it.isNull(key) }?.optString(key)?.takeIf { it.isNotEmpty() }
+    SharedSettingsPage(
+        stremio, layout, bottomSpace, onBack, LumenSettingDefs.PAGE_SUBTITLES,
+        before = {
+            item {
+                ProfileGroup(header = "Languages") {
+                    choose("Audio", shown = languageName(str("audioLanguage")), options = LANGUAGES) { set("audioLanguage", it) }
+                    choose("Subtitles", shown = if (str("subtitlesLanguage") == null) "None" else languageName(str("subtitlesLanguage")), options = listOf<Pair<String?, String>>(null to "None") + LANGUAGES) { set("subtitlesLanguage", it) }
+                }
+            }
+        },
+    )
+}
+
+/** Player & Episodes: skipping, Up Next, spoiler blur, the player's clock and previews, trailers (the engine's list) */
+@Composable
+fun SettingsPlayerPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) =
+    SharedSettingsPage(stremio, layout, bottomSpace, onBack, LumenSettingDefs.PAGE_PLAYER)

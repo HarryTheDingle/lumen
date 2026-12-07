@@ -633,6 +633,8 @@ struct Setting: Identifiable {
     var label: String
     var description: String
     var group: String
+    /** The Profile page it's on: Playback, Audio & Subtitles or Player & Episodes */
+    var page: String
     var options: [Option]
     /** The value as JSON text (so any kind can be compared and saved back) */
     var value: String
@@ -640,6 +642,7 @@ struct Setting: Identifiable {
 
     init(_ o: JSON) {
         key = o.string("key")
+        page = o.string("page")
         type = o.string("type")
         label = o.string("label")
         description = o.string("description")

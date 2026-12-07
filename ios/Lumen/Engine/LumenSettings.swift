@@ -1,8 +1,9 @@
 import Foundation
+import LumosEngine
 
 /**
- * Lumen's settings that mean something with the Lumos engine, the TV's LumosSettings with the same keys, wording and
- * defaults. Kept on this device. The screens read them as Lumen 2's (key, type, label, description, group, options, value);
+ * Lumen's settings, kept on this device. Which there are, their wording and defaults come from the engine's list
+ * (LumenSettingDefs), the same one the TV and Android phones show. The screens read them as Lumen 2's (key, type, label, description, group, options, value);
  * Page.applySettings hands Playback's to the engine.
  */
 enum LumenSettings {
@@ -10,31 +11,23 @@ enum LumenSettings {
         var key: String
         var type: String
         var group: String
+        var page: String = ""
         var label: String
         var description: String
         var value: Any
         var options: [(Any, String)] = []
     }
 
-    static let defs: [Def] = [
-        Def(key: "quickPlay", type: "toggle", group: "Playback", label: "Just press Play", description: "Play and episode taps start the best stream straight away, and Lumen remembers what you choose. Skips streams that would start a new debrid download.", value: true),
-        Def(key: "quickPlayQuality", type: "select", group: "Playback", label: "Highest quality to pick", description: "The best Just press Play will go to. Choose a stream yourself for anything else.", value: "best",
-            options: [("best", "Best available"), ("2160", "4K"), ("1080", "1080p"), ("720", "720p")]),
-        Def(key: "quickPlaySpeed", type: "toggle", group: "Playback", label: "Match my internet speed", description: "Before picking, Lumen checks your connection with a short download from Cloudflare's speed test (rechecked every 10 minutes) and skips streams too big for it. If a stream still buffers, Streams in the player has lighter ones.", value: true),
-        Def(key: "preferImax", type: "toggle", group: "Playback", label: "Prefer IMAX", description: "When the stream list has an IMAX version at the same quality, the automatic pick takes it.", value: false),
-        Def(key: "quickPlayAddon", type: "select", group: "Playback", label: "Preferred addon", description: "Lumen picks from this addon whenever it has a stream that suits, and from the others when it doesn't.", value: "", options: [("", "Any")]),
-        Def(key: "quickPlayFallback", type: "select", group: "Playback", label: "If my usual stream is missing", description: "For a title you chose a stream for yourself, when that stream isn't there any more.", value: "best",
-            options: [("best", "Play the next best"), ("ask", "Show me the list")]),
-        Def(key: "subtitlesStart", type: "select", group: "Subtitles", label: "Subtitles when a video starts", description: "Off works like Netflix: turn them on from the subtitles button when you want them.", value: "off",
-            options: [("off", "Off"), ("eng", "On, in English")]),
-        Def(key: "skipButtons", type: "toggle", group: "Episodes", label: "Skip intro, recap & credits", description: "Skip Intro and Next Episode buttons. Times come from TheIntroDB (films and series) and AniSkip (anime), both community databases.", value: true),
-        Def(key: "autoSkip", type: "select", group: "Episodes", label: "Skip automatically", description: "", value: "off",
-            options: [("off", "Never (show the button)"), ("intro", "Intros and recaps"), ("all", "Intros, recaps and credits")]),
-        Def(key: "upNext", type: "select", group: "Episodes", label: "Up next countdown", description: "When the credits roll, a card counts down and plays the next episode.", value: "10",
-            options: [("5", "5 seconds"), ("10", "10 seconds"), ("15", "15 seconds"), ("20", "20 seconds"), ("off", "Off")]),
-        Def(key: "blurUnwatched", type: "toggle", group: "Episodes", label: "Blur unwatched episodes", description: "Episode pictures stay blurred until you've watched or started them, so they don't give anything away.", value: false),
-        Def(key: "playTrailers", type: "toggle", group: "Player", label: "Play trailers", description: "A title's page fades its trailer in over the picture after a moment. Off: the picture stays.", value: true),
-    ]
+    /** The list itself is the engine's (LumenSettingDefs in ../engine), shared with the TV and Android: change it there */
+    static let defs: [Def] = {
+        let raw = LumenSettingDefs.shared.json(platform: LumenSettingDefs.shared.IOS)
+        let list = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [[String: Any]] ?? []
+        return list.map { d in
+            Def(key: d["key"] as? String ?? "", type: d["type"] as? String ?? "", group: d["group"] as? String ?? "",
+                page: d["page"] as? String ?? "", label: d["label"] as? String ?? "", description: d["description"] as? String ?? "", value: d["default"] ?? NSNull(),
+                options: (d["options"] as? [[String: Any]] ?? []).map { ($0["value"] ?? "", $0["label"] as? String ?? "") })
+        }
+    }()
 
     private static var saved: [String: Any] { UserDefaults.standard.dictionary(forKey: "lumenSettings") ?? [:] }
 
@@ -57,7 +50,7 @@ enum LumenSettings {
     static func list(addons: [String]) -> [JSON] {
         defs.map { d in
             let options = d.key == "quickPlayAddon" ? [("" as Any, "Any")] + addons.map { ($0 as Any, $0) } : d.options
-            return ["key": d.key, "type": d.type, "group": d.group, "label": d.label, "description": d.description,
+            return ["key": d.key, "type": d.type, "group": d.group, "page": d.page, "label": d.label, "description": d.description,
                     "value": value(d.key) ?? NSNull(), "options": options.map { ["value": $0.0, "label": $0.1] as JSON }]
         }
     }

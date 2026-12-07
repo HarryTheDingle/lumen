@@ -300,7 +300,7 @@ fun TitlePage(
             item(key = "header") {
                 Box(Modifier.fillMaxWidth().height(artHeight)) {
                     Row(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = if (wide) 44.dp else layout.gutter).padding(bottom = if (wide) 50.dp else 26.dp),
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = if (wide) 44.dp else 28.dp).padding(bottom = if (wide) 50.dp else 26.dp),
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(30.dp),
                     ) {

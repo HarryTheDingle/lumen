@@ -438,12 +438,13 @@ data class Reviews(
     }
 }
 
-data class Setting(val key: String, val type: String, val label: String, val description: String, val group: String, val options: List<Pair<Any?, String>>, val value: Any?) {
+data class Setting(val key: String, val type: String, val label: String, val description: String, val group: String, val options: List<Pair<Any?, String>>, val value: Any?, val page: String = "") {
     companion object {
         fun from(o: JSONObject) = Setting(
             o.optString("key"), o.optString("type"), o.optString("label"), o.optString("description"), o.optString("group"),
             o.optJSONArray("options").objects().map { (if (it.isNull("value")) null else it.opt("value")) to it.optString("label") },
             if (o.isNull("value")) null else o.opt("value"),
+            o.optString("page"),
         )
     }
 }
