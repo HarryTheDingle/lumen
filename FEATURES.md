@@ -1,0 +1,28 @@
+# What's in which app
+
+Lumen's features across the three apps: TV (Android TV), Phone (Android phones, Fold, tablets), and iOS (iPhone,
+iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't apply. Keep this current with each feature
+(see CLAUDE.md). Last checked 2026-12-07, from the code and PORTING.md notes; the gaps below need porting.
+
+| Feature | TV | Phone | iOS | Notes |
+|---|---|---|---|---|
+| Settings: Playback, Audio & Subtitles, Player & Episodes | ✓ | ✓ | ✓ | One list in the engine (SettingDefs.kt) |
+| Subtitle style and size | ✓ | ✓ | ✗ | iOS's player doesn't draw them yet |
+| Clock in the player | ✓ | ✓ | – | iOS always shows the time |
+| Seek bar previews | ✓ | ✓ | – | iOS always shows them |
+| Account: TorBox, addons, sign in a device, Stremio import | ✓ | ✓ | ✓ | |
+| Rate Movies & Series, and the rate star on title pages | ✗ | ✗ | ✓ | iOS QuickRateView.swift |
+| Library calendar | ✓ | ✗ | ✓ | |
+| Franchises | ✓ | ✗ | ✓ | |
+| Genius Browse | ✓ | ✗ | ✓ | |
+| Free UK apps | ✓ | ✗ | ✓ | |
+| Filmmaker and cast pages | ✓ | ✓ | ✓ | Phone: check it has filmmaker pages |
+| Reviews | ✓ | ✓ | ✓ | |
+| Ask AI search | ✓ | ✓ | ✓ | |
+| Your Stats | ✓ | ✓ | ✓ | |
+| Downloads | – | ✓ | ✓ | |
+| Live TV, Guide | ✓ | ✓ | ✓ | |
+| Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
+| Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
+| Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
+| Adaptive / app icon | ✓ | ✓ | ✓ | TV launchers show banner.png |
