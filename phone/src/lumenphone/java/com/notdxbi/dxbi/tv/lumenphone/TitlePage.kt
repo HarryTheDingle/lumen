@@ -477,18 +477,14 @@ private fun Info(title: Title, ref: Title, d: Details?, choices: StreamChoices?,
         )
         val text = video?.overview ?: title.description ?: ""
         if (label != null || text.isNotEmpty()) {
-            val long = (label?.length ?: 0) + text.length > 130
-            Box(Modifier.clickable { toggleMore() }) {
+            // (three lines, no MORE: the story's start is all a title page needs)
+            Box {
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
                         if (label != null) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(label + if (text.isEmpty()) "" else ": ") }
                         withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White.copy(alpha = 0.78f))) { append(text) }
                     },
-                    style = MaterialTheme.typography.bodyMedium, maxLines = if (more) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                )
-                if (long && !more) Text(
-                    "MORE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(Color(0xF2262626)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 )
             }
         }

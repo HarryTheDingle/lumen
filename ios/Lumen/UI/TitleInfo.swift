@@ -14,7 +14,7 @@ struct TitleInfo<Facts: View, Buttons: View>: View {
     /** Detailed, a series: the episode Play starts ("S4, E3 · The Bear Hug") and its story */
     var episodeLabel: String?
     var episodeText: String?
-    /** Detailed: the story's "MORE" opens it in full */
+    /** (no longer used: the story stays at three lines) */
     @Binding var more: Bool
     /** Detailed: the year and length, then what the best stream offers (4K, Dolby Vision…) */
     var formats: [String] = []
@@ -72,24 +72,12 @@ struct TitleInfo<Facts: View, Buttons: View>: View {
                 if let label = episodeLabel { t = t + Text(label + (text.isEmpty ? "" : ": ")).fontWeight(.semibold) }
                 return t + Text(text).foregroundStyle(.white.opacity(0.78))
             }()
-            let long = (episodeLabel?.count ?? 0) + text.count > 130
-            Button { withAnimation(.snappy) { more.toggle() } } label: {
-                words
-                    .lineLimit(more ? nil : 3)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .bottomTrailing) {
-                        if long && !more {
-                            Text("MORE")
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(.ultraThinMaterial, in: .capsule)
-                                .background(.black.opacity(0.4), in: .capsule)
-                        }
-                    }
-            }
-            .buttonStyle(.plain)
-            .font(.subheadline)
+            // (three lines, no MORE: the story's start is all a title page needs)
+            words
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.subheadline)
         }
     }
 
