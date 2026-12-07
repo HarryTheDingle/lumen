@@ -56,6 +56,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var controls: Controls
     private lateinit var zoom: PictureZoom
+    /** The phone app's part of the player (its touch controls, gestures, small window, lock screen, downloads); none on the TV */
+    private var extras: PlayerHooks? = null
     // (both go with the player when it's kept after Back: HeldPlayer)
     private var sound = SoundMode()
     private var subtitleDelay = SubtitleDelay()
@@ -124,6 +126,7 @@ class PlayerActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
     private var closed = false
+    private var pictureReported = false
     private var lastError: String? = null
     /** The subtitles to start with have been chosen (the file's own, when it has them in the language) */
     private var subtitlesChosen = false
@@ -234,6 +237,7 @@ class PlayerActivity : AppCompatActivity() {
         skipButton.setOnClickListener { doSkip() }
 
         val stream = JSONObject(intent.getStringExtra(EXTRA_STREAM) ?: "{}")
+        extras = Phone.player(host, stream)
         segments = stream.optJSONArray("skips")?.let { list ->
             (0 until list.length()).mapNotNull { i ->
                 val o = list.optJSONObject(i) ?: return@mapNotNull null
@@ -323,7 +327,7 @@ class PlayerActivity : AppCompatActivity() {
         val exo = held?.exo ?: ExoPlayer.Builder(applicationContext, renderers)
             .setLoadControl(loadControl)
             .setBandwidthMeter(bandwidth)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(online))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(extras?.dataSource(online) ?: online))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
@@ -345,7 +349,9 @@ class PlayerActivity : AppCompatActivity() {
         // (Lumen for phones has no Up next card, as the iPad's: its Next button is how the next episode starts)
         upNextSeconds = if (next == null || (lumenLook && !Phone.ownsKeys())) 0 else stream.optString("upNext", "10").toIntOrNull() ?: 0
         upNextCard = findViewById(R.id.up_next)
-        controls = PlayerControls(this, playerView, exo, sound, zoom, ::shiftSubtitles, accent, clock.takeIf { showClock }, next != null, ::seek) { go -> finishWith(next = go) }
+        controls = extras?.controls(exo, sound, zoom, accent, next != null, showClock)
+            ?: PlayerControls(this, playerView, exo, sound, zoom, ::shiftSubtitles, accent, clock.takeIf { showClock }, next != null, ::seek) { go -> finishWith(next = go) }
+        extras?.started(exo, controls)
         if (heldHidden) setSubtitlesHidden(true)
         if (lumen) {
             // the spinner in white, and the title's picture behind it until the video's first picture
@@ -452,7 +458,7 @@ class PlayerActivity : AppCompatActivity() {
                 val s = list.optJSONObject(i) ?: continue
                 val subUrl = s.optString("url").takeIf { it.isNotEmpty() } ?: continue
                 if (remote && !isEnglish(s.optString("lang"))) continue
-                val id = "sub-${s.optString("source", "addon")}-$i"
+                val id = extras?.subtitleId(s.optString("source", "addon"), i) ?: "sub-${s.optString("source", "addon")}-$i"
                 sideloaded += id
                 subtitles += MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl))
                     .setId(id)
@@ -517,6 +523,8 @@ class PlayerActivity : AppCompatActivity() {
             // A subtitle switched on mid-line only shows from its next line: a seek to where we are
             // brings the current one up straight away
             override fun onRenderedFirstFrame() {
+                // (the phone: the picture's real width, for a stream that plays lower than its name says)
+                player?.videoSize?.width?.takeIf { it > 0 && !pictureReported }?.let { pictureReported = true; Phone.realPicture(it) }
                 uncover()
                 loading?.ready()
                 returnTo = null
@@ -581,7 +589,9 @@ class PlayerActivity : AppCompatActivity() {
                 finishWith(error = lastError)
             }
 
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { extras?.changed() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                extras?.changed()
                 // (a video with no picture to wait for: playing is ready enough)
                 if (isPlaying) handler.postDelayed({ loading?.ready() }, 2500)
             }
@@ -722,6 +732,15 @@ class PlayerActivity : AppCompatActivity() {
     private fun mediaItem(url: String) = MediaItem.Builder()
         .setUri(Uri.parse(url))
         .setSubtitleConfigurations(subtitleItems)
+        // (what the phone's lock screen and headphones' controls show)
+        .apply {
+            if (extras != null) setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(findViewById<TextView>(R.id.title).text)
+                    .setSubtitle(findViewById<TextView>(R.id.subtitle).text)
+                    .build(),
+            )
+        }
         .build()
 
     private fun flashText(text: String) {
@@ -934,7 +953,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun report() {
         val exo = player ?: return
         val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        PlaybackBus.listener?.onProgress(exo.currentPosition, duration, !exo.isPlaying)
+        if (extras?.keep(exo.currentPosition, ended = false) != true) PlaybackBus.listener?.onProgress(exo.currentPosition, duration, !exo.isPlaying)
     }
 
     /** What the stream playing needs (Mbit/s), from its tracks; 0 when they don't say */
@@ -982,7 +1001,7 @@ class PlayerActivity : AppCompatActivity() {
         val toNext = next && nextTitle.isNotEmpty() && nextId.isNotEmpty() && loading != null
         if (toNext) loading?.next(nextTitle, nextId)
         // (Lumen starts the next episode itself, as Play does: the page just goes back, as for any close)
-        PlaybackBus.closed(position, duration, ended, error, next && !toNext, measuredBps / 1_000_000.0)
+        if (extras?.keep(position, ended) != true) PlaybackBus.closed(position, duration, ended, error, next && !toNext, measuredBps / 1_000_000.0)
         // How it went, and what this network really gave: a high reading (the 75th of 100), from enough of them
         val high = speedReadings.sorted().let { if (it.size >= 10) it[it.size * 3 / 4] else 0.0 }
         if (playingFrom > 0L) android.util.Log.i("lumen-play", "played ${(android.os.SystemClock.elapsedRealtime() - playingFrom) / 1000} s: $stalls stalls, $dropped frames dropped, line %.1f Mbps (${speedReadings.size} readings)".format(high))
@@ -1012,8 +1031,47 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        player?.pause()
+        // (on a phone, leaving for the small window carries on playing)
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N || !isInPictureInPictureMode) player?.pause()
         report()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        extras?.leaving()
+    }
+
+    /** The phone app's small window (the TV never opens one): just the picture in it */
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        if (inPip) {
+            if (::controls.isInitialized) controls.hide()
+            skipButton.visibility = View.GONE
+            seekFlash.visibility = View.GONE
+            if (::upNextCard.isInitialized) upNextCard.visibility = View.GONE
+        } else if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
+            // the small window was closed (not opened back up): the video's over
+            finishWith()
+        }
+    }
+
+    /** What the phone app's part of the player can ask of it */
+    private val host = object : PlayerHost {
+        override val activity get() = this@PlayerActivity
+        override val playerView get() = this@PlayerActivity.playerView
+        override val seekFlash get() = this@PlayerActivity.seekFlash
+        override fun seek(direction: Int) = this@PlayerActivity.seek(direction)
+        override fun shiftSubtitles(byMs: Long) = this@PlayerActivity.shiftSubtitles(byMs)
+        override fun finishWith(ended: Boolean, next: Boolean, positionMs: Long?, durationMs: Long?) =
+            this@PlayerActivity.finishWith(ended = ended, next = next, positionMs = positionMs, durationMs = durationMs)
+
+        override fun flash(text: String, forMs: Long) {
+            handler.removeCallbacks(hideFlash)
+            if (text.isEmpty()) { seekFlash.visibility = View.GONE; return }
+            seekFlash.text = text
+            seekFlash.visibility = View.VISIBLE
+            handler.postDelayed(hideFlash, forMs)
+        }
     }
 
     override fun onDestroy() {
@@ -1021,6 +1079,7 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         if (::controls.isInitialized) controls.release()
         if (::zoom.isInitialized) zoom.release()
+        extras?.release()
         player?.release()
         player = null
         super.onDestroy()

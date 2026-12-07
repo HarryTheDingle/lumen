@@ -168,3 +168,53 @@ name. It has every TV feature, uses Lumen 2 iOS's layout (archive/dxbi-stremio/i
 4. Downloads, play in another app, picture in picture and AirPlay checked, problem reports
 5. Live TV and Sports
 6. Lumen 3 takes Lumen 2's place on the devices: renamed "Lumen" and installed 2026-12-04 (bundle id stays com.harrythedingle.lumen3); Lumen 2 still to delete
+
+# Lumen 3 for Android phones and the Pixel Fold (started 2026-12-07)
+
+Lumen 2 had a phone app: the `lumenphone` flavor of dxbi-stremio/tv/app (about 15,000 lines of its own Kotlin, plus
+src/phonecommon's player, Chromecast, downloads and other-app playing), native Compose screens in the iPhone app's
+layout over Stremio's hidden web page. It's ported the way the TV was: Lumen 2's screens copied unchanged, only the
+layer under them replaced.
+
+How (`phone/`, a Gradle module beside `tv/`, built with `./gradlew :phone:assembleLumen3LumenphoneDebug`):
+- phone/src/lumenphone: Lumen 2's lumenphone and phonecommon code, unchanged copies, minus the files the TV now has
+  newer versions of (Live TV's player and store, LogKeeper, LipSync)
+- Under them, used from where they are (not copied, so a fix reaches both apps): tv/src/main (the player, Live TV,
+  updates) and tv/src/shared (Stremio.kt and Engine.kt, answered by Lumen 3's engine instead of Stremio's page), plus
+  the TV's Lumen pictures and Lumen 3 icon (tv/src/lumen/res, tv/src/lumen3/res). Tmdb.kt is linked in from tv/src/lumen
+- The phone's own glue: Phone.kt (as the TV's Phone.kt and the iPhone's Page.swift), lumen/PhoneStandIns.kt (what the
+  shared code asks of the TV's screens: nothing on a phone), lumenphone/PhoneStremio.kt (what Lumen 2's screens asked
+  of Stremio that Lumen 3 answers differently or not yet)
+- The shared player has Lumen 2's phone hooks back (PlayerHost / PlayerHooks in PhoneHooks.kt): the phone's touch
+  controls, gestures, small window and lock screen attach there; the TV passes none, so it's unchanged
+- Installs beside Lumen 2's phone app (com.harrythedingle.lumen3), signed with the debug key for now, no self-update yet
+
+Harry's answers (2026-12-07):
+- The same experience as the iPhone app (Lumen 3 iOS, ios/Lumen), not just Lumen 2's phone app brought across: each
+  batch is checked side by side against the iOS simulator (iPhone 17 Pro, and the iPad for the Tab), and where Lumen 3
+  iOS has moved on from Lumen 2 (TV branding: black, white bars, no cyan; tabs Home, Discover, TV, Library, Search; its
+  sign-in, LumenWelcome; title page with Trailers, Starring/Director, score marks) the phone follows iOS
+- Devices: Pixel phones, the Pixel Fold, and the Samsung Galaxy Tab (tablet layout, as the iPad's). Emulators:
+  LumenPhone (Pixel 8), a Pixel Fold, LumenTab (Pixel Tablet, standing in for the Galaxy Tab)
+
+## Batches
+1. Runnable shell: builds, starts, signs in with Stremio's email and password (joins that Stremio account's Lumen
+   account: same profiles, Continue Watching, My List), who's watching, Home, title pages, play in the phone player
+   (touch controls, small window, lock screen). Checked on an emulator
+1b. Match iOS screen by screen (side by side with the simulator): sign-in as LumenWelcome (TV logo, no "Continue Without
+   an Account"), tab bar and its names, Home, title page, profile, then the player's controls; tablet and Fold layouts
+   as the iPad's
+2. Account and settings as on the TV and iPhone: Profile → Lumen settings (stream addons from Stremio, TorBox, devices,
+   sign in a device), profiles add/rename/recolour/remove, Lumen Settings and Playback, Customise Home, taste setup,
+   Match my internet speed. Stremio's several accounts per device, guest mode and watch party are gone (Lumen 3 has none)
+3. What the TV builds itself (DiscoverFeed, Tmdb.kt): Discover and Browse, genres, streaming services, franchises,
+   person pages, Related, trailers, Top 10, For You, Christmas, calendar, score marks, Ask AI search
+4. Downloads (TorBox and Easynews, whole seasons), Chromecast, play in another app, picture in picture, problem reports
+5. Live TV and Sports on the app's own engine (no separate Live TV sign-in any more), the Fold's two-pane layouts checked
+6. Release: own release key, lumen-phone.apk on the lumen repo's releases with self-update, then on the family's phones
+
+## Open questions for Harry
+- Install beside Lumen 2's phone app (as now) or take its place? Taking its place means Lumen 2's id
+  (com.harrythedingle.lumen) and its release key; does anyone in the family still have Lumen 2 on a phone?
+- Which phone to test on (a real phone or the Fold over adb, or only the emulator for now)?
+- Same order as iOS (films and series first, Live TV and Sports later), or Live TV sooner?

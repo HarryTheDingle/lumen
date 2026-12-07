@@ -1,5 +1,42 @@
 package com.notdxbi.dxbi.tv
 
+import android.widget.TextView
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+
+
+/** What the phone app's part of the player can ask of [PlayerActivity] */
+interface PlayerHost {
+    val activity: PlayerActivity
+    val playerView: PlayerView
+    val seekFlash: TextView
+    fun seek(direction: Int)
+    fun shiftSubtitles(byMs: Long): Long
+    fun flash(text: String, forMs: Long)
+    /** Closes the player ([positionMs]/[durationMs]: where another app left it, instead of this one) */
+    fun finishWith(ended: Boolean = false, next: Boolean = false, positionMs: Long? = null, durationMs: Long? = null)
+}
+
+/** The phone app's part of the player (phone/: its controls, gestures, small window, lock screen and downloads). The TV has none */
+@UnstableApi
+interface PlayerHooks {
+    /** Where the video comes from (a download plays from the phone) */
+    fun dataSource(online: DataSource.Factory): DataSource.Factory
+    fun controls(exo: ExoPlayer, sound: SoundMode, zoom: PictureZoom, accent: Int, hasNext: Boolean, showClock: Boolean): Controls
+    fun started(exo: ExoPlayer, controls: Controls)
+    /** A subtitle's id: where it came from, for the phone's subtitle menu */
+    fun subtitleId(source: String, index: Int): String
+    /** The video's shape, or playing or not, changed */
+    fun changed()
+    /** Leaving the app (Home) */
+    fun leaving()
+    /** Where the video got to; true when it keeps that itself (a download), rather than the engine */
+    fun keep(positionMs: Long, ended: Boolean): Boolean
+    fun release()
+}
+
 /** Lumen's loading screen carried on over the player, until the video's first picture (dx.bi TV has none) */
 interface LoadingCover {
     /** Still up (the player keeps the remote's keys from the controls under it) */

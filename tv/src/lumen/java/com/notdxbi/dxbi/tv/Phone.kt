@@ -175,4 +175,11 @@ object Phone {
 
     /** A Related title chosen over the player: its page opens once the player's closed */
     fun open(title: Title) { pendingTitle.value = title }
+
+    /** The phone app's part of the player: none on the TV (the player's own controls are made for the remote) */
+    @androidx.media3.common.util.UnstableApi
+    fun player(host: PlayerHost, stream: JSONObject): PlayerHooks? = null
+
+    /** The picture's real width, as the player first showed it (the phone app reports it; the TV doesn't) */
+    fun realPicture(width: Int) {}
 }
