@@ -60,8 +60,9 @@ import com.notdxbi.dxbi.tv.phone.Title
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PosterCard(title: Title, width: Dp, modifier: Modifier = Modifier, rank: Int? = null, progress: Float? = null, resume: Boolean = false, fillWidth: Boolean = false, onClick: () -> Unit = {}) {
-    val shape = RoundedCornerShape(minOf(18f, width.value * 0.12f).dp)
+fun PosterCard(title: Title, width: Dp, modifier: Modifier = Modifier, rank: Int? = null, progress: Float? = null, resume: Boolean = false, fillWidth: Boolean = false, rim: Boolean = true, onClick: () -> Unit = {}) {
+    // ([rim] false: a grid's poster, as iOS's PosterGrid has it: no glass rim, 14 round the corners)
+    val shape = if (rim) RoundedCornerShape(minOf(18f, width.value * 0.12f).dp) else RoundedCornerShape(14.dp)
     var menu by remember { mutableStateOf(false) }
     val actions = LocalTitleActions.current
     Box(
@@ -70,7 +71,7 @@ fun PosterCard(title: Title, width: Dp, modifier: Modifier = Modifier, rank: Int
             .then(if (fillWidth) Modifier.fillMaxWidth().aspectRatio(2f / 3f) else Modifier.width(width).height(width * 1.5f))
             .clip(shape)
             .combinedClickable(onLongClick = if (actions != null) ({ menu = true }) else null, onClick = onClick)
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))), shape),
+            .then(if (rim) Modifier.border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))), shape) else Modifier),
     ) {
         Art(title.art, Modifier.fillMaxSize())
         // (an anime's poster often doesn't name it in a language you can read: its name goes on it in text)

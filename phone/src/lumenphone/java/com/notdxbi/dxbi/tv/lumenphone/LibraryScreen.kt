@@ -1,5 +1,15 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.ArrowCircleDown
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -44,19 +54,24 @@ fun LibraryScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: 
     Box(Modifier.fillMaxSize().background(Dx.Background)) {
         BrowseGrid(
             library, layout, bottomSpace,
-            top = statusBarTop() + 8.dp,
+            top = statusBarTop(),
             header = {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Library", modifier = Modifier.weight(1f).padding(horizontal = 4.dp), color = Dx.Text, style = MaterialTheme.typography.headlineMedium)
-                        // (iOS's Library has Downloads at its top right)
-                        IconButton(onClick = { downloads = true }) { Icon(Icons.Filled.Download, contentDescription = "Downloads", tint = Dx.Text) }
+                    Column(Modifier.fillMaxWidth()) {
+                        // (iOS's Library has Downloads in a glass pill at the top right, over its large title)
+                        Box(Modifier.fillMaxWidth().height(InlineTitleHeight), contentAlignment = Alignment.CenterEnd) {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable { downloads = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Outlined.ArrowCircleDown, contentDescription = "Downloads", tint = Dx.Text, modifier = Modifier.size(24.dp)) }
+                        }
+                        Text("Library", modifier = Modifier.padding(horizontal = 4.dp), color = Dx.Text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 item(key = "type", span = { GridItemSpan(maxLineSpan) }) {
                     BrowseSegments(
                         listOf("All" to null, "Movies" to "movie", "TV Shows" to "series"), type,
-                        Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     ) { type = it }
                 }
                 if (library.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {

@@ -1,5 +1,9 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,13 +118,21 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
         Box(Modifier.fillMaxSize().background(Dx.Background)) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(top = statusBarTop() + 8.dp, bottom = maxOf(bottomSpace, ime + 16.dp) + 20.dp),
+                contentPadding = PaddingValues(top = statusBarTop(), bottom = maxOf(bottomSpace, ime + 16.dp) + 20.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 item(key = "head") {
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Search", modifier = Modifier.padding(horizontal = layout.gutter), color = Dx.Text, style = MaterialTheme.typography.headlineMedium)
-                        SearchField(query, layout, onAskAi = { ai.start(query) }, onChange = { ai.close(); query = it }, onSearch = { run(query) }, onClear = { query = ""; searched = "" })
+                        // (iOS: the title small and centred, Ask AI's sparkles in a glass circle at the right, the field always under it)
+                        Box(Modifier.fillMaxWidth().height(InlineTitleHeight).padding(horizontal = layout.gutter - 4.dp), contentAlignment = Alignment.Center) {
+                            Text("Search", color = Dx.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Box(
+                                Modifier.align(Alignment.CenterEnd).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(Color.White.copy(alpha = 0.1f)).clickable { ai.start(query) },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.AutoAwesome, contentDescription = "Ask AI", tint = Dx.Text, modifier = Modifier.size(22.dp)) }
+                        }
+                        SearchField(query, layout, onChange = { ai.close(); query = it }, onSearch = { run(query) }, onClear = { query = ""; searched = "" })
                     }
                 }
                 if (ai.active) item(key = "ai") {
@@ -141,9 +153,9 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
                     if (recent.isNotEmpty()) item(key = "recent") {
                         androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = layout.gutter), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Recent Searches", modifier = Modifier.weight(1f), color = Dx.Text, style = MaterialTheme.typography.titleMedium)
+                                Text("Recent Searches", modifier = Modifier.weight(1f), color = Dx.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Clear", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium,
+                                    "Clear", color = Dx.Text, fontSize = 15.sp,
                                     modifier = Modifier.clickable { recent = emptyList(); prefs.edit().remove("recent").apply() }.padding(vertical = 4.dp, horizontal = 4.dp),
                                 )
                             }
@@ -153,8 +165,8 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Icon(Icons.Filled.History, contentDescription = null, tint = Dx.Muted, modifier = Modifier.size(20.dp))
-                                    Text(r, color = Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                    Icon(Icons.Filled.History, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(22.dp))
+                                    Text(r, color = Dx.Text, fontSize = 17.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -166,7 +178,10 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
                 } else {
                     rows.forEach { row ->
                         item(key = "row:${row.key}:${row.index}") {
-                            BrowseShelf(row.heading, row.items, layout, onSeeAll = row.discover?.let { link -> { page = BrowsePage.All(link, row.heading).encode() } }, onOpen = onOpen)
+                            // (iOS: what the row holds, "Films" or "TV Shows", and whose it is when two addons found the same kind)
+                            val kind = when (row.type) { "movie" -> "Films"; "series" -> "TV Shows"; else -> row.type.replaceFirstChar { it.uppercase() } }
+                            val heading = if (rows.count { it.type == row.type } > 1 && row.addon.isNotEmpty()) "$kind · ${row.addon}" else kind
+                            BrowseShelf(heading, row.items, layout, onSeeAll = row.discover?.let { link -> { page = BrowsePage.All(link, heading).encode() } }, onOpen = onOpen)
                         }
                     }
                     if (rows.isEmpty()) item(key = "state") {
@@ -181,28 +196,27 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
 
 /** The box to type in: a rounded grey field with a magnifier, and a cross to clear it (iOS: .searchable) */
 @Composable
-private fun SearchField(query: String, layout: AppLayout, onAskAi: () -> Unit, onChange: (String) -> Unit, onSearch: () -> Unit, onClear: () -> Unit) {
+private fun SearchField(query: String, layout: AppLayout, onChange: (String) -> Unit, onSearch: () -> Unit, onClear: () -> Unit) {
     val focus = remember { FocusRequester() }
     Row(
-        Modifier.padding(horizontal = layout.gutter).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 12.dp),
+        Modifier.padding(horizontal = layout.gutter - 4.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF1E1E1E))
+            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Filled.Search, contentDescription = null, tint = Dx.Muted, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Films, shows, people", color = Dx.Faint, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            if (query.isEmpty()) Text("Films, shows, people", color = Dx.Muted, fontSize = 17.sp, maxLines = 1)
             BasicTextField(
                 query, onChange,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Dx.Text),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Dx.Text, fontSize = 17.sp),
                 cursorBrush = SolidColor(Dx.Text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )
         }
-        // ✨ Ask AI: speaks what they're after (the typed words are used when there's no speech recogniser)
-        Text("✨", modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onAskAi).padding(horizontal = 4.dp, vertical = 2.dp), style = MaterialTheme.typography.titleMedium)
         if (query.isNotEmpty()) Icon(
             Icons.Filled.Close, contentDescription = "Clear", tint = Dx.Muted,
             modifier = Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClear),

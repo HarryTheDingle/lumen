@@ -54,7 +54,7 @@ fun BrowsePoster(title: Title, onClick: () -> Unit) {
     BoxWithConstraints {
         val width = maxWidth
         // (PosterCard fills the cell and keeps its shape, and draws the watched tick itself)
-        PosterCard(title, width, fillWidth = true, onClick = onClick)
+        PosterCard(title, width, fillWidth = true, rim = false, onClick = onClick)
     }
 }
 
@@ -151,17 +151,6 @@ fun BrowseEmpty(heading: String, detail: String, modifier: Modifier = Modifier) 
  */
 @Composable
 fun <T> BrowseSegments(options: List<Pair<String, T>>, selected: T, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Dx.Raised).padding(2.dp)) {
-        options.forEach { (label, value) ->
-            val on = value == selected
-            Box(
-                Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (on) Color.White.copy(alpha = 0.22f) else Color.Transparent)
-                    .clickable { onSelect(value) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, color = if (on) Dx.Text else Dx.Muted, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-            }
-        }
-    }
+    // (iOS's segmented control: a grey thumb sliding along a dark capsule)
+    com.notdxbi.dxbi.tv.lumenphone.live.Segmented(options.map { it.first }, options.indexOfFirst { it.second == selected }.coerceAtLeast(0), modifier) { onSelect(options[it].second) }
 }
