@@ -1,5 +1,13 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.animation.core.snap
+
+import androidx.compose.ui.layout.positionInRoot
+
+import androidx.compose.ui.layout.onGloballyPositioned
+
+import androidx.compose.animation.core.spring
+
 import android.widget.Toast
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.Crossfade
@@ -47,7 +55,7 @@ sealed interface Page {
 
 /** A page on a tab's stack. (Whether its first slide in has been seen is kept, so coming back to the top doesn't slide it in again.) */
 @Stable
-class Entry(val page: Page, val id: Int) {
+class Entry(val page: Page, val id: Int, val origin: androidx.compose.ui.geometry.Rect? = null) {
     var entered = false
 }
 
@@ -70,7 +78,9 @@ class AppNav(private val scope: CoroutineScope) {
     val top: Entry? get() = stacks.getValue(tab).lastOrNull()
 
     fun push(page: Page) {
-        stacks.getValue(tab).add(Entry(page, ids++))
+        // (a title opened from a card grows out of it, as iOS's zoom)
+        val origin = if (page is Page.TitleOf) ZoomOrigin.take() else null
+        stacks.getValue(tab).add(Entry(page, ids++, origin))
     }
 
     fun open(title: Title, play: Boolean = false, fromStart: Boolean = false, shuffle: Boolean = false) =
@@ -89,7 +99,8 @@ class AppNav(private val scope: CoroutineScope) {
     internal suspend fun finishLeaving() {
         val stack = stacks.getValue(tab)
         if (stack.isEmpty()) return
-        leaving.animateTo(1f, tween(220))
+        val zooms = stack.lastOrNull()?.origin != null
+        leaving.animateTo(1f, if (zooms) spring(dampingRatio = 0.9f, stiffness = 260f) else tween(220))
         stack.removeLastOrNull()
         leaving.snapTo(0f)
     }
@@ -144,7 +155,7 @@ fun NavStack(nav: AppNav, root: @Composable (Tab) -> Unit, page: @Composable (En
     }
     androidx.activity.compose.BackHandler(enabled = nav.top == null && nav.canGoHome) { nav.goHome() }
 
-    Crossfade(nav.tab, animationSpec = tween(160), label = "tab") { tab ->
+    Crossfade(nav.tab, animationSpec = snap(), label = "tab") { tab ->
         val stack = nav.stack(tab)
         Box(Modifier.fillMaxSize().background(Dx.Background)) {
             // (the tab's own screen is alive whenever it's the top or the one just under a page)
@@ -162,21 +173,52 @@ fun NavStack(nav: AppNav, root: @Composable (Tab) -> Unit, page: @Composable (En
 @Composable
 private fun Layer(nav: AppNav, entry: Entry, isTop: Boolean, content: @Composable () -> Unit) {
     val width = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val corner = with(LocalDensity.current) { 22.dp.toPx() }
     val enter = remember(entry) { Animatable(if (entry.entered) 1f else 0f) }
     LaunchedEffect(entry) {
-        if (!entry.entered) enter.animateTo(1f, tween(260))
+        // (iOS's zoom is a spring that's there almost at once and settles; a slide is a quick ease)
+        if (!entry.entered) enter.animateTo(1f, if (entry.origin != null) spring(dampingRatio = 0.9f, stiffness = 220f) else tween(260))
         entry.entered = true
     }
+    // where this layer is on the screen (the card's place is measured from the window's corner)
+    var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val origin = entry.origin
     Box(
         Modifier
             .fillMaxSize()
+            .onGloballyPositioned { at = it.positionInRoot() }
             .graphicsLayer {
                 val gone = if (isTop) nav.leaving.value else 0f
-                val e = enter.value
-                translationX = (1f - e) * width * 0.18f + gone * width * 0.22f
-                scaleX = 1f - gone * 0.06f
-                scaleY = 1f - gone * 0.06f
-                alpha = e * (1f - gone * 0.9f)
+                if (origin == null) {
+                    val e = enter.value
+                    translationX = (1f - e) * width * 0.18f + gone * width * 0.22f
+                    scaleX = 1f - gone * 0.06f
+                    scaleY = 1f - gone * 0.06f
+                    alpha = e * (1f - gone * 0.9f)
+                } else {
+                    // 0: the card; 1: the whole page. Going back runs it the other way, into the card again
+                    val t = (enter.value * (1f - gone)).coerceIn(-0.05f, 1.05f)
+                    val w = size.width
+                    val h = size.height
+                    val left = origin.left - at.x
+                    val top = origin.top - at.y
+                    // the page scaled to the card's width, cut to the card's height, then both opened out
+                    val s0 = (origin.width / w).coerceAtLeast(0.05f)
+                    val s = s0 + (1f - s0) * t
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    scaleX = s
+                    scaleY = s
+                    translationX = left * (1f - t)
+                    translationY = top * (1f - t)
+                    val shownH = (origin.height / s0) + (h - origin.height / s0) * t
+                    clip = true
+                    shape = androidx.compose.foundation.shape.GenericShape { sz, _ ->
+                        val r = corner / s * (1f - t)
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, sz.width, shownH.coerceAtMost(sz.height), r, r))
+                    }
+                    // (the card's picture is still under it at first: the page shows over it quickly, and fades as it goes)
+                    alpha = (t * 4f).coerceIn(0f, 1f)
+                }
             }
             .background(Dx.Background)
             // (a page covers what's under it: touches mustn't fall through its empty places)

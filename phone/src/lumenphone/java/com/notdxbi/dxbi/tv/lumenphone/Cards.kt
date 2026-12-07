@@ -65,12 +65,14 @@ fun PosterCard(title: Title, width: Dp, modifier: Modifier = Modifier, rank: Int
     val shape = if (rim) RoundedCornerShape(minOf(18f, width.value * 0.12f).dp) else RoundedCornerShape(14.dp)
     var menu by remember { mutableStateOf(false) }
     val actions = LocalTitleActions.current
+    val zoom = rememberZoomSource()
     Box(
         modifier
+            .then(zoom.modifier)
             // ([fillWidth]: a grid's cell gives the width, and the poster keeps its shape; [width] still sizes the details)
             .then(if (fillWidth) Modifier.fillMaxWidth().aspectRatio(2f / 3f) else Modifier.width(width).height(width * 1.5f))
             .clip(shape)
-            .combinedClickable(onLongClick = if (actions != null) ({ menu = true }) else null, onClick = onClick)
+            .combinedClickable(onLongClick = if (actions != null) ({ menu = true }) else null, onClick = { zoom.note(); onClick() })
             .then(if (rim) Modifier.border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))), shape) else Modifier),
     ) {
         Art(title.art, Modifier.fillMaxSize())
@@ -173,12 +175,14 @@ fun ContinueCard(item: Continue, width: Dp, onClick: () -> Unit = {}) {
     val title = item.title
     val actions = LocalTitleActions.current
     var menu by remember { mutableStateOf(false) }
+    val zoom = rememberZoomSource()
     Box(
         Modifier
+            .then(zoom.modifier)
             .width(width)
             .height(width * 0.62f)
             .clip(shape)
-            .combinedClickable(onLongClick = if (actions != null) ({ menu = true }) else null, onClick = onClick)
+            .combinedClickable(onLongClick = if (actions != null) ({ menu = true }) else null, onClick = { zoom.note(); onClick() })
             .border(BorderStroke(1.dp, Dx.Line), shape),
     ) {
         Art(title.backdrop, Modifier.fillMaxSize())
@@ -204,7 +208,8 @@ fun ContinueCard(item: Continue, width: Dp, onClick: () -> Unit = {}) {
 @Composable
 fun AiringCard(item: Airing, width: Dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
-    Box(Modifier.width(width).height(width * 0.56f).clip(shape).clickable(onClick = onClick)) {
+    val zoom = rememberZoomSource()
+    Box(Modifier.then(zoom.modifier).width(width).height(width * 0.56f).clip(shape).clickable { zoom.note(); onClick() }) {
         Art(item.still ?: item.background, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
         Column(Modifier.align(Alignment.BottomStart).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
