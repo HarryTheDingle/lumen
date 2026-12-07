@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Wifi
@@ -89,7 +90,7 @@ fun ProfileScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
                 val nav = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                 ProfilePicker(stremio, layout, extraBottom = (bottomSpace - nav).coerceAtLeast(0.dp), onDone = close)
             }
-            ProfilePageKey.Accounts -> AccountsPage(stremio, layout, bottomSpace, onBack = close, onSwitched = close)
+            ProfilePageKey.Accounts -> AccountSettingsPage(stremio, layout, bottomSpace, onBack = close)
             ProfilePageKey.Addons -> SettingsAddonsPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Stats -> StatsPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Customise -> SettingsHomePage(stremio, layout, bottomSpace, close)
@@ -131,10 +132,10 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                 }
                 row {
                     Row(Modifier.fillMaxWidth().clickable { open(ProfilePageKey.Accounts) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AccountAvatar(account?.email, account?.avatar, 30.dp)
+                        androidx.compose.material3.Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(30.dp))
                         androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                            Text(account?.email ?: "Not signed in", color = Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                            Text(if (signedIn) "Stremio account" else "Using Lumen without an account", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Account", color = Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                            Text("TorBox, addons, devices, Stremio", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         androidx.compose.material3.Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.size(22.dp))
                     }

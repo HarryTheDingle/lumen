@@ -210,6 +210,18 @@ class Engine(context: Context) {
         got.titles to new.size
     }
 
+    /** Stremio's history and addons with its email and password (the password isn't kept): as [importStremio] */
+    suspend fun importStremio(email: String, password: String): Pair<Int, Int> =
+        importStremio(withContext(one) { core.stremioLogin(email.trim(), password) })
+
+    /** Approves another device's sign-in code (shown on a TV or phone signing in): its name */
+    suspend fun approveSignIn(code: String): String = withContext(one) { core.approveSignIn(code.trim().uppercase()) }
+
+    /** The devices signed in to this account */
+    suspend fun devices(): List<lumos.engine.Device> = withContext(one) { core.sync.devices() }
+
+    suspend fun signOut(device: lumos.engine.Device) = withContext(one) { core.sync.signOut(device) }
+
     fun signOut() = scope.launch {
         // (the account's own things go too: its Stremio key and addon links would otherwise be there for whoever signs in next)
         prefs.edit().remove("token").remove("account").remove("stremio").remove("addons").remove("addonsSkipped").apply()
