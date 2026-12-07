@@ -1,5 +1,8 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,9 +92,11 @@ import org.json.JSONObject
 @Composable
 fun PageBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier.windowInsetsPadding(WindowInsets.statusBars).padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onBack),
+        // (iOS: a chevron in a glass circle)
+        modifier.windowInsetsPadding(WindowInsets.statusBars).padding(12.dp).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.32f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape).clickable(onClick = onBack),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+    ) { Icon(Icons.AutoMirrored.Filled.ArrowBackIos, contentDescription = "Back", tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(22.dp)) }
 }
 
 /** A round button in glass over art (iOS's GlassCircle): the Library's + and ✓, the ⋯ */
@@ -300,7 +305,7 @@ fun TitlePage(
                         horizontalArrangement = Arrangement.spacedBy(30.dp),
                     ) {
                         Column(Modifier.weight(1f).widthIn(max = if (wide) 520.dp else 600.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Info(title, d, choices?.takeIf { it.videoId == d?.videoId }, reviews, more, { more = !more }, { reviewsOpen = true }, wide)
+                            Info(title, ref, d, choices?.takeIf { it.videoId == d?.videoId }, reviews, more, { more = !more }, { reviewsOpen = true }, wide)
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     PlayPill(playLabel(d, ref.id, ref.type == "series"), enabled = ready, modifier = Modifier.weight(1f, fill = false)) { start(d?.let { nextVideo(it)?.id }) }
@@ -353,11 +358,15 @@ fun TitlePage(
                             Modifier.padding(horizontal = layout.gutter).widthIn(max = 350.dp).fillMaxWidth(0.72f).clip(RoundedCornerShape(14.dp))
                                 .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt"))) },
                         ) {
-                            Art("https://img.youtube.com/vi/$yt/hqdefault.jpg", Modifier.fillMaxWidth().height(180.dp))
+                            // (16:9, as iOS crops it: YouTube's picture is 4:3 with black bands at the top and bottom)
+                            Art("https://img.youtube.com/vi/$yt/hqdefault.jpg", Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                                Text("${title.name} Trailer", color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("YouTube", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                                Text("${title.name} Trailer", color = Dx.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                                    Text("YouTube", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                                }
                             }
                         }
                     }
@@ -408,9 +417,9 @@ fun TitlePage(
                 }
             }
             if (ref.id.startsWith("tt")) Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(12.dp)) {
-                GlassCircle(size = 40.dp, onClick = {
+                GlassCircle(size = 44.dp, onClick = {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${title.name} https://www.imdb.com/title/${ref.id}/"), null))
-                }) { Icon(Icons.Filled.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(20.dp)) }
+                }) { Icon(Icons.Filled.IosShare, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(22.dp)) }
             }
         }
     }
@@ -446,10 +455,21 @@ private fun Section(name: String, layout: AppLayout, content: @Composable () -> 
 
 /** On the art's left: the logo, what it is, the story (the episode Play starts), the facts */
 @Composable
-private fun Info(title: Title, d: Details?, choices: StreamChoices?, reviews: Reviews?, more: Boolean, toggleMore: () -> Unit, openReviews: () -> Unit, wide: Boolean) {
+private fun Info(title: Title, ref: Title, d: Details?, choices: StreamChoices?, reviews: Reviews?, more: Boolean, toggleMore: () -> Unit, openReviews: () -> Unit, wide: Boolean) {
     val video = d?.let { nextVideo(it) }
     val label = video?.let { v -> if (v.season != null && v.episode != null) "S${v.season}, E${v.episode}" + if (v.title.isNotEmpty()) " · ${v.title}" else "" else null }
+    // Seen all of it (iOS watchedAll): Stremio marks a show watched once one episode has been, and a film as soon as it's
+    // been on a while; so a show needs every episode that's out, and a film mustn't have a place to go back to
+    val hasPlace = d != null && d.resumeMs > 0 && (if (ref.type == "series") video?.id == d.resumeVideoId else d.resumeVideoId == ref.id)
+    val watchedAll = title.watched && if (ref.type != "series") !hasPlace else
+        d?.videos.orEmpty().filter { (it.season ?: 0) > 0 && !it.upcoming }.let { out -> out.isNotEmpty() && out.all { it.watched } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // (a small frosted tag over the logo, as Apple TV's "New")
+        if (watchedAll) Text(
+            "Watched", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.5.dp),
+        )
         TitleLogo(title, maxHeight = if (wide) 120.dp else 100.dp, maxWidth = 380.dp, textSize = 38.sp, modifier = Modifier.padding(bottom = 6.dp))
         Text(
             (listOf(if (title.type == "movie") "Film" else typeName(title.type)) + title.genres.take(2)).joinToString(" · "),
@@ -458,7 +478,7 @@ private fun Info(title: Title, d: Details?, choices: StreamChoices?, reviews: Re
         val text = video?.overview ?: title.description ?: ""
         if (label != null || text.isNotEmpty()) {
             val long = (label?.length ?: 0) + text.length > 130
-            Column(Modifier.clickable { toggleMore() }) {
+            Box(Modifier.clickable { toggleMore() }) {
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
                         if (label != null) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(label + if (text.isEmpty()) "" else ": ") }
@@ -466,28 +486,40 @@ private fun Info(title: Title, d: Details?, choices: StreamChoices?, reviews: Re
                     },
                     style = MaterialTheme.typography.bodyMedium, maxLines = if (more) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                 )
-                if (long && !more) Text("MORE", color = Dx.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                if (long && !more) Text(
+                    "MORE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(Color(0xF2262626)).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
             }
         }
         // "2026 · 47 min", the scores, then small outlined badges: 4K, Dolby Vision, Dolby Atmos…
         val formats = choices?.picked?.let { p -> listOfNotNull("4K".takeIf { p.res >= 2160 }, if (p.dv) "Dolby Vision" else if (p.hdr10plus) "HDR10+" else if (p.hdr) "HDR" else null, "Dolby Atmos".takeIf { p.atmos }, "IMAX".takeIf { p.imax }) }.orEmpty()
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val facts = listOfNotNull(title.year, title.runtime).joinToString(" · ")
-            if (facts.isNotEmpty()) Text(facts, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            if (title.watched) FormatBadge("WATCHED")
-            reviews?.scores?.takeIf { it.isNotEmpty() }?.let { scores ->
+        // Apple TV's order: "2026 · 2 hr 6 min", what the best stream offers (frosted badges), then the scores, wrapping
+        // onto a second line when they don't fit: Rotten Tomatoes, the audience, Metacritic, IMDb, each with its own mark
+        val order = listOf("tomatoes", "popcorn", "metacritic", "imdb")
+        val scores = reviews?.scores.orEmpty().filter { it.source in order }.sortedBy { order.indexOf(it.source) }.take(4)
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val facts = listOfNotNull(title.year, runtimeText(title.runtime)).joinToString(" · ")
+            if (facts.isNotEmpty()) Text(facts, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+            formats.forEach { f ->
                 Text(
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        scores.take(2).forEachIndexed { i, s ->
-                            if (i > 0) append("  ")
-                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(s.value) }
-                            withStyle(androidx.compose.ui.text.SpanStyle(color = Dx.Muted)) { append(" ${s.name}") }
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.clickable(onClick = openReviews),
+                    f, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.5.dp),
                 )
             }
-            formats.forEach { FormatBadge(it) }
+            if (scores.isNotEmpty()) Row(
+                Modifier.align(Alignment.CenterVertically).clickable(onClick = openReviews),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                scores.forEach { sc ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ScoreMark(sc.source, sc.value)
+                        Text(sc.value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
