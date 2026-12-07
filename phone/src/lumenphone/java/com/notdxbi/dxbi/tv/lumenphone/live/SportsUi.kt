@@ -136,7 +136,7 @@ internal fun Crest(logo: String?, name: String, size: Dp) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp) {
+internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, list: androidx.compose.foundation.lazy.LazyListState, header: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs by store.prefs.collectAsState()
@@ -186,7 +186,9 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp) 
         LumenHandoff.pending.value = LumenHandoff.Request(r.feedId, r.feedType, "${r.place} ${s.label}", null, s.videoId, "", "")
     }
 
-    Column(Modifier.fillMaxSize()) {
+    val top: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        header()
+        item(key = "sports") {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = layout.gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.forEach { t ->
                 Box(Modifier.combinedClickable(onClick = { tile = t }, onLongClick = {
@@ -195,10 +197,14 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp) 
                 })) { LiveChip((if (t.name in favouriteSports) "★ " else "") + t.label, tile == t, onClick = { tile = t }) }
             }
         }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
         if (tile == SportTile.F1) {
             val f1 = remember(fixtures, series) { fixtures.filter { it.isRacing() && it.league.equals(series.code, true) }.sortedBy { it.startMs } }
             val next = f1.firstOrNull { it.status == FixtureStatus.LIVE } ?: (f1.filter { it.status == FixtureStatus.UPCOMING } + comingRaces).distinctBy { it.id }.minByOrNull { it.startMs }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace + 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomSpace + 24.dp)) {
+                top()
                 item {
                     Row(Modifier.padding(horizontal = layout.gutter, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Series.entries.forEach { sr -> LiveChip(sr.label, series == sr, { series = sr }) }
@@ -250,7 +256,8 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp) 
             val upcoming = pool.filter { it.status == FixtureStatus.UPCOMING }.sortedWith(compareBy({ !isMine(it) }, { it.startMs })).take(14)
             val past = pool.filter { it.status == FixtureStatus.FINAL }.sortedWith(compareBy({ !isMine(it) }, { -it.startMs })).take(12)
             val events = pool.filterNot { sided(it) }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace + 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomSpace + 24.dp)) {
+                top()
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = layout.gutter, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${tile.label} · ${dayLabel(nowMs, nowMs)}", color = Dx.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
