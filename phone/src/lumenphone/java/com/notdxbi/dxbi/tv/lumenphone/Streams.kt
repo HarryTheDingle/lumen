@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.notdxbi.dxbi.tv.Phone
 import com.notdxbi.dxbi.tv.phone.StreamChoices
 import com.notdxbi.dxbi.tv.phone.StreamOption
+import com.notdxbi.dxbi.tv.phone.Title
 
 private enum class Sort(val label: String) { Best("Best Quality"), Seeds("Most Seeds"), Largest("Largest First"), Smallest("Smallest First"), Addon("Addon Order") }
 
@@ -63,10 +64,11 @@ fun StreamsModal(
     subheading: String?,
     onDismiss: () -> Unit,
     tapTarget: Phone.Target = Phone.Target.Player,
+    free: Title? = null,
     onPlay: (StreamOption, Phone.Target) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = Color(0xFF111111)) {
-        StreamsSheet(choices, heading, subheading, tapTarget, onPlay)
+        StreamsSheet(choices, heading, subheading, tapTarget, free, onPlay)
     }
 }
 
@@ -81,6 +83,7 @@ fun StreamsSheet(
     heading: String,
     subheading: String?,
     tapTarget: Phone.Target = Phone.Target.Player,
+    free: Title? = null,
     onPlay: (StreamOption, Phone.Target) -> Unit,
 ) {
     var sort by rememberSaveable { mutableStateOf(Sort.Best) }
@@ -153,6 +156,8 @@ fun StreamsSheet(
                 shown.isEmpty() -> Text("Nothing matches those filters.", color = Dx.Muted, modifier = Modifier.padding(8.dp))
             }
         }
+        // (no addon has it: the free UK apps that do)
+        if (free != null && !searching && all.isEmpty()) item(key = "free") { FreeUkAppsList(free, Modifier.padding(horizontal = 4.dp)) }
     }
 }
 

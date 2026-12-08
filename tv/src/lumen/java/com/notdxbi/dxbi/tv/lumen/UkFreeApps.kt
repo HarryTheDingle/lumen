@@ -27,20 +27,18 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
+import com.notdxbi.dxbi.tv.phone.FreeUkApp
+import com.notdxbi.dxbi.tv.phone.FreeUkApps
 import com.notdxbi.dxbi.tv.phone.Title
-import com.notdxbi.dxbi.tv.phone.objects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** A free UK catch-up / streaming app mapped to its Android TV packages and TMDB GB watch providers. */
-data class UkFreeApp(
-    val id: String,
-    val displayName: String,
-    val packages: List<String>,
-    val tmdbProviderIds: Set<Int>,
-    val tmdbNames: Set<String>,
-)
+/** A free UK app (the shared list: phone/FreeUkApps.kt) with its Android TV packages */
+data class UkFreeApp(val app: FreeUkApp, val packages: List<String>) {
+    val id get() = app.id
+    val displayName get() = app.name
+}
 
 data class UkFreeAppMatch(
     val app: UkFreeApp,
@@ -51,68 +49,27 @@ data class UkFreeAppMatch(
 }
 
 /**
- * Resolves free UK streaming apps (BBC iPlayer, Channel 4, ITVX, My5, U / UKTV Play) via TMDB GB watch providers
- * when no addon streams are found, and launches installed Android TV apps directly.
+ * Resolves free UK streaming apps (BBC iPlayer, Channel 4, ITVX, My5, U) via TMDB GB watch providers when no addon
+ * streams are found, and launches installed Android TV apps directly.
  */
 object UkFreeApps {
-    val REGISTRY = listOf(
-        UkFreeApp(
-            id = "bbc_iplayer",
-            displayName = "BBC iPlayer",
-            packages = listOf("com.nvidia.bbciplayer", "bbc.iplayer.android", "uk.co.bbc.iplayer"),
-            tmdbProviderIds = setOf(38),
-            tmdbNames = setOf("bbc iplayer", "bbc"),
-        ),
-        UkFreeApp(
-            id = "channel4",
-            displayName = "Channel 4",
-            packages = listOf("com.channel4.ondemand"),
-            tmdbProviderIds = setOf(103),
-            tmdbNames = setOf("channel 4", "all 4"),
-        ),
-        UkFreeApp(
-            id = "itvx",
-            displayName = "ITVX",
-            packages = listOf("air.ITVMobilePlayer"),
-            tmdbProviderIds = setOf(41),
-            tmdbNames = setOf("itvx", "itv", "itv hub"),
-        ),
-        UkFreeApp(
-            id = "my5",
-            displayName = "My5",
-            packages = listOf("com.channel5.my5"),
-            tmdbProviderIds = setOf(333),
-            tmdbNames = setOf("my5", "channel 5"),
-        ),
-        UkFreeApp(
-            id = "uktv_play",
-            displayName = "U (UKTV Play)",
-            packages = listOf("uk.co.uktv.dave", "com.uktv.uktvplay"),
-            tmdbProviderIds = setOf(137),
-            tmdbNames = setOf("u", "uktv play", "u&dave"),
-        ),
+    private val PACKAGES = mapOf(
+        "bbc" to listOf("com.nvidia.bbciplayer", "bbc.iplayer.android", "uk.co.bbc.iplayer"),
+        "c4" to listOf("com.channel4.ondemand"),
+        "itv" to listOf("air.ITVMobilePlayer"),
+        "my5" to listOf("com.channel5.my5"),
+        "u" to listOf("uk.co.uktv.dave", "com.uktv.uktvplay"),
     )
 
     suspend fun resolve(context: Context, title: Title): List<UkFreeAppMatch> {
         val imdb = title.imdb?.takeIf { it.startsWith("tt") } ?: title.id.takeIf { it.startsWith("tt") } ?: return emptyList()
-        val gb = Tmdb.watchProvidersGb(imdb, title.type) ?: return emptyList()
-        val matched = LinkedHashMap<String, UkFreeApp>()
-        for (bucket in arrayOf("free", "ads", "flatrate")) {
-            for (provider in gb.optJSONArray(bucket).objects()) {
-                val pid = provider.optInt("provider_id", -1)
-                val pname = provider.optString("provider_name").trim().lowercase()
-                val app = REGISTRY.firstOrNull { candidate ->
-                    pid in candidate.tmdbProviderIds || pname in candidate.tmdbNames
-                } ?: continue
-                matched.putIfAbsent(app.id, app)
-            }
-        }
+        val matched = FreeUkApps.match(Tmdb.watchProvidersGb(imdb, title.type)).map { UkFreeApp(it, PACKAGES[it.id].orEmpty()) }
         if (matched.isEmpty()) return emptyList()
 
         val appContext = context.applicationContext
         return withContext(Dispatchers.IO) {
             val pm = appContext.packageManager
-            matched.values.map { app ->
+            matched.map { app ->
                 var foundPkg: String? = null
                 var foundIntent: Intent? = null
                 for (pkg in app.packages) {

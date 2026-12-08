@@ -440,7 +440,7 @@ fun MobileDataAsk(stremio: Stremio, launcher: Launcher) {
             delay(800)
         }
     }
-    StreamsModal(choices, ask.title.name, "You're on mobile data: choose a stream", { launcher.asking = null }) { option, target ->
+    StreamsModal(choices, ask.title.name, "You're on mobile data: choose a stream", { launcher.asking = null }, free = ask.title) { option, target ->
         launcher.asking = null
         launcher.play(ask.title, option, null, target)
     }

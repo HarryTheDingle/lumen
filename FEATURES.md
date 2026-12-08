@@ -15,7 +15,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Library calendar | ✓ | ✓ | ✓ | Phone: the calendar button in the Library (CalendarPage.kt) |
 | Franchises, Complete the Collection | ✓ | ✓ | ✓ | Android: the app's own list (franchises.json) and its order are shared (phone/Franchises.kt). iOS also adds TMDB's collections with a key |
 | Genius Browse | ✓ | ✓ | ✓ | Android: the moods and their titles are shared (phone/Genius.kt) |
-| Free UK apps | ✓ | ✗ | ✓ | |
+| Free UK apps | ✓ | ✓ | ✓ | When no addon has a title. Shared list: phone/FreeUkApps.kt. The TV opens the installed app; the phones open its web link. |
 | Filmmaker and cast pages | ✓ | ✓ | ✓ | Phone: check it has filmmaker pages |
 | Reviews | ✓ | ✓ | ✓ | |
 | Ask AI search | ✓ | ✓ | ✓ | |

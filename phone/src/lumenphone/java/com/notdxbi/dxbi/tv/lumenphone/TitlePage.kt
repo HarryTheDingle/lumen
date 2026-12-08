@@ -434,7 +434,7 @@ fun TitlePage(
         }
     }
 
-    if (streamsOpen) StreamsModal(current(), title.name, episodeLine(d), { streamsOpen = false }) { o, t -> play(o, t) }
+    if (streamsOpen) StreamsModal(current(), title.name, episodeLine(d), { streamsOpen = false }, free = title) { o, t -> play(o, t) }
     if (sizesOpen) DownloadSizeSheet(
         current(), title.name, episodeLine(d),
         onPick = { sizesOpen = false; play(it, Phone.Target.Download) },
