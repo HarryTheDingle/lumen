@@ -12,7 +12,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Seek bar previews | ✓ | ✓ | – | iOS always shows them |
 | Account: TorBox, addons, sign in a device, Stremio import | ✓ | ✓ | ✓ | |
 | Rate Movies & Series, and the rate star on title pages | ✓ | ✓ | ✓ | Titles from Cinemeta: RateTitles.kt (Android), DiscoverFeed (iOS). TV: Settings → Home |
-| Library calendar | ✓ | ✗ | ✓ | |
+| Library calendar | ✓ | ✓ | ✓ | Phone: the calendar button in the Library (CalendarPage.kt) |
 | Franchises | ✓ | ✗ | ✓ | |
 | Genius Browse | ✓ | ✗ | ✓ | |
 | Free UK apps | ✓ | ✗ | ✓ | |

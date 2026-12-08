@@ -114,7 +114,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                 when (tab) {
                                     Tab.Home -> HomeScreen(stremio, layout, bottomSpace, onProfile = { nav.push(Page.Profile) }, onOpen = { nav.open(it) })
                                     Tab.Discover -> DiscoverScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
-                                    Tab.Library -> LibraryScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
+                                    Tab.Library -> LibraryScreen(stremio, layout, bottomSpace, onCalendar = { nav.push(Page.Calendar) }, onOpen = { nav.open(it) })
                                     Tab.Live -> com.notdxbi.dxbi.tv.lumenphone.live.LiveTab(stremio, layout, bottomSpace)
                                     Tab.Search -> SearchScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
                                 }
@@ -127,6 +127,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                         onSearch = { name -> stremio.search(name); nav.select(Tab.Search) },
                                     )
                                     is Page.Person -> PersonPage(stremio, layout, p, bottomSpace, onOpen = { nav.open(it) }, onBack = { nav.pop() })
+                                    Page.Calendar -> CalendarPage(stremio, layout, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) })
                                     Page.Profile -> Box(Modifier.fillMaxSize()) {
                                         ProfileScreen(stremio, layout, bottomSpace)
                                     }

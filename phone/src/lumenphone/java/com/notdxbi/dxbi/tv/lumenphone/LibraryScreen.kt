@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.ArrowCircleDown
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +46,7 @@ import com.notdxbi.dxbi.tv.phone.Title
  * what's watched. The grid fits the room, so the opened Fold shows more across rather than a stretched phone.
  */
 @Composable
-fun LibraryScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (Title) -> Unit) {
+fun LibraryScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onCalendar: () -> Unit, onOpen: (Title) -> Unit) {
     val library by stremio.library.collectAsState()
     // (null: all of it)
     var type by rememberSaveable { mutableStateOf<String?>(null) }
@@ -58,8 +60,12 @@ fun LibraryScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: 
             header = {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth()) {
-                        // (iOS's Library has Downloads in a glass pill at the top right, over its large title)
-                        Box(Modifier.fillMaxWidth().height(InlineTitleHeight), contentAlignment = Alignment.CenterEnd) {
+                        // (iOS's Library has Calendar and Downloads at the top right, over its large title)
+                        Row(Modifier.fillMaxWidth().height(InlineTitleHeight), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable(onClick = onCalendar),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar", tint = Dx.Text, modifier = Modifier.size(22.dp)) }
                             Box(
                                 Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable { downloads = true },
                                 contentAlignment = Alignment.Center,

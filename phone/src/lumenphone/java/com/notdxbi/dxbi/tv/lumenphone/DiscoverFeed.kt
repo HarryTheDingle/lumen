@@ -186,6 +186,23 @@ class DiscoverFeed(cacheDir: File) {
         all.sortedByDescending { it.date }.filter { seen.add(it.id) }
     }
 
+    /** A dated episode of a show (the Calendar) */
+    data class Episode(val season: Int, val episode: Int, val time: Long)
+
+    /** A show's dated episodes, from Cinemeta (kept a day): the Calendar's new episodes (the TV's DiscoverFeed.episodes) */
+    suspend fun episodes(id: String): List<Episode> = withContext(Dispatchers.IO) {
+        val key = "episodes-$id"
+        val text = load(key, DAY) ?: fetch("$CINEMETA/meta/series/$id.json")?.also { save(key, it) } ?: return@withContext emptyList()
+        runCatching {
+            JSONObject(text).optJSONObject("meta")?.optJSONArray("videos").objects().mapNotNull { v ->
+                val s = v.optInt("season")
+                val released = v.optString("released").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val t = com.notdxbi.dxbi.tv.phone.Dates.parseUtcIso(released) ?: return@mapNotNull null
+                if (s > 0) Episode(s, v.optInt("episode"), t) else null
+            }
+        }.getOrDefault(emptyList())
+    }
+
     // ---------------------------------------------------------------------------------------------
     // The internet, and what's kept on the phone (the cache folder: Android may clear it, and it's fetched again)
 

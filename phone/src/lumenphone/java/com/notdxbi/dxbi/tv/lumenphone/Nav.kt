@@ -51,6 +51,8 @@ sealed interface Page {
     data class TitleOf(val title: Title, val play: Boolean = false, val fromStart: Boolean = false, val shuffle: Boolean = false) : Page
     data class Person(val id: String, val name: String, val photo: String?) : Page
     data object Profile : Page
+    /** The Library's calendar: what comes out when */
+    data object Calendar : Page
 }
 
 /** A page on a tab's stack. (Whether its first slide in has been seen is kept, so coming back to the top doesn't slide it in again.) */
