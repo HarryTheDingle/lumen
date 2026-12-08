@@ -53,6 +53,8 @@ sealed interface Page {
     data object Profile : Page
     /** The Library's calendar: what comes out when */
     data object Calendar : Page
+    /** A Genius Browse mood's page, by its name */
+    data class Genius(val mood: String) : Page
 }
 
 /** A page on a tab's stack. (Whether its first slide in has been seen is kept, so coming back to the top doesn't slide it in again.) */

@@ -112,7 +112,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                 // (Discover, Library and Search are the placeholders until their screens are merged in: they take
                                 // [onOpen], and anything they open pushes a title page here)
                                 when (tab) {
-                                    Tab.Home -> HomeScreen(stremio, layout, bottomSpace, onProfile = { nav.push(Page.Profile) }, onOpen = { nav.open(it) })
+                                    Tab.Home -> HomeScreen(stremio, layout, bottomSpace, onProfile = { nav.push(Page.Profile) }, onMood = { nav.push(Page.Genius(it.name)) }, onOpen = { nav.open(it) })
                                     Tab.Discover -> DiscoverScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
                                     Tab.Library -> LibraryScreen(stremio, layout, bottomSpace, onCalendar = { nav.push(Page.Calendar) }, onOpen = { nav.open(it) })
                                     Tab.Live -> com.notdxbi.dxbi.tv.lumenphone.live.LiveTab(stremio, layout, bottomSpace)
@@ -127,6 +127,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                         onSearch = { name -> stremio.search(name); nav.select(Tab.Search) },
                                     )
                                     is Page.Person -> PersonPage(stremio, layout, p, bottomSpace, onOpen = { nav.open(it) }, onBack = { nav.pop() })
+                                    is Page.Genius -> GeniusPage(stremio, p.mood, layout, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) })
                                     Page.Calendar -> CalendarPage(stremio, layout, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) })
                                     Page.Profile -> Box(Modifier.fillMaxSize()) {
                                         ProfileScreen(stremio, layout, bottomSpace)

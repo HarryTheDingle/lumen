@@ -75,6 +75,8 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.notdxbi.dxbi.tv.phone.Genius
+import com.notdxbi.dxbi.tv.phone.Mood
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.async
@@ -89,62 +91,17 @@ import kotlinx.coroutines.launch
  * rows (see [ChainPage]). The page's header chooses TV Shows & Movies / TV Shows / Movies and a genre. Each mood is a
  * Cinemeta genre's popular and best-rated titles that are also of one of its other genres (no TMDB key needed).
  */
-data class Mood(val name: String, val genre: String, val with: Set<String>, val top: Color, val bottom: Color, val shows: Boolean = true, val films: Boolean = true)
+// (the moods, the page's choices and a mood's titles are shared with the phones: phone/Genius.kt)
+val MOODS get() = Genius.moods
+val KINDS get() = Genius.kinds
+val GENIUS_GENRES get() = Genius.genres
 
-val MOODS = listOf(
-    Mood("Secrets, Lies & Spies", "Thriller", setOf("Action", "Crime", "Mystery"), Color(0xFF8E2DE2), Color(0xFF3A1C71)),
-    Mood("Mind-Bending Mysteries", "Mystery", setOf("Sci-Fi", "Thriller", "Fantasy"), Color(0xFF4A3AFF), Color(0xFF1B1464)),
-    Mood("Charming Romcoms", "Romance", setOf("Comedy"), Color(0xFF13C2B3), Color(0xFF0B5E6B)),
-    Mood("Good for a Night In", "Comedy", setOf("Drama", "Romance"), Color(0xFF2BD96B), Color(0xFF0B6B3A)),
-    Mood("Gripping Crime", "Crime", setOf("Thriller", "Action"), Color(0xFF3A6BFF), Color(0xFF0F1F66)),
-    Mood("Epic Adventures", "Adventure", setOf("Fantasy", "Action"), Color(0xFF1FA2FF), Color(0xFF0B3B66)),
-    Mood("Into the Future", "Sci-Fi", setOf("Drama", "Action", "Thriller"), Color(0xFF6A5CFF), Color(0xFF16124A)),
-    Mood("Things That Go Bump", "Horror", setOf("Mystery", "Thriller", "Fantasy"), Color(0xFFE2335E), Color(0xFF4A0F24)),
-    Mood("Family Movie Night", "Family", setOf("Comedy", "Adventure", "Animation"), Color(0xFFFFA62B), Color(0xFF8A3B0B), shows = false),
-    Mood("True Stories", "Biography", setOf("Drama", "History", "Sport"), Color(0xFFB8A15A), Color(0xFF3D3415)),
-    Mood("Laugh-Out-Loud Shows", "Comedy", emptySet(), Color(0xFFFFD43B), Color(0xFF8A6A0B), films = false),
-    Mood("War & Heroes", "War", setOf("Drama", "History", "Action"), Color(0xFF7A8B5A), Color(0xFF232B14)),
-)
-
-val KINDS = listOf("TV Shows & Movies", "TV Shows", "Movies")
-
-/** The genres the second dropdown offers (Cinemeta's own names) */
-val GENIUS_GENRES = listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller", "War")
-
-/** Shows and films taken in turn, as Apple TV's rows mix them */
-private fun weave(lists: List<List<Title>>): List<Title> {
-    val out = ArrayList<Title>()
-    for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { l -> l.getOrNull(i)?.let(out::add) }
-    return out.distinctBy { it.id }
-}
+private fun Mood.topColour() = Color(0xFF000000 or top)
+private fun Mood.bottomColour() = Color(0xFF000000 or bottom)
 
 /** A mood's titles: its genre's popular and best rated, films and shows taken in turn, those also of one of its other genres */
-suspend fun moodTitles(feed: DiscoverFeed, mood: Mood, kind: Int): List<Title> = coroutineScope {
-    // (a kind chosen in the header wins over what the mood usually is)
-    val types = when (kind) {
-        1 -> listOf("series")
-        2 -> listOf("movie")
-        else -> listOfNotNull("series".takeIf { mood.shows }, "movie".takeIf { mood.films })
-    }
-    val lists = types.map { type ->
-        async {
-            val all = (feed.popular(type, mood.genre) + feed.topRated(type, mood.genre)).map { it.title }.distinctBy { it.id }
-            all.filter { t -> mood.with.isEmpty() || t.genres.any { it in mood.with } }
-        }
-    }.awaitAll()
-    weave(lists).take(30)
-}
-
-/** The mood's titles of one genre; when that leaves few, the genre's own popular and best rated make it up */
-suspend fun moodTitles(feed: DiscoverFeed, mood: Mood, kind: Int, genre: String?): List<Title> = coroutineScope {
-    val base = moodTitles(feed, mood, kind)
-    if (genre == null) return@coroutineScope base
-    val hit = base.filter { genre in it.genres }
-    if (hit.size >= 12) return@coroutineScope hit
-    val types = when (kind) { 1 -> listOf("series"); 2 -> listOf("movie"); else -> listOf("series", "movie") }
-    val own = types.map { type -> async { (feed.popular(type, genre) + feed.topRated(type, genre)).map { it.title }.distinctBy { it.id } } }.awaitAll()
-    (hit + weave(own)).distinctBy { it.id }.take(30)
-}
+suspend fun moodTitles(feed: DiscoverFeed, mood: Mood, kind: Int, genre: String? = null): List<Title> =
+    Genius.titles(mood, kind, genre) { type, g -> (feed.popular(type, g) + feed.topRated(type, g)).map { it.title } }
 
 /** Home's Genius Browse row: a tile for each mood, which opens the page */
 fun androidx.compose.foundation.lazy.LazyListScope.geniusBrowse(feed: DiscoverFeed?, nav: Nav) {
@@ -182,7 +139,7 @@ private fun MoodTile(mood: Mood, onClick: () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             val art = moodDrawable(mood.name)
             if (art != 0) Picture(art, Modifier.fillMaxSize())
-            else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(mood.top, mood.bottom))))
+            else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(mood.topColour(), mood.bottomColour()))))
             Text(
                 mood.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
@@ -202,7 +159,7 @@ fun GeniusPage(nav: Nav, feed: DiscoverFeed, stremio: Stremio, moodName: String)
         titles = null
         titles = moodTitles(feed, mood, kind, genre)
     }
-    ChainPage(nav, stremio, mood.name, titles, tint = mood.top, header = { GeniusHeader(kind, { kind = it }, genre, { genre = it }) })
+    ChainPage(nav, stremio, mood.name, titles, tint = mood.topColour(), header = { GeniusHeader(kind, { kind = it }, genre, { genre = it }) })
 }
 
 /** "Genius Browse" over the two pills */

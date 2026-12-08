@@ -85,7 +85,7 @@ private const val BILLBOARD_MS = 8000
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: () -> Unit, onOpen: (Title) -> Unit = {}) {
+fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: () -> Unit, onMood: (com.notdxbi.dxbi.tv.phone.Mood) -> Unit = {}, onOpen: (Title) -> Unit = {}) {
     val ready by stremio.ready.collectAsState()
     val rows by stremio.rows.collectAsState()
     val resuming by stremio.continueWatching.collectAsState()
@@ -153,7 +153,7 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                     }
                 }
                 // The iPhone's Home, row for row: Continue Watching, Top 10, My List, Top Picks, New Episodes This Week, what's
-                // new and trending, Because you watched, then the rest of Lumen's lists (films and shows only)
+                // new and trending, Genius Browse, Because you watched, then the rest of Lumen's lists (films and shows only)
                 val shownRows = rows.filter { it.state != Load.Err && (it.own || it.type in WATCHABLE) }
                 val anyNumbered = shownRows.any { it.numbered }
                 fun listRows(part: List<com.notdxbi.dxbi.tv.phone.Row>) = part.forEach { row ->
@@ -183,6 +183,8 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                     }
                 }
                 listRows(shownRows.filter { it.key in LEAD_LISTS })
+                // Genius Browse: mood tiles, each opening its page (iOS: GeniusShelf, after what's new and trending)
+                if (shownRows.isNotEmpty()) item(key = "genius") { GeniusShelf(layout, onMood) }
                 // Because you watched …: on what this profile actually watched
                 lead.drop(1).forEach { row -> item(key = "pick:${row.name}") { PosterShelf(row.name, row.items, layout, onOpen) } }
                 listRows(shownRows.filter { it.key !in TOP_LISTS && it.key !in LEAD_LISTS })
