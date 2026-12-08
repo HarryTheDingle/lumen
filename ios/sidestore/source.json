@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.8.0",
+          "buildVersion": "196",
+          "date": "2026-12-08T15:20:55Z",
+          "localizedDescription": "Play only when there's something to play, dates for films not out yet, Watch on free UK apps, subtitle style and size",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.8.0/Lumen.ipa",
+          "size": 26211269,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.7.0",
           "buildVersion": "182",
           "date": "2026-12-07T13:01:45Z",
@@ -87,11 +96,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.7.0",
-      "versionDate": "2026-12-07T13:01:45Z",
-      "versionDescription": "Settings split into Playback, Audio & Subtitles, Player & Episodes; rewind live TV and From the Start; seek bar in catch-up; no MORE on title pages",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.7.0/Lumen.ipa",
-      "size": 26188095
+      "version": "3.8.0",
+      "versionDate": "2026-12-08T15:20:55Z",
+      "versionDescription": "Play only when there's something to play, dates for films not out yet, Watch on free UK apps, subtitle style and size",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.8.0/Lumen.ipa",
+      "size": 26211269
     }
   ],
   "news": []
