@@ -129,7 +129,10 @@ final class DiscoverFeed {
         return out
     }
 
-    /** Lookup title metadata by IMDb ID (from Cinemeta) */
+    /**
+     * Lookup title metadata by IMDb ID (from Cinemeta): as a series first, then a film. (Cinemeta's film lookup answers a
+     * series' id with some other film, Shōgun's with "Who Killed Cock Robin?", while its series lookup finds nothing for a film.)
+     */
     func title(for id: String) async -> Title? {
         if let saved = memoryTitle[id] { return saved }
         let fetchMeta: (String) async -> Title? = { type in
@@ -140,13 +143,13 @@ final class DiscoverFeed {
                   let name = meta["name"] as? String, !name.isEmpty else { return nil }
             return Title(meta)
         }
-        if let movie = await fetchMeta("movie") {
-            memoryTitle[id] = movie
-            return movie
-        }
         if let series = await fetchMeta("series") {
             memoryTitle[id] = series
             return series
+        }
+        if let movie = await fetchMeta("movie") {
+            memoryTitle[id] = movie
+            return movie
         }
         return nil
     }

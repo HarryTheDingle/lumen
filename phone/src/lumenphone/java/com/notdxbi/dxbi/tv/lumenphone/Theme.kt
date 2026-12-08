@@ -106,28 +106,16 @@ fun LumenPhoneTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * Lumen's logo, as the iOS app draws it (Theme.swift's Logo): LUMEN in Bebas Neue, letter-spaced, in the icon's
- * light running from cyan through blue to amber, with a soft glow. [height] is the type's size, as iOS's `size`.
- * (The one place the icon's colours stay: everything else is black and white. [LogoInColour] false makes it white.)
+ * Lumen's logo, the picture the iOS app shows (Theme.swift's Logo, its LumenLogo image, which the TV has too):
+ * "Lumen" in glass letters lit cyan, blue and amber. [height] is the picture's height, as iOS's `size`.
  */
-const val LogoInColour = true
-private val Bebas = FontFamily(Font(R.font.bebas_neue))
-private val Spectrum = Brush.horizontalGradient(listOf(Color(0xFF2EE6D6), Color(0xFF2F8BFF), Color(0xFFFFB547)))
-
 @Composable
 fun Logo(height: Dp = 40.dp, modifier: Modifier = Modifier) {
-    val size = height.value
-    Text(
-        "LUMEN",
-        modifier = modifier.semantics { contentDescription = "Lumen" },
-        style = if (LogoInColour) TextStyle(
-            brush = Spectrum,
-            fontFamily = Bebas,
-            fontSize = size.sp,
-            letterSpacing = (size * 0.08f).sp,
-            shadow = Shadow(Color(0xFF2EE6D6).copy(alpha = 0.35f), blurRadius = size * 0.4f),
-        ) else TextStyle(color = Color.White, fontFamily = Bebas, fontSize = size.sp, letterSpacing = (size * 0.08f).sp),
-        maxLines = 1,
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(R.drawable.lumen_logo),
+        contentDescription = "Lumen",
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = modifier.height(height),
     )
 }
 

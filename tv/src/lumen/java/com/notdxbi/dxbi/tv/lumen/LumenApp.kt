@@ -347,6 +347,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
                     is Page.Details -> TitlePage(stremio, nav, page.title, page.play, page.videoId)
                     is Page.Person -> PersonPage(stremio, nav, page)
                     Page.Networks -> PageWindow(onBack = { nav.back() }) { NetworksScreen(stremio) }
+                    Page.Rate -> RatePage(stremio, nav)
                     is Page.Genre -> GenrePage(nav, feed, page.name)
                     Page.Christmas -> ChristmasPage(feed, nav)
                     is Page.Genius -> GeniusPage(nav, feed, stremio, page.mood)

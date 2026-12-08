@@ -2,7 +2,7 @@
 
 Lumen's features across the three apps: TV (Android TV), Phone (Android phones, Fold, tablets), and iOS (iPhone,
 iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't apply. Keep this current with each feature
-(see CLAUDE.md). Last checked 2026-12-07, from the code and PORTING.md notes; the gaps below need porting.
+(see CLAUDE.md). Last checked 2026-12-08, from the code and PORTING.md notes; the gaps below need porting.
 
 | Feature | TV | Phone | iOS | Notes |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Clock in the player | ✓ | ✓ | – | iOS always shows the time |
 | Seek bar previews | ✓ | ✓ | – | iOS always shows them |
 | Account: TorBox, addons, sign in a device, Stremio import | ✓ | ✓ | ✓ | |
-| Rate Movies & Series, and the rate star on title pages | ✗ | ✗ | ✓ | iOS QuickRateView.swift |
+| Rate Movies & Series, and the rate star on title pages | ✓ | ✓ | ✓ | Titles from Cinemeta: RateTitles.kt (Android), DiscoverFeed (iOS). TV: Settings → Home |
 | Library calendar | ✓ | ✗ | ✓ | |
 | Franchises | ✓ | ✗ | ✓ | |
 | Genius Browse | ✓ | ✗ | ✓ | |

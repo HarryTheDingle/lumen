@@ -561,6 +561,12 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     /** This profile's own score for a title, 1 to 10 (null: not rated). The iPad's Rate, shared through the plugin (phone.rating) */
     suspend fun rating(id: String): Int? = (runCatching { dx("phone.rating", id) }.getOrNull() as? Number)?.toInt()?.takeIf { it in 1..10 }
 
+    /** Every title this profile has rated, by id: Rate Movies & Series' Rated list (iOS allRatings) */
+    suspend fun ratings(): Map<String, Int> {
+        val o = runCatching { dx("phone.ratings") }.getOrNull() as? JSONObject ?: return emptyMap()
+        return o.keys().asSequence().mapNotNull { k -> o.optInt(k, 0).takeIf { it in 1..10 }?.let { k to it } }.toMap()
+    }
+
     /** Rates a title (null: takes the rating away); its name and kind go with it for the suggestions, as the iPad sends them */
     fun setRating(title: Title, score: Int?) = scope.launch {
         val meta = JSONObject().put("type", if (title.type == "movie") "movie" else "series").put("name", title.name)

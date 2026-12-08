@@ -133,9 +133,9 @@ private fun ProfileRowFrame(onClick: (() -> Unit)?, content: @Composable android
 }
 
 @Composable
-private fun RowTitle(title: String, note: String?, destructive: Boolean, modifier: Modifier) {
+private fun RowTitle(title: String, note: String?, destructive: Boolean, modifier: Modifier, tint: Color? = null) {
     Column(modifier) {
-        Text(title, color = if (destructive) Dx.Problem else Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, color = if (destructive) Dx.Problem else tint ?: Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!note.isNullOrEmpty()) Text(note, color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -148,14 +148,16 @@ fun ProfileGroupScope.link(
     value: String? = null,
     chevron: Boolean = true,
     destructive: Boolean = false,
+    // (a row in its own colour, as iOS has Rate Movies & Series in yellow)
+    tint: Color? = null,
     onClick: () -> Unit,
 ) = row {
     ProfileRowFrame(onClick) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (destructive) Dx.Problem else Dx.Text, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = if (destructive) Dx.Problem else tint ?: Dx.Text, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(14.dp))
         }
-        RowTitle(title, note, destructive, Modifier.weight(1f))
+        RowTitle(title, note, destructive, Modifier.weight(1f), tint)
         if (value != null) Text(value, color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
         if (chevron) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.padding(start = 4.dp).size(22.dp))
     }

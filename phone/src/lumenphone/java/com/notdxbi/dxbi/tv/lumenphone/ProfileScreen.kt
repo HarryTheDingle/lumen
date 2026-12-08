@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -65,11 +66,11 @@ private tailrec fun Context.profileActivity(): Activity? = when (this) {
 }
 
 /** The pages Profile opens over itself (its own back stack of one: system Back closes the page, then Profile closes) */
-private enum class ProfilePageKey { Profiles, Accounts, Addons, Stats, Customise, Playback, Subtitles, Player, Downloads, Networks }
+private enum class ProfilePageKey { Profiles, Accounts, Addons, Stats, Rate, Customise, Playback, Subtitles, Player, Downloads, Networks }
 
 /**
  * Profile (iOS AccountView), a page the picture on Home opens: who's watching and the account behind them, then
- * Addons, Downloads, Your Stats, Tune Suggestions, Customise Home, Playback, Audio & Subtitles, Player & Episodes and Networks, Sign Out,
+ * Addons, Downloads, Your Stats, Tune Suggestions, Rate Movies & Series, Customise Home, Playback, Audio & Subtitles, Player & Episodes and Networks, Sign Out,
  * and the version with its update check. The pages it opens (and the profile picker) show over it and close with
  * Back; Back on Profile itself is the caller's. On the opened Fold the list is a centred column, as on the iPad.
  */
@@ -93,6 +94,7 @@ fun ProfileScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
             ProfilePageKey.Accounts -> AccountSettingsPage(stremio, layout, bottomSpace, onBack = close)
             ProfilePageKey.Addons -> SettingsAddonsPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Stats -> StatsPage(stremio, layout, bottomSpace, close)
+            ProfilePageKey.Rate -> QuickRatePage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Customise -> SettingsHomePage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Playback -> SettingsPlaybackPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Subtitles -> SettingsSubtitlesPage(stremio, layout, bottomSpace, close)
@@ -148,6 +150,7 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                 link("Downloads", icon = Icons.Filled.Download) { open(ProfilePageKey.Downloads) }
                 link("Your Stats", icon = Icons.Filled.BarChart) { open(ProfilePageKey.Stats) }
                 link("Tune Suggestions", icon = Icons.Filled.AutoFixHigh, chevron = false) { taste?.tuning = true }
+                link("Rate Movies & Series", icon = Icons.Filled.Stars, tint = RateYellow) { open(ProfilePageKey.Rate) }
                 link("Customise Home", icon = Icons.Filled.Dashboard) { open(ProfilePageKey.Customise) }
                 link("Playback", icon = Icons.Filled.PlayCircle) { open(ProfilePageKey.Playback) }
                 link("Audio & Subtitles", icon = Icons.Filled.Subtitles) { open(ProfilePageKey.Subtitles) }

@@ -1402,7 +1402,7 @@ private fun ScoresSheet(name: String, reviews: Reviews, onDismiss: () -> Unit) {
 private const val STAR_PATH = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"
 
 @Composable
-private fun RatingSheet(name: String, current: Int?, onDismiss: () -> Unit, onRate: (Int?) -> Unit) {
+internal fun RatingSheet(name: String, current: Int?, onDismiss: () -> Unit, onRate: (Int?) -> Unit) {
     val tiers = mapOf(10 to "Masterpiece", 9 to "Outstanding", 8 to "Great", 7 to "Good", 6 to "Decent", 5 to "Average", 4 to "Mediocre", 3 to "Bad", 2 to "Terrible", 1 to "Unwatchable")
     val start = remember { FocusRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()

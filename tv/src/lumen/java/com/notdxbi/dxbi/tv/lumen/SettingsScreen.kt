@@ -184,6 +184,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
         }
         Section.Home -> listOf(
             Item.Link("taste", "Tune suggestions", "Tell Lumen what you like so Home suggests more of it.") { tasteState?.tuning = true },
+            Item.Link("rate", "Rate Movies & Series", "Score what you've watched out of 10, so Top Picks and the suggestions fit you better.") { nav.push(Page.Rate) },
         )
         Section.Account -> buildList {
             add(Item.Link("profiles", "Profiles", "Who's watching: add, rename, recolour or remove people (${viewers.size} now). Each has their own Continue Watching, My List and suggestions.") { nav.push(Page.Profiles) })

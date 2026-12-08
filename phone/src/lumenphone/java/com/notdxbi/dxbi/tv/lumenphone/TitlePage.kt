@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.DropdownMenu
@@ -181,6 +183,10 @@ fun TitlePage(
     // Download… asks High / Medium / Small first, as iOS does; More… there opens the full list (downloadsOpen)
     var sizesOpen by remember { mutableStateOf(false) }
     var reviewsOpen by remember { mutableStateOf(false) }
+    // (this profile's own score out of 10, and its sheet: iOS's star by the Library button)
+    var myRating by remember(ref.id) { mutableStateOf<Int?>(null) }
+    var rateOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(ref.id) { myRating = stremio.rating(ref.id) }
     var season by remember { mutableStateOf<Int?>(null) }
     var related by remember { mutableStateOf<List<Title>>(emptyList()) }
     var animeSeasons by remember(ref.id) { mutableStateOf<List<AnimeSeason>>(emptyList()) }
@@ -314,6 +320,10 @@ fun TitlePage(
                                         stremio.setInList(!inList)
                                         say(context, if (inList) "Removed from your Library" else "Added to your Library")
                                     }) { Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = if (inList) "Remove from Library" else "Add to Library", tint = Color.White) }
+                                    GlassCircle(onClick = { rateOpen = true }) {
+                                        val r = myRating
+                                        Icon(if (r != null) Icons.Filled.Star else Icons.Filled.StarOutline, contentDescription = if (r != null) "Rated $r/10" else "Rate", tint = if (r != null) RateYellow else Color.White)
+                                    }
                                     Box {
                                         GlassCircle(size = 44.dp, onClick = { menu = true }) { Icon(Icons.Filled.MoreHoriz, contentDescription = "More", tint = Color.White) }
                                         MoreMenu(menu, { menu = false }, stremio, ref, d, ready, title, current(), reviews != null,
@@ -435,6 +445,10 @@ fun TitlePage(
     )
     if (downloadsOpen) StreamsModal(current(), title.name, "Choose a file to download", { downloadsOpen = false }, Phone.Target.Download) { o, t -> play(o, t) }
     if (reviewsOpen) ReviewsSheet(title, reviews) { reviewsOpen = false }
+    if (rateOpen) RateSheet(title.name, myRating, onDismiss = { rateOpen = false }) { score ->
+        myRating = score
+        stremio.setRating(title, score)
+    }
 }
 
 /** The title with what the page's own title lacks (a card's art) kept, so the art doesn't vanish while details arrive */

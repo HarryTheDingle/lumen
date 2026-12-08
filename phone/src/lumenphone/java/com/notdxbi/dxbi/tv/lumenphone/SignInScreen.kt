@@ -123,7 +123,7 @@ fun SignInScreen(stremio: Stremio) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Spacer(Modifier.height(48.dp))
-            Logo(84.dp)
+            Logo(64.dp)
             val current = link
             if (current != null) {
                 Text("Open link.stremio.com, sign in to Stremio, and enter", color = Dx.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)

@@ -101,6 +101,8 @@ sealed interface Page {
     data object Profiles : Page
     /** Settings' own pages */
     data object Networks : Page
+    /** Settings → Home → Rate Movies & Series */
+    data object Rate : Page
     /** A genre's own page (Discover's Genres row), and Christmas at Home */
     data class Genre(val name: String) : Page
     data object Christmas : Page
