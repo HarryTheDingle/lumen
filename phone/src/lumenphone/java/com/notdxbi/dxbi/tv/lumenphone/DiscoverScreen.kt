@@ -131,6 +131,10 @@ fun DiscoverScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen:
                         if (selected.isEmpty() && i == minOf(1, rows.size - 1)) item(key = "genres") {
                             GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() }, onChristmas = { page = BrowsePage.Christmas.encode() })
                         }
+                        // (then Franchises, after the popular ones, as on iOS)
+                        if (selected.isEmpty() && i == minOf(3, rows.size - 1)) item(key = "franchises") {
+                            FranchisesSection(stremio, layout, onFranchise = { page = BrowsePage.Franchise(it.id, it.name).encode() }, onOpen = onOpen)
+                        }
                     }
                     item(key = "catalogs") {
                         Row(

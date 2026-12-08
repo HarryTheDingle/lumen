@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,59 +33,39 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.notdxbi.dxbi.tv.phone.Franchise
+import com.notdxbi.dxbi.tv.phone.Franchises
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
-import org.json.JSONObject
 
 /**
- * Discover's Franchises, as on the iPad: the app carries a list of its own (assets/franchises.json, the iOS app's list:
- * every title in it was found at Cinemeta under its name and year), a row of wide cards on Discover, each opening its
- * page: its films in the order they came out, then its series.
+ * Discover's Franchises, as on the iPad: a row of wide cards (the list and its order are shared with the phones:
+ * phone/Franchises.kt), each opening its page: its films in the order they came out, then its series. Under the row,
+ * Complete the Collection: the next film of each franchise that's been started.
  */
-data class ListedTitle(val id: String, val name: String, val year: Int) {
-    fun title(type: String) = Title(id = id, type = type, name = name, year = year.toString())
-}
-
-data class Franchise(val id: String, val name: String, val art: String, val films: List<ListedTitle>, val series: List<ListedTitle>) {
-    val picture: String get() = "https://images.metahub.space/background/medium/$art/img"
-}
-
-object Franchises {
-    @Volatile private var loaded: List<Franchise>? = null
-
-    fun all(context: Context): List<Franchise> = loaded ?: synchronized(this) {
-        loaded ?: runCatching {
-            val root = JSONObject(context.assets.open("franchises.json").bufferedReader().use { it.readText() })
-            val list = root.getJSONArray("franchises")
-            fun titles(a: org.json.JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.map { ListedTitle(it.getString("id"), it.getString("name"), it.optInt("year")) }
-            (0 until list.length()).map { list.getJSONObject(it) }.map { Franchise(it.getString("id"), it.getString("name"), it.optString("art"), titles(it.optJSONArray("films")), titles(it.optJSONArray("series"))) }
-        }.getOrDefault(emptyList()).also { loaded = it }
-    }
-
-    fun find(context: Context, id: String) = all(context).firstOrNull { it.id == id }
-}
-
-/** How far through a franchise this profile is, from the films of it they've watched */
-private fun note(f: Franchise, watched: Set<String>): String? {
-    if (f.films.isEmpty()) return null
-    val seen = f.films.count { it.id in watched }
-    return when (seen) {
-        0 -> "${f.films.size} films"
-        f.films.size -> "All $seen watched"
-        else -> "$seen of ${f.films.size} watched"
-    }
-}
+private fun note(f: Franchise, watched: Set<String>) = Franchises.note(f, watched)
 
 /** Discover's Franchises row: a still from each franchise, darkened to the foot, with its name and how far through it they are */
 internal fun androidx.compose.foundation.lazy.LazyListScope.franchisesItem(stremio: Stremio, nav: Nav, modifier: Modifier = Modifier) {
     item(key = "franchises") {
         val context = LocalContext.current
-        val list = remember { Franchises.all(context) }
         val watched by stremio.watchedIds.collectAsState()
-        if (list.isNotEmpty()) {
+        val library by stremio.library.collectAsState()
+        // (this profile's franchises first: put in order once as Discover opens, not as marks change under the remote)
+        val list = remember { Franchises.ordered(Franchises.all(context), watched + library.map { it.id }) }
+        val next = remember(watched) { Franchises.next(list, watched) }
+        if (list.isNotEmpty()) Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // (wide gaps, as Continue Watching: these cards are wide and grow when chosen, so they'd touch)
-            Shelf("Franchises", modifier, spacing = 40.dp) {
+            Shelf("Franchises", spacing = 40.dp) {
                 items(list, key = { it.id }) { f -> FranchiseCard(f, note(f, watched)) { nav.push(Page.Franchise(f.id, f.name)) } }
+            }
+            if (next.isNotEmpty()) Shelf("Complete the Collection") {
+                items(next, key = { it.second.id }) { (f, t) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PreviewPosterCard(t, onClick = { nav.open(t) })
+                        Text(f.name, fontSize = 13.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(Dx.Poster))
+                    }
+                }
             }
         }
     }

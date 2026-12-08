@@ -62,12 +62,14 @@ sealed interface BrowsePage {
     data object Christmas : BrowsePage
     data object Catalogs : BrowsePage
     data class All(val link: String, val name: String) : BrowsePage
+    data class Franchise(val id: String, val name: String) : BrowsePage
 
     fun encode(): String = when (this) {
         is Genre -> "genre|$name"
         Christmas -> "christmas"
         Catalogs -> "catalogs"
         is All -> "all|$name|$link"
+        is Franchise -> "franchise|$id|$name"
     }
 
     companion object {
@@ -78,6 +80,7 @@ sealed interface BrowsePage {
                 "christmas" -> Christmas
                 "catalogs" -> Catalogs
                 "all" -> All(link = p.getOrElse(2) { "" }, name = p.getOrElse(1) { "" })
+                "franchise" -> Franchise(id = p.getOrElse(1) { "" }, name = p.getOrElse(2) { "" })
                 else -> null
             }
         }
@@ -114,6 +117,7 @@ fun BrowseHost(
                     BrowsePage.Christmas -> ChristmasPage(stremio, layout, bottomSpace, back, onOpen)
                     BrowsePage.Catalogs -> BrowseCatalogsPage(stremio, layout, bottomSpace, back, onOpen)
                     is BrowsePage.All -> BrowseAllPage(stremio, p, layout, bottomSpace, back, onOpen)
+                    is BrowsePage.Franchise -> FranchisePage(stremio, p.id, p.name, layout, bottomSpace, back, onOpen)
                     null -> Unit
                 }
             }

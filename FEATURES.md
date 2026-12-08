@@ -13,7 +13,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Account: TorBox, addons, sign in a device, Stremio import | ✓ | ✓ | ✓ | |
 | Rate Movies & Series, and the rate star on title pages | ✓ | ✓ | ✓ | Titles from Cinemeta: RateTitles.kt (Android), DiscoverFeed (iOS). TV: Settings → Home |
 | Library calendar | ✓ | ✓ | ✓ | Phone: the calendar button in the Library (CalendarPage.kt) |
-| Franchises | ✓ | ✗ | ✓ | |
+| Franchises, Complete the Collection | ✓ | ✓ | ✓ | Android: the app's own list (franchises.json) and its order are shared (phone/Franchises.kt). iOS also adds TMDB's collections with a key |
 | Genius Browse | ✓ | ✗ | ✓ | |
 | Free UK apps | ✓ | ✗ | ✓ | |
 | Filmmaker and cast pages | ✓ | ✓ | ✓ | Phone: check it has filmmaker pages |
