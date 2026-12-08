@@ -273,10 +273,18 @@ enum ArtColour {
 struct PrimaryPill: View {
     var label: String
     var icon: String = "play.fill"
+    /** Finding out whether there's anything to play: the button turns, and can't be pressed yet */
+    var loading = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label(label, systemImage: icon)
+            Group {
+                if loading {
+                    HStack(spacing: 8) { ProgressView().tint(.black); Text(label) }
+                } else {
+                    Label(label, systemImage: icon)
+                }
+            }
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -286,6 +294,7 @@ struct PrimaryPill: View {
         .tint(.white)
         .foregroundStyle(.black)
         .buttonBorderShape(.capsule)
+        .allowsHitTesting(!loading)
     }
 }
 

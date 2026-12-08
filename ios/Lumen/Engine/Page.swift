@@ -387,6 +387,7 @@ final class Page: NSObject {
             let type = text(args, 0), id = text(args, 1)
             let scores = core.signedIn && id.hasPrefix("tt") ? (try? await core.scores(id: id, type: type)).flatMap(parse) : nil
             return await Extras.reviews(type, id, scores: scores)
+        case "phone.movieRelease": return parse((try? await core.movieRelease(id: text(args, 0), now: Int64(Date().timeIntervalSince1970 * 1000))) ?? "{}")
         case "phone.animeSeasons": return await Extras.animeSeasons(text(args, 0))
         case "phone.airing":
             let cw = parse(core.phone.continueWatching())?.objects("items") ?? []
@@ -560,6 +561,8 @@ final class Page: NSObject {
         payload["skips"] = Json.decode(await skips ?? "[]") ?? [Any]()
         payload["subtitles"] = Json.decode(await subtitles ?? "[]") ?? [Any]()
         payload["subtitleLanguage"] = Self.subtitleLanguage
+        // (Subtitle style and size, as the engine shapes them for every app)
+        payload["subtitleStyle"] = Json.decode(LumenSettingDefs.shared.subtitleLook(style: LumenSettings.text("subtitleStyle"), size: LumenSettings.text("subtitleSize"))) ?? [String: Any]()
         payload["autoSkip"] = "off"
         payload["upNext"] = "10"
         playing = ["metaId": metaId, "type": source.string("type"), "name": source.string("name"), "poster": source.text("poster") ?? NSNull(), "videoId": video]

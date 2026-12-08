@@ -64,13 +64,10 @@ object LumenSettingDefs {
 
         SettingDef("subtitlesStart", "select", SUBTITLES, "Subtitles when a video starts", "Off works like Netflix: turn them on from the subtitles button when you want them.", s("off"),
             opts("off" to "Off", "eng" to "On, in English")),
-        // (the iPhone's player doesn't draw these yet)
         SettingDef("subtitleStyle", "select", SUBTITLES, "Subtitle style", "How subtitles look. Picture-based subtitles keep their own look.", s("stremio"),
-            opts("stremio" to "Standard", "netflix" to "Netflix (white, soft edge)", "outline" to "Bold outline", "boxed" to "Boxed (dark background)", "yellow" to "Classic yellow", "soft" to "Soft"),
-            platforms = setOf(ANDROID)),
+            opts("stremio" to "Standard", "netflix" to "Netflix (white, soft edge)", "outline" to "Bold outline", "boxed" to "Boxed (dark background)", "yellow" to "Classic yellow", "soft" to "Soft")),
         SettingDef("subtitleSize", "select", SUBTITLES, "Subtitle size", "", s("100"),
-            opts("75" to "Small", "100" to "Medium", "125" to "Large", "150" to "Extra large"),
-            platforms = setOf(ANDROID)),
+            opts("75" to "Small", "100" to "Medium", "125" to "Large", "150" to "Extra large")),
 
         SettingDef("skipButtons", "toggle", EPISODES, "Skip intro, recap & credits", "Skip Intro and Next Episode buttons. Times come from TheIntroDB (films and series) and AniSkip (anime), both community databases.", on(true)),
         SettingDef("autoSkip", "select", EPISODES, "Skip automatically", "", s("off"),
@@ -86,6 +83,24 @@ object LumenSettingDefs {
             platforms = setOf(ANDROID)),
         SettingDef("playTrailers", "toggle", PLAYER, "Play trailers", "A title's page fades its trailer in over the picture after a moment. Off: the picture stays.", on(true)),
     )
+
+    /**
+     * The player's subtitle look for the Subtitle style and Subtitle size settings, in the shape Stremio's subtitle
+     * settings had (every app's player reads it): {size, offset, text, outline, background?, bold?, opacity?}, colours
+     * as #RRGGBB or #RRGGBBAA. As JSON text, for Swift and Android alike.
+     */
+    fun subtitleLook(style: String, size: String): String = buildJsonObject {
+        put("size", size.toIntOrNull() ?: 100)
+        put("offset", 5)
+        when (style) {
+            "netflix" -> { put("text", "#FFFFFF"); put("outline", "#000000B0") }
+            "outline" -> { put("text", "#FFFFFF"); put("outline", "#000000"); put("bold", true) }
+            "boxed" -> { put("text", "#FFFFFF"); put("background", "#000000B8"); put("outline", "#00000000") }
+            "yellow" -> { put("text", "#FFD43B"); put("outline", "#000000") }
+            "soft" -> { put("text", "#E8E8E8"); put("outline", "#00000080"); put("opacity", 90) }
+            else -> { put("text", "#FFFFFF"); put("outline", "#000000") }
+        }
+    }.toString()
 
     /** The settings that mean something on [platform] */
     fun forPlatform(platform: String): List<SettingDef> = all.filter { it.platforms == null || platform in it.platforms }

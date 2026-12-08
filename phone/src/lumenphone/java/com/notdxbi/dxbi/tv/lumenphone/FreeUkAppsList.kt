@@ -50,10 +50,7 @@ fun FreeUkAppsList(title: Title, modifier: Modifier = Modifier) {
             Row(
                 Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))
                     .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                    .clickable {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.link(title.name))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            .onFailure { Toast.makeText(context, "Couldn't open ${app.name}", Toast.LENGTH_SHORT).show() }
-                    }
+                    .clickable { openFreeUkApp(context, app, title.name) }
                     .padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
@@ -65,8 +62,14 @@ fun FreeUkAppsList(title: Title, modifier: Modifier = Modifier) {
     }
 }
 
+/** [app] at [name]: its web link, which the app takes when it's installed */
+fun openFreeUkApp(context: android.content.Context, app: FreeUkApp, name: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.link(name))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Toast.makeText(context, "Couldn't open ${app.name}", Toast.LENGTH_SHORT).show() }
+}
+
 /** A title's free UK apps from TMDB's GB watch providers, kept while the app runs */
-private object FreeUkAppsLookup {
+object FreeUkAppsLookup {
     private val kept = ConcurrentHashMap<String, List<FreeUkApp>>()
 
     suspend fun find(title: Title): List<FreeUkApp> {

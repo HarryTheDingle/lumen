@@ -591,6 +591,17 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         runCatching { JSONObject(engine.core.sync.scores(id, type)) }.getOrNull()?.let(Reviews::from)
     }
 
+    /**
+     * Whether a film is out to stream yet (the engine's Release): not out anywhere, or still only in cinemas, is
+     * notOut; [notice] is its dates ("In Cinemas · Digital 17 Nov"). Not out is never said when the dates aren't known.
+     */
+    data class MovieRelease(val notOut: Boolean, val notice: String?)
+
+    suspend fun movieRelease(id: String): MovieRelease = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val o = runCatching { JSONObject(engine.core.movieRelease(id, System.currentTimeMillis())) }.getOrNull()
+        MovieRelease(o?.optBoolean("notOut") == true, o?.optString("notice")?.takeIf { it.isNotBlank() && it != "null" })
+    }
+
     /** dx.bi settings, as the TV lists them */
     suspend fun settings(): List<Setting> = (ask("settings") as? JSONArray).objects().map(Setting::from)
 

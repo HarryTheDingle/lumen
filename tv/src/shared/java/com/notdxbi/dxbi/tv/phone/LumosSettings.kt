@@ -73,18 +73,7 @@ object LumosSettings {
             .put("options", JSONArray(options.map { (v, l) -> JSONObject().put("value", v).put("label", l) }))
     })
 
-    /** The player's subtitle look (Lumen's presets), as Stremio's subtitle settings were handed to it */
-    fun subtitleStyle(prefs: SharedPreferences): JSONObject {
-        val size = text(prefs, "subtitleSize").toIntOrNull() ?: 100
-        val o = JSONObject().put("size", size).put("offset", 5)
-        when (text(prefs, "subtitleStyle")) {
-            "netflix" -> o.put("text", "#FFFFFF").put("outline", "#000000B0")
-            "outline" -> o.put("text", "#FFFFFF").put("outline", "#000000").put("bold", true)
-            "boxed" -> o.put("text", "#FFFFFF").put("background", "#000000B8").put("outline", "#00000000")
-            "yellow" -> o.put("text", "#FFD43B").put("outline", "#000000")
-            "soft" -> o.put("text", "#E8E8E8").put("outline", "#00000080").put("opacity", 90)
-            else -> o.put("text", "#FFFFFF").put("outline", "#000000")
-        }
-        return o
-    }
+    /** The player's subtitle look (Lumen's presets, from the engine: LumenSettingDefs.subtitleLook), as Stremio's subtitle settings were handed to it */
+    fun subtitleStyle(prefs: SharedPreferences): JSONObject =
+        JSONObject(lumos.engine.LumenSettingDefs.subtitleLook(text(prefs, "subtitleStyle"), text(prefs, "subtitleSize")))
 }

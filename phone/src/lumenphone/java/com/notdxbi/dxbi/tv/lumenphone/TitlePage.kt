@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -109,13 +110,22 @@ fun GlassCircle(modifier: Modifier = Modifier, size: Dp = 50.dp, onClick: () -> 
 
 /** White, black text: Apple TV's Play pill */
 @Composable
-fun PlayPill(label: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun PlayPill(
+    label: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.PlayArrow,
+    loading: Boolean = false,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled) 1f else 0.5f)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 26.dp),
+        modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled || loading) 1f else 0.5f)).clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
+        // (finding the streams: the button turns until it knows there's something to play)
+        if (loading) androidx.compose.material3.CircularProgressIndicator(color = Color.Black, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
+        else Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
         Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
@@ -264,6 +274,38 @@ fun TitlePage(
         choices = stremio.streams()
     }
 
+    // Whether there's anything to play, as the TV's page knows it before Play shows: a film not out yet (not anywhere, or
+    // still only in cinemas: what the addons have are fakes and cinema recordings) or a show with no episode out has
+    // nothing, and the Library takes Play's place; otherwise Play turns while the addons answer, and once they all have
+    // with nothing, it's the free UK app that has it (Watch on BBC iPlayer) or the Library
+    val release by produceState<Stremio.MovieRelease?>(null, ref.id) { if (ref.type == "movie") value = stremio.movieRelease(ref.id) }
+    val today = remember { com.notdxbi.dxbi.tv.phone.Dates.formatLocalDay() }
+    fun comingOut(v: com.notdxbi.dxbi.tv.phone.Video) = v.upcoming || (v.released?.take(10)?.let { it.isNotEmpty() && it > today } == true)
+    val seriesNotOut = ref.type == "series" && d != null && ready && d.videos.isNotEmpty() && d.videos.none { !comingOut(it) }
+    val notOut = release?.notOut == true || seriesNotOut
+    val nextEp = d?.let { nextVideo(it) }
+    val pageChoices = choices?.takeIf { it.videoId == d?.videoId }
+    val available: Boolean? = when {
+        notOut -> false
+        ref.type == "series" && nextEp != null && comingOut(nextEp) -> false
+        pageChoices == null -> null
+        pageChoices.items.isNotEmpty() -> true
+        pageChoices.settled -> false
+        else -> null
+    }
+    val freeApps by produceState(emptyList<com.notdxbi.dxbi.tv.phone.FreeUkApp>(), ref.id, available) {
+        if (available == false && !notOut) value = FreeUkAppsLookup.find(ref)
+    }
+    val nothingNotice = when {
+        notOut && seriesNotOut -> lumos.engine.Release.dayMs(nextEp?.released)?.let { "Coming ${lumos.engine.Release.shortDay(it)}" } ?: "Not out yet"
+        notOut -> release?.notice ?: "Not out yet"
+        available != false -> release?.notice
+        nextEp != null && comingOut(nextEp) -> "S${nextEp.season}, E${nextEp.episode} isn't out yet"
+        freeApps.isNotEmpty() -> "Free to watch on ${freeApps.first().name}"
+        ref.type == "series" -> "This episode isn't available to stream yet"
+        else -> "Not available to stream yet"
+    }
+
     val list = rememberLazyListState()
     // The trailer: a moment after the page opens, while it's on top (not on mobile data), quiet once the page has moved
     var hushed by remember { mutableStateOf(false) }
@@ -313,13 +355,23 @@ fun TitlePage(
                         Column(Modifier.weight(1f).widthIn(max = if (wide) 520.dp else 600.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Info(title, ref, d, choices?.takeIf { it.videoId == d?.videoId }, reviews, more, { more = !more }, { reviewsOpen = true }, wide)
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                // (why there's no Play: its dates, or that nothing has it yet)
+                                nothingNotice?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    PlayPill(playLabel(d, ref.id, ref.type == "series"), enabled = ready, modifier = Modifier.weight(1f, fill = false)) { start(d?.let { nextVideo(it)?.id }) }
-                                    GlassCircle(onClick = {
+                                    fun toggleList() {
                                         stremio.listMarks.value = stremio.listMarks.value + (ref.id to !inList)
                                         stremio.setInList(!inList)
                                         say(context, if (inList) "Removed from your Library" else "Added to your Library")
-                                    }) { Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = if (inList) "Remove from Library" else "Add to Library", tint = Color.White) }
+                                    }
+                                    val free = freeApps.firstOrNull()
+                                    // (one button that turns, as the TV's: Play once there's a stream, else the free app or the Library)
+                                    val libraryInstead = notOut || (available == false && free == null)
+                                    when {
+                                        libraryInstead -> PlayPill(if (inList) "In your Library" else "Add to Library", modifier = Modifier.weight(1f, fill = false), icon = if (inList) Icons.Filled.Check else Icons.Filled.Add) { toggleList() }
+                                        available == false && free != null -> PlayPill("Watch on ${free.name}", modifier = Modifier.weight(1f, fill = false), icon = Icons.AutoMirrored.Filled.OpenInNew) { openFreeUkApp(context, free, title.name) }
+                                        else -> PlayPill(playLabel(d, ref.id, ref.type == "series"), enabled = ready, loading = ready && available == null, modifier = Modifier.weight(1f, fill = false)) { start(d?.let { nextVideo(it)?.id }) }
+                                    }
+                                    if (!libraryInstead) GlassCircle(onClick = { toggleList() }) { Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = if (inList) "Remove from Library" else "Add to Library", tint = Color.White) }
                                     GlassCircle(onClick = { rateOpen = true }) {
                                         val r = myRating
                                         Icon(if (r != null) Icons.Filled.Star else Icons.Filled.StarOutline, contentDescription = if (r != null) "Rated $r/10" else "Rate", tint = if (r != null) RateYellow else Color.White)

@@ -838,6 +838,15 @@ final class Stremio {
         (await ask("dx", ["method": "phone.reviews", "args": [type, id]], timeout: 40) as? JSON).map(Reviews.init)
     }
 
+    /**
+     * Whether a film is out to stream yet (the engine's Release, from TMDB's dates): not out anywhere, or still only in
+     * cinemas, is notOut; notice is its dates ("In Cinemas · Digital 17 Nov"). Never notOut when the dates aren't known.
+     */
+    func movieRelease(_ id: String) async -> (notOut: Bool, notice: String?) {
+        let o = await ask("dx", ["method": "phone.movieRelease", "args": [id]]) as? JSON
+        return (o?["notOut"] as? Bool ?? false, o?.text("notice"))
+    }
+
     // MARK: - Search, Discover, Library
 
     func search(_ query: String) {

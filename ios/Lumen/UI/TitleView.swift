@@ -1,4 +1,5 @@
 import SwiftUI
+import LumosEngine
 
 /**
  * A film or show, the Apple TV way: its art fills the top, darkened (no colour) under the logo, the
@@ -55,6 +56,11 @@ struct TitleView: View {
     private var details: Details? { live ?? held }
     /** Play pressed while the engine was on another title: started once it's back on this one */
     @State private var pendingStart: (videoId: String?, fromStart: Bool, shuffle: Bool)?
+    /** A film's dates: not out yet (or only in cinemas), and what to say about it */
+    @State private var release: (notOut: Bool, notice: String?)?
+    @Environment(\.openURL) private var openURL
+    /** The free UK apps that have it, once the addons have nothing */
+    @State private var freeApps: [FreeUKApps.App] = []
     private var title: Title { details?.title ?? Title(id: ref.id, type: ref.type, name: ref.name) }
     private var current: StreamChoices? {
         guard let c = choices, let v = details?.videoId, c.videoId == v else { return nil }
@@ -188,6 +194,14 @@ struct TitleView: View {
             guard let d = details, d.state == .ready else { return }
             let names: [JSON] = d.directors.prefix(3).map { ["name": $0, "role": "Director"] } + d.cast.prefix(13).map { ["name": $0, "role": ""] }
             cast = await stremio.cast(ref.type, imdbId ?? "", names: names)
+        }
+        .task(id: ref.id) {
+            guard ref.type == "movie" else { return }
+            release = await stremio.movieRelease(ref.id)
+        }
+        .task(id: "\(ref.id)-free-\(available == false)") {
+            guard available == false, !notOut else { return }
+            freeApps = await FreeUKApps.find(type: ref.type, id: ref.id)
         }
         .task(id: ref.id) {
             guard ref.id.hasPrefix("kitsu:") else { return }
@@ -571,14 +585,75 @@ struct TitleView: View {
         }
     }
 
+    // MARK: - Anything to play?
+
+    /** Not out yet: today's date, as the episodes' release dates are written */
+    private func comingOut(_ v: Video) -> Bool {
+        if v.upcoming { return true }
+        guard let day = v.released?.prefix(10), !day.isEmpty else { return false }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return day > f.string(from: Date())
+    }
+
+    /**
+     * Nothing real to play, so the Library takes Play's place (as on the TV): a film not out anywhere yet or only in
+     * cinemas (what the addons have are fakes and cinema recordings), or a show with no episode out
+     */
+    private var notOut: Bool {
+        if release?.notOut == true { return true }
+        guard ref.type == "series", let d = details, d.state == .ready, !d.videos.isEmpty else { return false }
+        return d.videos.allSatisfy(comingOut)
+    }
+
+    /** Anything to play: nil while the addons are answering, false once they all have with nothing (or it isn't out) */
+    private var available: Bool? {
+        if notOut { return false }
+        if ref.type == "series", let d = details, let v = nextVideo(d), comingOut(v) { return false }
+        guard let c = current else { return nil }
+        if !c.items.isEmpty { return true }
+        return c.settled ? false : nil
+    }
+
+    /** Why there's no Play: the dates, or that nothing has it yet */
+    private var nothingNotice: String? {
+        let next = details.flatMap(nextVideo)
+        if notOut {
+            if ref.type == "series", let day = next?.released, let ms = Release.shared.dayMs(s: day) {
+                return "Coming \(Release.shared.shortDay(ms: ms.int64Value))"
+            }
+            return release?.notice ?? "Not out yet"
+        }
+        guard available == false else { return release?.notice }
+        if let v = next, comingOut(v), let s = v.season, let e = v.episode { return "S\(s), E\(e) isn't out yet" }
+        if let app = freeApps.first { return "Free to watch on \(app.name)" }
+        return ref.type == "series" ? "This episode isn't available to stream yet" : "Not available to stream yet"
+    }
+
     private var buttons: some View {
         let inList = title.inLibrary
-        return HStack(spacing: 12) {
-            PrimaryPill(label: playLabel) { start(details.flatMap(nextVideo)?.id) }
-                .disabled(details?.state != .ready)
-            GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? "Remove from Library" : "Add to Library") {
-                stremio.setInLibrary(!inList)
-                stremio.show(inList ? "Removed from your Library" : "Added to your Library")
+        let free = freeApps.first
+        // (one button that turns, as the TV's: Play once there's a stream, else the free app that has it or the Library)
+        let libraryInstead = notOut || (available == false && free == nil)
+        func toggleList() {
+            stremio.setInLibrary(!inList)
+            stremio.show(inList ? "Removed from your Library" : "Added to your Library")
+        }
+        return VStack(alignment: .leading, spacing: 14) {
+        if let n = nothingNotice { Text(n).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85)) }
+        HStack(spacing: 12) {
+            if libraryInstead {
+                PrimaryPill(label: inList ? "In your Library" : "Add to Library", icon: inList ? "checkmark" : "plus") { toggleList() }
+            } else if available == false, let free {
+                PrimaryPill(label: "Watch on \(free.name)", icon: "arrow.up.forward.app") {
+                    if let url = free.link(title.name) { openURL(url) }
+                }
+            } else {
+                PrimaryPill(label: playLabel, loading: details?.state == .ready && available == nil) { start(details.flatMap(nextVideo)?.id) }
+                    .disabled(details?.state != .ready)
+            }
+            if !libraryInstead {
+                GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? "Remove from Library" : "Add to Library") { toggleList() }
             }
             GlassCircle(icon: userRating != nil ? "star.fill" : "star", label: userRating != nil ? "Rated \(userRating!)/10" : "Rate") {
                 ratingSheetOpen = true
@@ -638,6 +713,7 @@ struct TitleView: View {
             .buttonBorderShape(.circle)
         }
         .frame(maxWidth: 400)
+        }
     }
 
     // MARK: - Trailers, related, about

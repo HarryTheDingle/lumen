@@ -423,14 +423,16 @@ struct PlayerScreen: View {
 
     /**
      * Text subtitles, drawn by Lumen over the picture (mpv drawing them meant repainting every 4K frame),
-     * in Stremio's subtitle settings: size, how far up, bold, text, outline and background colours
+     * in Lumen's Subtitle style and size (the engine's subtitleLook): size, how far up, bold, text, outline and
+     * background colours, and how see-through the text is
      */
     private var subtitles: some View {
         let style = playback.subtitleStyle
         let size = max(style.double("size", 100), 25) / 100
         let raise = style.double("offset", 5) / 100
-        let text = Color(hex: style.text("text")) ?? .white
-        let outline = Color(hex: style.text("outline")) ?? .black
+        let text = (Color(hex: style.text("text")) ?? .white).opacity(min(max(style.double("opacity", 100), 0), 100) / 100)
+        // (a fully clear outline, as Boxed has, is no outline: not the black one a missing colour would be)
+        let outline = style.text("outline") == nil ? .black : (Color(hex: style.text("outline")) ?? .clear)
         let background = Color(hex: style.text("background"))
         return GeometryReader { g in
             VStack {

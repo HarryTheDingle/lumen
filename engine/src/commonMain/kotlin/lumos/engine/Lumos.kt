@@ -166,6 +166,17 @@ class Lumos(syncServer: String) {
     @Throws(Exception::class)
     suspend fun scores(id: String, type: String): String = sync.scores(id, type)
 
+    /**
+     * Whether a film is out to stream yet (see [Release]): {notOut, notice}, from the sync server's TMDB dates.
+     * {notOut: false} when they aren't known (not signed in, not a film, no answer): its streams decide then.
+     */
+    suspend fun movieRelease(id: String, now: Long): String {
+        if (!signedIn || !id.startsWith("tt")) return Release.read(null, now).toString()
+        val facts = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(sync.labels(listOf(id), facts = true)) }.getOrNull()
+            ?.obj()?.get("facts")?.obj()?.get(id)?.obj()?.takeIf { it.str("kind") == "movie" }
+        return Release.read(facts, now).toString()
+    }
+
     /** Sends a problem report (see [Sync.sendLogs]); its reference */
     @Throws(Exception::class)
     suspend fun sendLogs(gz: String, device: String, version: String, note: String?, crash: Boolean): String = sync.sendLogs(gz, device, version, note, crash)
