@@ -262,7 +262,8 @@ final class LiveTV {
     private func afterProvidersChanged() async {
         stremio?.page.save()
         loadProviders()
-        await load(force: true)
+        // (the channels again in the background: a provider's whole playlist can take a while, and the sheet needn't wait)
+        Task { await load(force: true) }
     }
 
     /** The channels and the guide (again only when stale, unless [force]) */

@@ -22,6 +22,7 @@ struct LiveProvidersView: View {
                         Spacer()
                         Toggle("On", isOn: Binding(get: { p.enabled }, set: { on in Task { await live.setProvider(p.id, on: on) } }))
                             .labelsHidden()
+                            .tint(.green)
                     }
                     .swipeActions {
                         Button("Remove", role: .destructive) { removing = p }
@@ -91,7 +92,9 @@ struct AddProviderView: View {
                     field("Portal link", "portal", keyboard: .URL)
                     field("MAC address", "mac")
                 }
-                field("Screens it allows at once", "connections", keyboard: .numberPad)
+                LabeledContent("Screens it allows at once") {
+                    TextField("1", text: binding("connections")).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(maxWidth: 80)
+                }
             }
             if let problem {
                 Section { Text(problem).foregroundStyle(.red) }
