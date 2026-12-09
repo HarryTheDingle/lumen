@@ -278,23 +278,31 @@ class LiveTvStore(
         }
     }
 
-    /** Adds or updates [source] in synced storage and refreshes the channel lineup. */
+    /**
+     * Adds or updates [source] in synced storage and refreshes the channel lineup; the same login again (as the sync server
+     * tells them apart) replaces it rather than making a second. The account's list is synced first, so a provider added on
+     * another device since isn't lost
+     */
     suspend fun addSource(source: IptvSource) {
-        val current = _sources.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == source.id }
-        if (idx >= 0) current[idx] = source else current.add(source)
+        val current = latestSources().toMutableList()
+        val idx = current.indexOfFirst { it.id == source.id || lumos.iptv.ProviderForm.same(it, source) }
+        if (idx >= 0) current[idx] = when (source) {
+            is IptvSource.Xtream -> source.copy(id = current[idx].id)
+            is IptvSource.M3u -> source.copy(id = current[idx].id)
+            is IptvSource.Stalker -> source.copy(id = current[idx].id)
+        } else current.add(source)
         persistSourcesAndRefresh(current)
     }
 
     /** Removes [sourceId] from synced storage and refreshes the channel lineup. */
     suspend fun removeSource(sourceId: String) {
-        val current = _sources.value.filterNot { it.id == sourceId }
+        val current = latestSources().filterNot { it.id == sourceId }
         persistSourcesAndRefresh(current)
     }
 
     /** Enables or disables [sourceId] in synced storage and refreshes the channel lineup. */
     suspend fun toggleSource(sourceId: String, enabled: Boolean) {
-        val current = _sources.value.map { src ->
+        val current = latestSources().map { src ->
             if (src.id != sourceId) src else when (src) {
                 is IptvSource.Xtream -> src.copy(enabled = enabled)
                 is IptvSource.M3u -> src.copy(enabled = enabled)
@@ -1411,6 +1419,12 @@ class LiveTvStore(
         }
         val elapsedMs = SystemClock.elapsedRealtime() - t0
         Log.i(TAG, "warmRestore ms=$elapsedMs channelCount=${restored.size}")
+    }
+
+    /** The account's providers as the server has them now (synced first; what this device knew, when offline) */
+    private suspend fun latestSources(): List<IptvSource> {
+        engine.syncIptvNow()
+        return readEngineState().first
     }
 
     private suspend fun persistSourcesAndRefresh(updated: List<IptvSource>) {

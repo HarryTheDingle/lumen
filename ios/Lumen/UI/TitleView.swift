@@ -936,7 +936,8 @@ struct TitleView: View {
             } else {
                 Button { stremio.setWatched(video: v.id, true) } label: { Label("Mark as Watched", systemImage: "eye") }
             }
-            if (v.episode ?? 0) > 1 {
+            // (earlier seasons count too: the first of season 2 marks all of season 1)
+            if (v.season ?? 0) > 0 && ((v.episode ?? 0) > 1 || (v.season ?? 0) > 1) {
                 Button { stremio.setWatched(video: v.id, true, upTo: true) } label: { Label("Mark Up to Here as Watched", systemImage: "checkmark.circle") }
             }
         }

@@ -69,6 +69,29 @@ final class Page: NSObject {
             self.onReady?()
             await self.syncNow()
         }
+        // (every ten minutes while Lumen's open, as the TV: what other devices have watched, and anything left unsent)
+        Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(600))
+                guard let self else { return }
+                await self.syncNow()
+            }
+        }
+        // (and each time Lumen comes back on screen: the loop stands still while the phone's locked or Lumen's away)
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.syncNow() }
+        }
+        // (and when it goes: what changed here leaves before iOS stops the app)
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                let task = UIApplication.shared.beginBackgroundTask(withName: "lumen-sync")
+                self.save()
+                _ = try? await self.core.syncNow()
+                self.save()
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        }
     }
 
     // MARK: - Lumos's own: sign-in, addons, sync
@@ -127,6 +150,21 @@ final class Page: NSObject {
         }
         save()
         tell("continue_watching_preview", parse(core.phone.continueWatching()))
+        // (the open title's page too: an episode watched elsewhere shows ticked here)
+        if let open = details?.object("meta")?.text("id"), let now = parse(core.phone.details()), now.object("meta")?.text("id") == open {
+            details = now
+            tell("meta_details", details)
+        }
+    }
+
+    /** A title's watched mark or My List change to Stremio too, while it's kept in step (in the background), as the TV */
+    private func tellStremioMark(_ meta: JSON, watched: Bool?, inList: Bool?) {
+        guard core.keepsStremio else { return }
+        let id = meta.string("id"), type = meta.string("type"), name = meta.string("name"), poster = meta.text("poster")
+        Task {
+            _ = try? await core.tellStremioMark(id: id, type: type, name: name, poster: poster,
+                                               watched: watched.map { KotlinBoolean(bool: $0) }, inList: inList.map { KotlinBoolean(bool: $0) }, now: Self.now)
+        }
     }
 
     // MARK: - TorBox uncached downloads
@@ -230,14 +268,37 @@ final class Page: NSObject {
             guard let meta = details?.object("meta") else { return nil }
             core.setInMyList(id: meta.string("id"), type: meta.string("type"), name: meta.string("name"), poster: meta.text("poster"), on: args.bool("add"), now: Self.now)
             await changed()
+            tellStremioMark(meta, watched: nil, inList: args.bool("add"))
         case "watched":
-            guard let id = details?.object("meta")?.text("id") else { return nil }
-            core.setWatched(id: id, on: args.bool("value"), now: Self.now)
+            // (the open title's, or one named: Home's and the Library's menus mark titles that aren't open)
+            guard let id = args.text("id") ?? details?.object("meta")?.text("id") else { return nil }
+            let on = args.bool("value")
+            // (unwatched also puts the place back to 0: Stremio rewinds it too, so Lumen elsewhere starts it again)
+            let had = on ? nil : core.continueWatching().first { $0.id == id }
+            core.setWatched(id: id, on: on, now: Self.now)
             await changed()
+            let open = details?.object("meta")
+            if let meta = open?.text("id") == id ? open : args.text("type").map({ ["id": id, "type": $0, "name": args.string("name"), "poster": args.text("poster") ?? NSNull()] as JSON }) {
+                tellStremioMark(meta, watched: on, inList: nil)
+            }
+            if let had, core.keepsStremio {
+                Task { _ = try? await core.tellStremioRemoved(id: had.id, type: had.type, name: had.name, poster: had.poster, now: Self.now) }
+            }
         case "videoWatched":
-            core.setWatched(id: args.string("id"), on: args.bool("value"), now: Self.now)
+            // (up to here: the episode and every one before it, earlier seasons too; the one marked alone otherwise)
+            let id = args.string("id"), on = args.bool("value")
+            if args.bool("upTo") && on {
+                _ = try? await core.phone.markWatchedUpTo(videoId: id, now: Self.now)
+            } else {
+                core.setWatched(id: id, on: on, now: Self.now)
+                if on { core.phone.moveOn(videos: [id], now: Self.now) }
+            }
             await changed()
         case "dismiss":
+            // (Stremio's own Remove rewinds the title: done there too, so Lumen elsewhere drops it as well)
+            if core.keepsStremio, let gone = core.continueWatching().first(where: { $0.id == args.string("id") }) {
+                Task { _ = try? await core.tellStremioRemoved(id: gone.id, type: gone.type, name: gone.name, poster: gone.poster, now: Self.now) }
+            }
             core.forget(id: args.string("id"), now: Self.now)
             await changed()
         case "fromStart":
@@ -629,18 +690,46 @@ final class Page: NSObject {
         }
     }
 
-    /** The player's place, every few seconds */
-    func progress(position: Double, duration: Double) {
+    private var savedAt: Int64 = 0
+    private var syncedAt: Int64 = 0
+    private var stremioAt: Int64 = 0
+    private var wasPaused = false
+
+    /**
+     * The player's place, every few seconds; as the TV keeps it: saved on the phone and synced every minute, told to
+     * Stremio every three, and all at once as soon as it's paused (so another device picks up where this one is)
+     */
+    func progress(position: Double, duration: Double, paused: Bool = false) {
         guard let p = playing, duration > 0, position > 5 else { return }
+        let now = Self.now
         core.saveProgress(id: p.string("metaId"), type: p.string("type"), video: p.string("videoId"), name: p.string("name"),
-                          poster: p.text("poster"), position: position, duration: duration, now: Self.now)
+                          poster: p.text("poster"), position: position, duration: duration, now: now)
+        let justPaused = paused && !wasPaused
+        wasPaused = paused
+        if justPaused || now - savedAt > 60_000 { savedAt = now; save() }
+        if justPaused || now - syncedAt > 60_000 {
+            syncedAt = now
+            Task { _ = try? await core.syncNow(); save() }
+        }
+        if core.keepsStremio && (justPaused || now - stremioAt > 3 * 60_000) {
+            stremioAt = now
+            Task {
+                _ = try? await core.tellStremio(id: p.string("metaId"), type: p.string("type"), video: p.string("videoId"), name: p.string("name"),
+                                                poster: p.text("poster"), position: position, duration: duration, now: now)
+            }
+        }
     }
 
     /** The player closed: its place is kept, synced, and told to Stremio (while Lumen's in use) */
     func closed(position: Double, duration: Double) {
         guard let p = playing else { return }
-        playing = nil
         progress(position: position, duration: duration)
+        playing = nil
+        wasPaused = false
+        // (an episode finished: on to the next one, as Up Next, as the TV does)
+        if p.string("type") == "series", duration > 0, position / duration >= Lumos.companion.FINISHED {
+            core.phone.moveOn(videos: [p.string("videoId")], now: Self.now)
+        }
         save()
         Task {
             await syncNow()
@@ -718,7 +807,7 @@ final class Page: NSObject {
             tell("meta_details", details)
         }
         tell("continue_watching_preview", parse(core.phone.continueWatching()))
-        Task { _ = try? await core.syncNow() }
+        Task { _ = try? await core.syncNow(); save() }
     }
 
     private func tell(_ field: String, _ data: JSON?) {

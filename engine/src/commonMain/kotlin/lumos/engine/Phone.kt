@@ -246,20 +246,36 @@ class Phone(private val lumos: Lumos) {
         }.toString()
     }
 
-    /** An episode of the open series and every one before it watched: earlier ones of its season, and all of earlier seasons (specials, season 0, left alone) */
-    fun markWatchedUpTo(videoId: String, now: Long) {
-        val meta = openMeta ?: return
-        val at = meta.videos.firstOrNull { it.id == videoId } ?: return
-        val season = at.season ?: return
-        val episode = at.episode ?: return
-        if (season <= 0) return
+    /**
+     * An episode and every one before it watched: earlier ones of its season, and all of earlier seasons (specials, season
+     * 0, left alone). Its show's details are the open title's when they have it, else fetched (a phone's title pages stack,
+     * so the one marked isn't always the last opened). The show's place moves on past them. False when its details
+     * couldn't be had
+     */
+    suspend fun markWatchedUpTo(videoId: String, now: Long): Boolean {
+        val showId = showOf(videoId) ?: return false
+        val meta = openMeta?.takeIf { m -> m.videos.any { it.id == videoId } }
+            ?: runCatching { cachedMeta("series", showId) }.getOrNull()
+            ?: return false
+        val at = meta.videos.firstOrNull { it.id == videoId } ?: return false
+        val season = at.season ?: return false
+        val episode = at.episode ?: return false
+        if (season <= 0) return false
         val ids = episodes(meta).filter { v ->
             val s = v.season ?: return@filter false
             val e = v.episode ?: return@filter false
             s < season || (s == season && e <= episode)
         }.map { it.id }
         lumos.setWatchedAll(ids, true, now)
-        moveOn(ids.toSet(), now)
+        moveOn(showId, meta, ids.toSet(), now)
+        return true
+    }
+
+    /** A series episode's show id ("tt1:2:5" → "tt1", "kitsu:12:1:3" → "kitsu:12"), null for anything else */
+    private fun showOf(videoId: String): String? {
+        val parts = videoId.split(':')
+        if (parts.size < 3 || parts.takeLast(2).any { it.toIntOrNull() == null }) return null
+        return parts.dropLast(2).joinToString(":")
     }
 
     /**
@@ -270,12 +286,16 @@ class Phone(private val lumos: Lumos) {
     fun moveOn(videos: Set<String>, now: Long) {
         val meta = openMeta ?: return
         if (openType != "series") return
-        val place = lumos.placeVideo(openId) ?: return
+        moveOn(openId, meta, videos, now)
+    }
+
+    private fun moveOn(showId: String, meta: Meta, videos: Set<String>, now: Long) {
+        val place = lumos.placeVideo(showId) ?: return
         if (place !in videos) return
         val watched = lumos.watchedIds()
         val next = episodes(meta).dropWhile { it.id != place }.drop(1).firstOrNull { it.id !in watched && it.id !in videos }
-        if (next == null) lumos.forget(openId, now)
-        else lumos.setUpNext(openId, next.id, meta.preview.name, meta.preview.poster, now)
+        if (next == null) lumos.forget(showId, now)
+        else lumos.setUpNext(showId, next.id, meta.preview.name, meta.preview.poster, now)
     }
 
     /** The episode Play starts: the one left part-way, else the one after the last watched, else the first */

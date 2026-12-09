@@ -90,7 +90,7 @@ fun EpisodeCard(
             DropdownMenuItem(text = { Text("Play") }, onClick = { menu = false; onPlay() })
             DropdownMenuItem(text = { Text("Choose a Stream") }, onClick = { menu = false; onChoose() })
             DropdownMenuItem(text = { Text(if (v.watched) "Mark as Unwatched" else "Mark as Watched") }, onClick = { menu = false; onWatched(!v.watched, false) })
-            if ((v.episode ?: 0) > 1) DropdownMenuItem(text = { Text("Mark Up to Here as Watched") }, onClick = { menu = false; onWatched(true, true) })
+            if ((v.season ?: 0) > 0 && ((v.episode ?: 0) > 1 || (v.season ?: 0) > 1)) DropdownMenuItem(text = { Text("Mark Up to Here as Watched") }, onClick = { menu = false; onWatched(true, true) })
         }
     }
 }

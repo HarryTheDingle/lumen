@@ -69,6 +69,7 @@ object Phone {
         com.notdxbi.dxbi.tv.lumenphone.PhoneAppContext.set(activity)
         external = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { ExternalPlayer.finished(it.data) }
         val engine = engineFor(activity)
+        engine.watchScreen(activity)
         engine.onPlay = { json -> if (!play(activity, json)) activity.play(json) }
         val screens = ComposeView(activity).apply { setContent { LumenPhoneApp(engine) } }
         activity.window.setBackgroundDrawable(null)

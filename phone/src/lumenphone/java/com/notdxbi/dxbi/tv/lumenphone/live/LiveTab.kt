@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -103,6 +104,10 @@ fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
     val list = rememberLazyListState()
     val collapsed by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
 
+    // (providers: added, switched off and removed here, as on the TV)
+    var providers by rememberSaveable { mutableStateOf(false) }
+    if (providers) { LiveSettings(store, layout, bottomSpace, onBack = { providers = false }); return }
+
     group?.let { g ->
         ChannelGroup(store, g, layout, bottomSpace, onBack = { group = null }) { picked = it }
         picked?.let { ProgrammeSheet(store, it, emptyList(), onDismiss = { picked = null }) }
@@ -113,7 +118,12 @@ fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
         item(key = "title") {
             Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(statusBarTop() + InlineTitleHeight))
-                Text("TV", color = Dx.Text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = layout.gutter))
+                Row(Modifier.fillMaxWidth().padding(start = layout.gutter, end = layout.gutter - 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("TV", color = Dx.Text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable { providers = true }.padding(8.dp)) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Live TV providers", tint = Dx.Text)
+                    }
+                }
                 SearchField(query, { query = it }, "Channels and programmes", Modifier.padding(start = layout.gutter, end = layout.gutter, top = 10.dp))
             }
         }
@@ -133,7 +143,9 @@ fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
             when {
                 searching -> searchResults(store, query.trim(), layout) { picked = it }
                 sources.isEmpty() && !ui.loading -> item(key = "none") {
-                    EmptyNote("No Live TV Yet", "Add a Live TV provider on your TV, in Settings → Live TV. Your channels, guide and sport then show here too.")
+                    EmptyNote("No Live TV Yet", "Add your IPTV provider (an Xtream login, M3U link or Stalker portal) and your channels, guide and sport show here, and on your other devices too.") {
+                        LiveButton("Add a Provider", onClick = { providers = true })
+                    }
                 }
                 page == LivePage.Now -> nowPage(store, layout, onGroup = { group = it }) { picked = it }
                 else -> guidePage(store, layout) { picked = it }

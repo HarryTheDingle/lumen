@@ -23,6 +23,9 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Your Stats | ✓ | ✓ | ✓ | |
 | Downloads | – | ✓ | ✓ | |
 | Live TV, Guide | ✓ | ✓ | ✓ | |
+| Live TV providers: add, switch off, remove | ✓ | ✓ | ✓ | The account's list (`iptvSources`), synced. TV: QR to the phone page, Settings → Live TV. Phones: the TV tab's gear, paste the login message (engine ProviderForm.kt reads and checks it) |
+| Mark up to here as watched (earlier seasons too) | ✓ | ✓ | ✓ | Engine Phone.markWatchedUpTo; fetches the show if it isn't the open title |
+| Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |
 | Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |

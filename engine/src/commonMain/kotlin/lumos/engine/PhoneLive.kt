@@ -23,6 +23,8 @@ import lumos.iptv.IptvCodec
 import lumos.iptv.IptvProfilePrefs
 import lumos.iptv.IptvRepository
 import lumos.iptv.IptvSource
+import lumos.iptv.ProviderForm
+import lumos.iptv.iptvJson
 import lumos.iptv.SavedSportsTeam
 import lumos.iptv.SportsFixture
 import lumos.iptv.SportsStreamResolver
@@ -114,6 +116,65 @@ class PhoneLive(private val lumos: Lumos) {
         guideRows = GuideStreamLinker.mainGuide(guides, visible, repo.health, prefs, priorities, nowMs, maxHeight, bandwidth)
         sportsRows = GuideStreamLinker.sportsLive(guides, visible, repo.health, prefs, priorities, nowMs, maxHeight, bandwidth)
     }
+
+    // ---- Providers: added, switched off and removed on the phone (the account's, synced: the TV's QR page fills the same list) ----
+
+    /** This account's providers: [{id, name, type, enabled, detail}] (no passwords) */
+    fun sources(): String = JsonArray(readSources().map { s ->
+        buildJsonObject {
+            put("id", s.id); put("name", s.name); put("type", ProviderForm.type(s)); put("enabled", s.enabled)
+            put("detail", ProviderForm.describe(s))
+        }
+    }).toString()
+
+    /** The fields a pasted login message gives, as JSON (only those it has) */
+    fun readPaste(text: String): String = JsonObject(ProviderForm.read(text).mapValues { JsonPrimitive(it.value) }).toString()
+
+    /** Whether the form ([fieldsJson]) has what its type needs */
+    fun formReady(fieldsJson: String): Boolean = ProviderForm.ready(fields(fieldsJson))
+
+    /**
+     * Adds a provider from the form ([fieldsJson]: type, name, server, username, password, playlist, guide, portal, mac,
+     * connections); the same login again replaces it. Synced first and after, so one added elsewhere isn't lost. Null when
+     * it's added, else what's wrong
+     */
+    suspend fun addSource(fieldsJson: String, nowMs: Long): String? {
+        runCatching { lumos.syncNow() }
+        val list = readSources()
+        val made = when (val r = ProviderForm.build(fields(fieldsJson))) {
+            is ProviderForm.Result.Problem -> return r.message
+            is ProviderForm.Result.Made -> r.source
+        }
+        val same = list.indexOfFirst { ProviderForm.same(it, made) }
+        val next = if (same >= 0) list.toMutableList().also { l ->
+            l[same] = ProviderForm.build(fields(fieldsJson), list[same].id).let { (it as ProviderForm.Result.Made).source }
+        } else list + made
+        writeSources(next, nowMs)
+        return null
+    }
+
+    /** A provider switched on or off (off: its channels go, it stays in the list) */
+    suspend fun setSourceEnabled(id: String, on: Boolean, nowMs: Long) {
+        runCatching { lumos.syncNow() }
+        writeSources(readSources().map { if (it.id == id) ProviderForm.withEnabled(it, on) else it }, nowMs)
+    }
+
+    /** A provider removed from the account (every device loses it) */
+    suspend fun removeSource(id: String, nowMs: Long) {
+        runCatching { lumos.syncNow() }
+        writeSources(readSources().filterNot { it.id == id }, nowMs)
+    }
+
+    private suspend fun writeSources(list: List<IptvSource>, nowMs: Long) {
+        lumos.setIptvSourcesJson(IptvCodec.encodeSources(list), nowMs)
+        // (the channels are loaded again next time Live TV asks)
+        loadedFor = null
+        runCatching { lumos.syncNow() }
+    }
+
+    private fun fields(json: String): Map<String, String> =
+        runCatching { iptvJson.parseToJsonElement(json) as? JsonObject }.getOrNull().orEmpty()
+            .mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap()
 
     // ---- What the screens show ----
 

@@ -90,13 +90,24 @@ class Engine(context: Context) {
         }
         // (every ten minutes: what other devices, and Lumen while it's still in use, have watched)
         scope.launch { while (true) { delay(10 * 60_000L); syncNow() } }
-        // (and each time Lumos comes back on screen: the loop above stands still while the TV sleeps, so after a night
-        // in Stremio or Lumen, Home would have waited up to ten minutes to catch up)
-        (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            private var first = true
+    }
+
+    private var shownOnce = false
+
+    /**
+     * Each time the app comes back on screen, a sync (the ten-minute loop stands still while the device sleeps, so after a
+     * night in Stremio or on another device, Home would have waited up to ten minutes to catch up); and as it leaves, what
+     * changed here is sent. Given the screen ([owner]) by the app: the engine itself only has the app's context, which
+     * has no lifecycle, so this never ran when it watched that
+     */
+    fun watchScreen(owner: androidx.lifecycle.LifecycleOwner) {
+        owner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
-                if (first) { first = false; return }
+                if (!shownOnce) { shownOnce = true; return }
                 scope.launch { syncNow() }
+            }
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                scope.launch { runCatching { core.syncNow() }; save() }
             }
         })
     }
@@ -269,6 +280,10 @@ class Engine(context: Context) {
         save()
         tell("viewers", obj(core.phone.viewers()))
         tell("continue_watching_preview", obj(core.phone.continueWatching()))
+        // (the open title's page too: an episode watched elsewhere shows ticked here)
+        details?.optJSONObject("meta")?.optString("id")?.let { open ->
+            obj(core.phone.details())?.takeIf { it.optJSONObject("meta")?.optString("id") == open }?.let { details = it; tell("meta_details", it) }
+        }
         picksAnswer()
     }
 
@@ -463,7 +478,7 @@ class Engine(context: Context) {
             }
             "videoWatched" -> {
                 // (up to here: the episode and all before it; the one marked alone otherwise)
-                if (args.optBoolean("upTo") && args.optBoolean("value")) core.phone.markWatchedUpTo(args.optString("id"), now())
+                if (args.optBoolean("upTo") && args.optBoolean("value")) runCatching { core.phone.markWatchedUpTo(args.optString("id"), now()) }
                 else {
                     core.setWatched(args.optString("id"), args.optBoolean("value"), now())
                     if (args.optBoolean("value")) core.phone.moveOn(setOf(args.optString("id")), now())

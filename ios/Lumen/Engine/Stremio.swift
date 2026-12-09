@@ -1326,7 +1326,7 @@ final class Stremio {
 
     func progress(position: Double, duration: Double, paused: Bool) {
         // (Lumos: the engine keeps the place, not Stremio's page)
-        page.progress(position: position, duration: duration)
+        page.progress(position: position, duration: duration, paused: paused)
     }
 
     /** The player closed: the page records where it got to, and goes on to the next episode when asked */

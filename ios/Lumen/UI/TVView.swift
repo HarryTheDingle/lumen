@@ -1,7 +1,7 @@
 import SwiftUI
 
 /**
- * The TV tab: Live TV from the profile's providers (added on the TV), as the TV's Live TV has it, laid out for a phone.
+ * The TV tab: Live TV from the account's providers (added here or on the TV; the gear lists them), as the TV's Live TV has it, laid out for a phone.
  * Three parts, picked at the top: Now (sport on now, favourites, recently watched, every channel by group, and search),
  * the Guide (a time chosen along the top, each channel's programme then: a phone's width can't hold the TV's grid), and
  * Sports (the profile's teams, what's live, today's fixtures, each with where it's on). Tapping something on now plays it.
@@ -11,6 +11,7 @@ struct TVView: View {
     @State private var live = LiveTV.shared
     @AppStorage("tv.part") private var part = Part.now
     @State private var query = ""
+    @State private var adding = false
 
     enum Part: String, CaseIterable { case now = "Now", guide = "Guide", sports = "Sports" }
 
@@ -42,6 +43,13 @@ struct TVView: View {
         .screenBackground()
         .navigationTitle("TV")
         .searchable(text: $query, prompt: "Channels and programmes")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { LiveProvidersView() } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Live TV Providers")
+            }
+        }
+        .sheet(isPresented: $adding, onDismiss: { Task { await live.load() } }) { NavigationStack { AddProviderView() } }
         .refreshable { await live.load(force: true); if part == .sports { await live.loadSports() } }
         .task { await live.load() }
         .onChange(of: stremio.viewer?.id) { Task { await live.load() } }
@@ -57,7 +65,9 @@ struct TVView: View {
         ContentUnavailableView {
             Label("No Live TV Yet", systemImage: "tv")
         } description: {
-            Text("Add a Live TV provider on your TV, in Settings → Live TV. Your channels, guide and sport then show here too.")
+            Text("Add your IPTV provider (an Xtream login, M3U link or Stalker portal) and your channels, guide and sport show here, and on your other devices too.")
+        } actions: {
+            Button("Add a Provider") { adding = true }.buttonStyle(.borderedProminent)
         }
         .padding(.top, 40)
     }

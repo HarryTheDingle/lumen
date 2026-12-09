@@ -174,7 +174,7 @@ struct TeamSchedule: Identifiable {
 }
 
 /**
- * Live TV on the phone: the profile's IPTV providers (added on the TV, synced), the UK guide, and Sports, through the
+ * Live TV on the phone: the account's IPTV providers (added here or on the TV, synced), the UK guide, and Sports, through the
  * engine's PhoneLive (the TV's LiveTvStore, in the shared engine). Playing a channel takes its best stream, falls over to
  * the next when one won't play, and tells the other devices this one is watching (a one-connection line can't be shared).
  */
@@ -215,11 +215,63 @@ final class LiveTV {
     /** Whether this profile has Live TV (a provider switched on): the TV tab says how to add one when not */
     func checkSources() { hasSources = core?.phoneLive.hasSources() ?? false }
 
+    // MARK: Providers (the account's, synced: added, switched off and removed here or on the TV)
+
+    struct Provider: Identifiable, Hashable {
+        let id: String, name: String, type: String, enabled: Bool, detail: String
+    }
+    var providers: [Provider] = []
+
+    func loadProviders() {
+        guard let core else { return }
+        providers = ((Json.decode(core.phoneLive.sources()) as? [Any]) ?? []).compactMap { $0 as? JSON }.map {
+            Provider(id: $0.string("id"), name: $0.string("name"), type: $0.string("type"), enabled: $0.bool("enabled"), detail: $0.string("detail"))
+        }
+    }
+
+    /** The form's fields from a pasted login message (only those it has) */
+    func readPaste(_ text: String) -> [String: String] {
+        guard let core else { return [:] }
+        return (Json.decode(core.phoneLive.readPaste(text: text)) as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+    }
+
+    func formReady(_ fields: [String: String]) -> Bool { core?.phoneLive.formReady(fieldsJson: Json.encode(fields)) ?? false }
+
+    /** Nil when it's added, else what's wrong */
+    func addProvider(_ fields: [String: String]) async -> String? {
+        guard let core else { return "Lumen isn't ready yet." }
+        do {
+            if let problem = try await core.phoneLive.addSource(fieldsJson: Json.encode(fields), nowMs: Self.now()) { return problem }
+        } catch { return "Couldn't add it. Check you're online." }
+        await afterProvidersChanged()
+        return nil
+    }
+
+    func setProvider(_ id: String, on: Bool) async {
+        guard let core else { return }
+        try? await core.phoneLive.setSourceEnabled(id: id, on: on, nowMs: Self.now())
+        await afterProvidersChanged()
+    }
+
+    func removeProvider(_ id: String) async {
+        guard let core else { return }
+        try? await core.phoneLive.removeSource(id: id, nowMs: Self.now())
+        await afterProvidersChanged()
+    }
+
+    private func afterProvidersChanged() async {
+        stremio?.page.save()
+        loadProviders()
+        await load(force: true)
+    }
+
     /** The channels and the guide (again only when stale, unless [force]) */
     func load(force: Bool = false) async {
         guard let core else { return }
         checkSources()
-        guard hasSources else { state = .ready; return }
+        // (none here yet: maybe added on another device since the last sync)
+        if !hasSources { _ = try? await core.syncNow(); checkSources(); loadProviders() }
+        guard hasSources else { channelCount = 0; favourites = []; recents = []; sportNow = []; groups = []; guide = []; state = .ready; return }
         if state != .ready { state = .loading }
         error = nil
         let answer = try? await core.phoneLive.load(nowMs: Self.now(), force: force)

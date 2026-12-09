@@ -1,5 +1,6 @@
 package lumos.engine
 
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -273,9 +274,18 @@ class Lumos(syncServer: String) {
     @Throws(Exception::class)
     suspend fun syncNow(): Boolean {
         if (!signedIn) return false
+        // (one at a time: two at once each sent the same changes and took in answers out of order)
+        return syncLock.withLock { syncOnce() }
+    }
+
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun syncOnce(): Boolean {
         val changes = dirty.mapNotNull { values[it] }
         val (now, entries) = runCatching { sync.sync(since, changes) }.getOrElse { return false }
-        dirty.removeAll(changes.map { it.k }.toSet())
+        // (only what went is clean: a key changed again while the answer was on its way stays to be sent, or that change
+        // was never sent anywhere)
+        for (c in changes) if (values[c.k] === c) dirty.remove(c.k)
         for (e in entries) {
             val mine = values[e.k]
             values[e.k] = if (e.k.substringBefore(':') in MERGED && mine != null) {

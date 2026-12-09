@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -49,13 +50,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.notdxbi.dxbi.tv.live.LiveEngine
 import com.notdxbi.dxbi.tv.live.LiveTvStore
 import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Dx
 import kotlinx.coroutines.launch
 import lumos.iptv.IptvSource
-import java.util.UUID
 
 @Composable
 private fun SettingRow(title: String, detail: String? = null, trailing: @Composable (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
@@ -78,53 +77,64 @@ private fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) = Switch(
 )
 
 @Composable
-internal fun LiveSettings(store: LiveTvStore, engine: LiveEngine, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) {
+internal fun LiveSettings(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val sources by store.sources.collectAsState()
     val reports by store.sourceReports.collectAsState()
     val prefs by store.prefs.collectAsState()
     val ui by store.uiState.collectAsState()
     var adding by remember { mutableStateOf(false) }
-    var confirmOut by remember { mutableStateOf(false) }
-    if (adding) { AddProvider(store, layout, bottomSpace, onSettings = {}, onDone = { adding = false }); return }
+    var removing by remember { mutableStateOf<IptvSource?>(null) }
+    if (adding) { AddProvider(store, layout, bottomSpace, onDone = { adding = false }); return }
+    androidx.activity.compose.BackHandler(onBack = onBack)
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.statusBars)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clickable(onClick = onBack).padding(12.dp)) { Icon(Icons.Filled.ArrowBack, "Back", tint = Dx.Text) }
-            Text("Live TV settings", color = Dx.Text, style = MaterialTheme.typography.titleLarge)
+            Text("Live TV Providers", color = Dx.Text, style = MaterialTheme.typography.titleLarge)
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomSpace + 24.dp)) {
             item { SectionTitle("Providers") }
+            item {
+                Text("Your account's: added here or on the TV, they're on every device you're signed in on.", color = Dx.Muted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Dx.Gutter).padding(bottom = 6.dp))
+            }
             items(sources, key = { it.id }) { s ->
                 val r = reports.firstOrNull { it.sourceId == s.id }
                 val info = r?.accountInfo
                 SettingRow(
                     s.name,
                     listOfNotNull(
-                        when { r == null -> null; r.success -> "${r.streamCount} channels"; else -> r.error ?: "Couldn't load" },
+                        lumos.iptv.ProviderForm.describe(s),
+                        when { !s.enabled -> "Off"; r == null -> null; r.success -> "${r.streamCount} channels"; else -> r.error ?: "Couldn't load" },
                         info?.let { "${it.activeConnections}/${it.maxConnections} connections" },
                         info?.expiresAtMs?.let { "expires " + java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK).format(java.util.Date(it)) },
                     ).joinToString(" · "),
-                    trailing = { Toggle(s.enabled) { on -> scope.launch { store.toggleSource(s.id, on) } } },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Toggle(s.enabled) { on -> scope.launch { store.toggleSource(s.id, on) } }
+                            Box(Modifier.clickable { removing = s }.padding(10.dp)) { Icon(Icons.Filled.Delete, "Remove ${s.name}", tint = Dx.Muted) }
+                        }
+                    },
                 )
             }
-            item { SettingRow("Add a provider", "Xtream login, M3U link or Stalker portal", onClick = { adding = true }) }
-            item { SettingRow("Refresh channels and guide", if (ui.refreshing) "Refreshing…" else null, onClick = { store.refreshAll(forceEpg = true) }) }
+            item { SettingRow("Add a Provider", "Xtream login, M3U link or Stalker portal", onClick = { adding = true }) }
+            item { SettingRow("Refresh Channels and Guide", if (ui.refreshing) "Refreshing…" else null, onClick = { store.refreshAll(forceEpg = true) }) }
             item { SectionTitle("Channels") }
             item { SettingRow("Show channels from other countries", "Off keeps the guide to UK and Irish channels", trailing = { Toggle(prefs.showNonUk) { store.setShowNonUk(it) } }) }
             item { SectionTitle("Sports") }
             item { SettingRow("Hide scores", "No spoilers on the Sports page", trailing = { Toggle(prefs.hideSportsScores) { store.setHideSportsScores(it) } }) }
-            item { SectionTitle("Account") }
-            item { SettingRow("Sign out of Live TV", "Providers and favourites stay in your account", onClick = { confirmOut = true }) }
         }
     }
-    if (confirmOut) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmOut = false }, containerColor = Color(0xFF2A2A2A),
-        title = { Text("Sign out of Live TV?", color = Dx.Text) },
-        text = { Text("You can sign in again from the Live TV tab.", color = Dx.Muted) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmOut = false; engine.signOut(); onBack() }) { Text("Sign out", color = Dx.Problem) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmOut = false }) { Text("Cancel", color = Dx.Text) } },
-    )
+    removing?.let { s ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { removing = null }, containerColor = Color(0xFF2A2A2A),
+            title = { Text("Remove ${s.name}?", color = Dx.Text) },
+            text = { Text("Its channels go from Live TV on every device signed in to your account.", color = Dx.Muted) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { removing = null; scope.launch { store.removeSource(s.id) } }) { Text("Remove", color = Dx.Problem) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = null }) { Text("Cancel", color = Dx.Text) } },
+        )
+    }
 }
 
 @Composable
@@ -143,14 +153,11 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, pass
     }
 }
 
-private enum class ProviderType(val label: String) { Xtream("Xtream login"), M3u("M3U link"), Stalker("Stalker portal") }
+private enum class ProviderType(val key: String, val label: String) { Xtream("xtream", "Xtream login"), M3u("m3u", "M3U link"), Stalker("stalker", "Stalker portal") }
 
-private fun pick(text: String, keys: String): String =
-    Regex("(?:^|\\n|\\s)(?:$keys)\\s*[:=\\-–]\\s*(\\S+)", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
-
-/** Adding an IPTV provider: paste the message it sent and the form fills itself, or type it in */
+/** Adding an IPTV provider: paste the message it sent and the form fills itself (the engine reads it), or type it in */
 @Composable
-internal fun AddProvider(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, onSettings: () -> Unit, onDone: (() -> Unit)? = null) {
+internal fun AddProvider(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var type by remember { mutableStateOf(ProviderType.Xtream) }
     var name by remember { mutableStateOf("") }
@@ -165,42 +172,26 @@ internal fun AddProvider(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp,
     var paste by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(onBack = onDone)
 
     fun read(t: String) {
         paste = t
-        val urls = Regex("https?://[^\\s\"'<>]+", RegexOption.IGNORE_CASE).findAll(t).map { it.value }.toList()
-        val getPhp = urls.firstOrNull { it.contains("get.php?", true) && it.contains("username=", true) }
-        val macFound = Regex("\\b([0-9A-F]{2}(?::[0-9A-F]{2}){5})\\b", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1).orEmpty()
-        var u = pick(t, "user(?:name)?|login|user id")
-        var p = pick(t, "pass(?:word)?|pwd")
-        var s = pick(t, "server(?: url)?|host|url|dns|portal(?: url)?|xtream(?: url)?|domain")
-        if (s.isNotEmpty() && !s.startsWith("http", true)) s = if (Regex("^[\\w.-]+(:\\d+)?$").matches(s)) "http://$s" else ""
-        if (s.isEmpty()) s = urls.firstOrNull { !Regex("\\.(m3u8?|xml|gz)(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(it) }.orEmpty()
-        if (getPhp != null) runCatching {
-            val uri = android.net.Uri.parse(getPhp)
-            u = u.ifEmpty { uri.getQueryParameter("username").orEmpty() }; p = p.ifEmpty { uri.getQueryParameter("password").orEmpty() }
-            s = "${uri.scheme}://${uri.authority}"
-        }
-        pick(t, "max(?:imum)? connections?|connections?|screens?").takeIf { Regex("^\\d{1,2}$").matches(it) }?.let { conns = it }
-        when {
-            macFound.isNotEmpty() && s.isNotEmpty() -> { type = ProviderType.Stalker; portal = s; mac = macFound.uppercase() }
-            u.isNotEmpty() && p.isNotEmpty() && s.isNotEmpty() -> { type = ProviderType.Xtream; server = s.trimEnd('/'); user = u; pass = p }
-            else -> urls.firstOrNull { Regex("\\.m3u8?(\\?|$)|m3u|playlist", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.let { type = ProviderType.M3u; m3u = it }
-        }
-        urls.firstOrNull { Regex("\\.xml(\\.gz)?(\\?|$)|epg", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.let { epg = it }
+        val f = lumos.iptv.ProviderForm.read(t)
+        ProviderType.entries.firstOrNull { it.key == f["type"] }?.let { type = it }
+        f["server"]?.let { server = it }; f["username"]?.let { user = it }; f["password"]?.let { pass = it }
+        f["playlist"]?.let { m3u = it }; f["guide"]?.let { epg = it }
+        f["portal"]?.let { portal = it }; f["mac"]?.let { mac = it }; f["connections"]?.let { conns = it }
     }
-
-    val ready = when (type) {
-        ProviderType.Xtream -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank()
-        ProviderType.M3u -> m3u.isNotBlank()
-        ProviderType.Stalker -> portal.isNotBlank() && mac.isNotBlank()
-    }
+    val fields = mapOf("type" to type.key, "name" to name, "server" to server, "username" to user, "password" to pass,
+        "playlist" to m3u, "guide" to epg, "portal" to portal, "mac" to mac, "connections" to conns)
+    val ready = lumos.iptv.ProviderForm.ready(fields)
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState()).padding(horizontal = layout.gutter)) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onDone != null) Box(Modifier.clickable { onDone() }.padding(end = 12.dp, top = 8.dp, bottom = 8.dp)) { Icon(Icons.Filled.ArrowBack, "Back", tint = Dx.Text) }
-            Text("Add your TV provider", color = Dx.Text, style = MaterialTheme.typography.headlineMedium)
+            Box(Modifier.clickable { onDone() }.padding(end = 12.dp, top = 8.dp, bottom = 8.dp)) { Icon(Icons.Filled.ArrowBack, "Back", tint = Dx.Text) }
+            Text("Add a Provider", color = Dx.Text, style = MaterialTheme.typography.headlineMedium)
         }
-        Text("Paste the login message your IPTV provider sent and Lumen fills the rest in.", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+        Text("Paste the login message your IPTV provider sent and Lumen fills the rest in. It's added to your account, so your TV and other devices get it too.",
+            color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
         Field("Paste the message here", paste, ::read, multiline = true)
         Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { ProviderType.entries.forEach { LiveChip(it.label, type == it, { type = it }) } }
         Field("Name (optional)", name, { name = it })
@@ -211,18 +202,19 @@ internal fun AddProvider(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp,
         }
         Field("Screens it allows at once", conns, { conns = it.filter(Char::isDigit).take(2) }, type = KeyboardType.Number)
         error?.let { Text(it, color = Dx.Problem, modifier = Modifier.padding(bottom = 8.dp)) }
-        LiveButton(if (saving) "Adding…" else "Add provider", Modifier.fillMaxWidth(), primary = ready && !saving, onClick = {
+        LiveButton(if (saving) "Adding…" else "Add Provider", Modifier.fillMaxWidth(), primary = ready && !saving, onClick = {
             if (!ready || saving) return@LiveButton
-            saving = true; error = null
-            val id = UUID.randomUUID().toString()
-            val label = name.ifBlank { when (type) { ProviderType.Xtream -> server.removePrefix("http://").removePrefix("https://").substringBefore('/').substringBefore(':'); ProviderType.M3u -> "Playlist"; ProviderType.Stalker -> "Portal" } }
-            val n = conns.toIntOrNull()?.coerceIn(1, 20) ?: 1
-            val source: IptvSource = when (type) {
-                ProviderType.Xtream -> IptvSource.Xtream(id = id, name = label, maxConnections = n, serverUrl = server.trim().trimEnd('/'), username = user.trim(), password = pass)
-                ProviderType.M3u -> IptvSource.M3u(id = id, name = label, maxConnections = n, epgUrl = epg.trim().ifEmpty { null }, url = m3u.trim())
-                ProviderType.Stalker -> IptvSource.Stalker(id = id, name = label, maxConnections = n, portalUrl = portal.trim(), macAddress = mac.trim())
+            when (val made = lumos.iptv.ProviderForm.build(fields)) {
+                is lumos.iptv.ProviderForm.Result.Problem -> error = made.message
+                is lumos.iptv.ProviderForm.Result.Made -> {
+                    saving = true; error = null
+                    scope.launch {
+                        val failed = runCatching { store.addSource(made.source) }.exceptionOrNull()
+                        saving = false
+                        if (failed != null) error = "Couldn't add it: ${failed.message}" else onDone()
+                    }
+                }
             }
-            scope.launch { runCatching { store.addSource(source) }.onFailure { error = "Couldn't add it: ${it.message}" }; saving = false; onDone?.invoke() }
         })
         Spacer(Modifier.height(bottomSpace + 24.dp))
     }
