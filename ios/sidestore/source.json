@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.10.0",
+          "buildVersion": "200",
+          "date": "2026-12-09T22:15:22Z",
+          "localizedDescription": "Add, switch off and remove Live TV providers on iPhone and iPad (they're shared with your TV). Mark Up to Here now ticks every earlier episode and season. Watching syncs with your other devices as often as the TV does.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.10.0/Lumen.ipa",
+          "size": 26360104,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.9.0",
           "buildVersion": "197",
           "date": "2026-12-09T11:55:27Z",
@@ -105,11 +114,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.9.0",
-      "versionDate": "2026-12-09T11:55:27Z",
-      "versionDescription": "Sync addons across devices, fix iOS and Android addon install, and queue uncached TorBox downloads (3-slot limit + ready notifications)",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.9.0/Lumen.ipa",
-      "size": 26274007
+      "version": "3.10.0",
+      "versionDate": "2026-12-09T22:15:22Z",
+      "versionDescription": "Add, switch off and remove Live TV providers on iPhone and iPad (they're shared with your TV). Mark Up to Here now ticks every earlier episode and season. Watching syncs with your other devices as often as the TV does.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.10.0/Lumen.ipa",
+      "size": 26360104
     }
   ],
   "news": []
