@@ -186,4 +186,53 @@ class PickTest {
         assertEquals("Encore", picked.edition)
         assertEquals(2160, picked.res)
     }
+
+    @Test fun pendingStreamWithUrlIsNotReady() {
+        val uncached = s(
+            source = "[TB] StremThru",
+            name = "4K HDR",
+            title = "Dune.2160p.HDR.BluRay",
+            url = "https://stremthru.example/playback/abcdef0123456789abcdef0123456789abcdef01/0",
+        )
+        val cached = s(
+            source = "[TB+] StremThru",
+            name = "1080p WEB",
+            title = "Dune.1080p.WEB-DL",
+            url = "https://stremthru.example/playback/1111111111111111111111111111111111111111/0",
+        )
+        val (lumos, list) = lumosWith(listOf(uncached, cached))
+        val uncachedPair = list.first { it.first.source == "[TB] StremThru" }
+        assertTrue(uncachedPair.second.pending)
+        assertEquals(false, lumos.phone.ready(uncachedPair.first, uncachedPair.second))
+
+        val payload = json.parseToJsonElement(lumos.phone.streams()).obj()!!
+        val items = payload["items"].arr().map { it.obj()!! }
+        val uncachedOption = items.first { it.str("addon") == "[TB] StremThru" }
+        assertEquals(false, uncachedOption.bool("instant"))
+        assertEquals(true, uncachedOption.bool("pending"))
+
+        // Cached 1080p ranks above uncached 4K and is picked
+        val pick = lumos.phone.pick(list)!!
+        assertEquals("[TB+] StremThru", list[pick.index].first.source)
+    }
+
+    @Test fun extractInfoHashFromFieldAndUrl() {
+        val lumos = Lumos("https://sync.test")
+        val hashUpper = "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
+        val hashLower = hashUpper.lowercase()
+
+        val direct = s("P2P", "1080p", url = null, hash = hashUpper)
+        assertEquals(hashLower, lumos.phone.extractInfoHash(direct))
+
+        val stremThru = s(
+            "[TB] StremThru",
+            "1080p",
+            url = "https://stremthru.example/stremio/torz/playback/token/$hashUpper/0/movie.mkv",
+            hash = null,
+        )
+        assertEquals(hashLower, lumos.phone.extractInfoHash(stremThru))
+
+        val noHash = s("Web", "1080p", url = "https://cdn.example/video/12345.mp4", hash = null)
+        assertNull(lumos.phone.extractInfoHash(noHash))
+    }
 }

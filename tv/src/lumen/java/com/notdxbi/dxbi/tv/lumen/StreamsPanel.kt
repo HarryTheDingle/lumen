@@ -58,7 +58,15 @@ private enum class Sort(val label: String) { Best("Best quality"), Seeds("Most s
  * The filters change with each press of OK, as there's no menu to open on a remote.
  */
 @Composable
-fun StreamsPanel(title: Title, choices: StreamChoices?, heading: String, subheading: String?, onPlay: (StreamOption) -> Unit, onDismiss: () -> Unit) {
+fun StreamsPanel(
+    title: Title,
+    choices: StreamChoices?,
+    heading: String,
+    subheading: String?,
+    onPlay: (StreamOption) -> Unit,
+    onDownload: ((StreamOption) -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     var sort by remember { mutableStateOf(Sort.Best) }
     var quality by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<String?>(null) }
@@ -142,11 +150,15 @@ fun StreamsPanel(title: Title, choices: StreamChoices?, heading: String, subhead
                         }
                     }
                     items(shown, key = { "s${it.index}" }) { s ->
+                        val uncached = !s.instant && (s.pending || s.torrent)
                         StreamRow(
                             s,
                             picked = s.index == choices?.pick,
+                            downloadable = uncached && onDownload != null,
                             modifier = if (best == null && s == shown.first()) Modifier.focusRequester(first) else Modifier,
-                        ) { onPlay(s) }
+                        ) {
+                            if (uncached && onDownload != null) onDownload(s) else onPlay(s)
+                        }
                     }
                     item(key = "status") { Status(choices, all.isEmpty(), shown.isEmpty()) }
                     if (choices != null && choices.settled && all.isEmpty()) {
@@ -207,7 +219,7 @@ private fun Best(best: StreamOption, sameAsLastTime: Boolean, modifier: Modifier
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StreamRow(s: StreamOption, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun StreamRow(s: StreamOption, picked: Boolean, downloadable: Boolean = false, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Dx.RPanel)
     Surface(
         onClick = onClick,
@@ -264,6 +276,7 @@ private fun StreamRow(s: StreamOption, picked: Boolean, modifier: Modifier, onCl
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), fontSize = 12.sp, color = Dx.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             s.claimNote?.let { Text(it, fontSize = 12.sp, color = Dx.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             if (s.lesser) Text("Upscaled, high frame rate or 3D: may not look as good as it says", fontSize = 12.sp, color = Dx.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (downloadable) Text("Download to TorBox · Press OK to queue", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dx.Amber, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

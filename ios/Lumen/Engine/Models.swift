@@ -352,6 +352,29 @@ struct StreamGroup: Identifiable {
     var id: String { title }
 }
 
+/** An uncached torrent queued on TorBox to download into the cache */
+struct TorBoxDownload: Hashable {
+    var torrentId: Int
+    var title: String
+    var type: String
+    var id: String
+    var videoId: String
+    var progress: Double
+    var state: String
+    var ready: Bool
+
+    init(_ o: JSON) {
+        torrentId = o.int("torrentId")
+        title = o.string("title")
+        type = o.string("type")
+        id = o.string("id")
+        videoId = o.string("videoId")
+        progress = o.double("progress")
+        state = o.string("state")
+        ready = o.bool("ready")
+    }
+}
+
 struct StreamChoices {
     var justPlay: Bool
     var settled: Bool

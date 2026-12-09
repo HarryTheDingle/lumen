@@ -82,6 +82,9 @@ final class Stremio {
 
     /** A short message over the screens (the page's toasts, errors) */
     var message: String?
+    /** Uncached torrents queued on TorBox (polled every 20s until ready or dismissed) */
+    var torBoxDownloads: [TorBoxDownload] = []
+    @ObservationIgnored private var torBoxPollTask: Task<Void, Never>?
     /** What the player is showing (the page's play payload), while it's open */
     var playback: Playback?
 
@@ -659,6 +662,55 @@ final class Stremio {
         }
     }
 
+    // MARK: - TorBox uncached downloads
+
+    func queueTorBoxDownload(_ option: StreamOption, title: String) async -> (status: String, message: String) {
+        let res = await page.queueDownload(index: option.index, title: title)
+        let status = res.string("status")
+        let message: String
+        switch status {
+        case "queued":
+            message = "Downloading to TorBox…"
+            let items = await page.pollDownloads().map(TorBoxDownload.init)
+            torBoxDownloads = items
+            startTorBoxPolling()
+        case "already_cached":
+            message = res.text("message") ?? "Already cached on TorBox"
+            let torrentId = res.int("torrentId")
+            if torrentId > 0 { page.dismissDownload(torrentId: torrentId) }
+        case "slots_full":
+            let active = res.int("active", res.int("limit", 3))
+            let limit = res.int("limit", 3)
+            message = "TorBox slots full (\(active)/\(limit)). Try again when a download finishes."
+        default:
+            message = res.text("message") ?? "Couldn't start TorBox download."
+        }
+        return (status, message)
+    }
+
+    func dismissTorBoxDownload(_ torrentId: Int) {
+        page.dismissDownload(torrentId: torrentId)
+        torBoxDownloads.removeAll { $0.torrentId == torrentId }
+        if !page.hasActiveDownloads {
+            torBoxPollTask?.cancel()
+            torBoxPollTask = nil
+        }
+    }
+
+    private func startTorBoxPolling() {
+        guard torBoxPollTask == nil else { return }
+        torBoxPollTask = Task { [weak self] in
+            defer { self?.torBoxPollTask = nil }
+            while let self, !Task.isCancelled, self.page.hasActiveDownloads {
+                try? await Task.sleep(for: .seconds(20))
+                if Task.isCancelled || !self.page.hasActiveDownloads { break }
+                let items = await self.page.pollDownloads().map(TorBoxDownload.init)
+                self.torBoxDownloads = items
+                if !items.isEmpty && items.allSatisfy(\.ready) { break }
+            }
+        }
+    }
+
     // MARK: - Downloading episodes
 
     /** Episodes being downloaded one after another (each one's streams are found first): how far it's got, else nil */
@@ -1081,6 +1133,7 @@ final class Stremio {
         continueWatching = []; rows = []; allRows = []; billboard = []; myList = []; forYou = nil; picks = []; airing = []
         taste = nil; tasteRows = []; tuning = false; tuningPending = false; described = [:]
         library = []; inLibrary = []; watchedIds = []; marksKnown = false; viewers = []; viewer = nil; details = nil
+        torBoxPollTask?.cancel(); torBoxPollTask = nil; torBoxDownloads = []
         profileChosen = false
         for key in ["state.ctx", "state.board", "state.continue_watching_preview", "x.billboard", "x.myList", "x.forYou", "x.picks", "x.airing", "x.layout", "x.viewers", "x.viewer", "x.described"] {
             cache.removeObject(forKey: key)
@@ -1226,6 +1279,8 @@ final class Stremio {
 
     /** Search for this (a name tapped on a title's page): the Search tab opens with it */
     var pendingSearch: String?
+    /** Open this title on the active tab's stack (e.g. from the TorBox ready banner) */
+    var pendingTitle: TitleRef?
 
     func searchFor(_ text: String) { pendingSearch = text }
 

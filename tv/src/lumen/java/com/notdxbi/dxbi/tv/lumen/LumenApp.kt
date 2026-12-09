@@ -364,9 +364,78 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         TasteSetup(taste, viewerNow?.name) { done -> taste.finish(done) }
     }
 
+    // TorBox uncached download ready banner, shown over everything until played or dismissed
+    TorBoxReadyBanner(stremio, launcher)
+
     // over everything while a title's starting
     if (launcher.title != null) LoadingScreen(launcher)
     }
+    }
+}
+
+@Composable
+private fun TorBoxReadyBanner(stremio: Stremio, launcher: Launcher) {
+    val downloads by stremio.torBoxDownloads.collectAsState()
+    val ready = downloads.firstOrNull { it.ready } ?: return
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(ready.torrentId) {
+        delay(80)
+        runCatching { playFocus.requestFocus() }
+    }
+
+    fun dismiss() = stremio.dismissTorBoxDownload(ready.torrentId)
+    fun playReady() {
+        dismiss()
+        if (ready.id.isBlank()) return
+        val type = ready.type.ifBlank { "movie" }
+        val item = Title(id = ready.id, type = type, name = ready.title.ifBlank { ready.id })
+        stremio.open(type, ready.id, ready.videoId, again = true)
+        launcher.play(item, ready.videoId)
+    }
+
+    PageWindow(onBack = { dismiss() }, fadeIn = true, clock = false) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Dx.Gutter, bottom = Dx.Gutter)
+                    .width(380.dp)
+                    .background(Dx.Raised.copy(alpha = 0.96f), RoundedCornerShape(Dx.RPanel))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(Dx.RPanel))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "TorBox download finished",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4ADE80),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${ready.title.ifBlank { "Download" }} is ready to watch",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill(
+                        text = "Play",
+                        selected = true,
+                        onClick = { playReady() },
+                        modifier = Modifier.focusRequester(playFocus),
+                    )
+                    Pill(
+                        text = "Dismiss",
+                        selected = false,
+                        onClick = { dismiss() },
+                    )
+                }
+            }
+        }
     }
 }
 

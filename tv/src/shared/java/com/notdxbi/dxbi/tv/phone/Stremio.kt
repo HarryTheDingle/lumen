@@ -426,6 +426,59 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     }
 
     // ---------------------------------------------------------------------------------------------
+    // TorBox uncached downloads
+
+    private val _torBoxDownloads = MutableStateFlow<List<TorBoxDownload>>(emptyList())
+    val torBoxDownloads: StateFlow<List<TorBoxDownload>> = _torBoxDownloads
+    private var torBoxPollJob: Job? = null
+
+    suspend fun queueTorBoxDownload(option: StreamOption, title: String): String {
+        val res = engine.queueTorBoxDownload(option.index, title)
+        val status = res.optString("status")
+        val torrentId = res.optInt("torrentId", 0)
+        return when (status) {
+            "queued" -> {
+                _torBoxDownloads.value = engine.pollTorBoxDownloads()
+                ensureTorBoxPolling()
+                "Downloading to TorBox…"
+            }
+            "already_cached" -> {
+                if (torrentId > 0) engine.dismissTorBoxDownload(torrentId)
+                _torBoxDownloads.value = _torBoxDownloads.value.filterNot { it.torrentId == torrentId }
+                "Already cached on TorBox — playing now"
+            }
+            "slots_full" -> {
+                val active = res.optInt("active", 3)
+                val limit = res.optInt("limit", 3)
+                "TorBox download slots full ($active/$limit). Try again when a download finishes."
+            }
+            else -> res.optString("message").ifBlank { "Couldn't queue download on TorBox" }
+        }
+    }
+
+    fun dismissTorBoxDownload(torrentId: Int) {
+        engine.dismissTorBoxDownload(torrentId)
+        _torBoxDownloads.value = _torBoxDownloads.value.filterNot { it.torrentId == torrentId }
+        if (!engine.hasActiveTorBoxDownloads()) {
+            torBoxPollJob?.cancel()
+            torBoxPollJob = null
+        }
+    }
+
+    private fun ensureTorBoxPolling() {
+        if (torBoxPollJob?.isActive == true) return
+        torBoxPollJob = scope.launch {
+            while (engine.hasActiveTorBoxDownloads()) {
+                delay(20_000L)
+                if (!engine.hasActiveTorBoxDownloads()) break
+                val list = engine.pollTorBoxDownloads()
+                _torBoxDownloads.value = list
+                if (list.none { !it.ready }) break
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Search
 
     fun search(query: String) = scope.launch {

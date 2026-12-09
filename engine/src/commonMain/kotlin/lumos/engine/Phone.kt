@@ -479,7 +479,162 @@ class Phone(private val lumos: Lumos) {
 
     private class Ranked(val pair: Pair<Stream, Described>, val rank: Double, val size: Double)
 
-    private fun ready(s: Stream, d: Described) = s.url != null || d.instant || s.cached == true
+    internal fun ready(s: Stream, d: Described) = !d.pending && (s.url != null || d.instant || s.cached == true)
+
+    internal fun extractInfoHash(s: Stream): String? {
+        s.infoHash?.trim()?.takeIf { it.isNotBlank() }?.let { return it.lowercase() }
+        val url = s.url ?: return null
+        return INFO_HASH.find(url)?.groupValues?.get(1)?.lowercase()
+    }
+
+    private data class QueuedDownload(
+        val torrentId: Int,
+        val hash: String,
+        val title: String,
+        val videoId: String?,
+        val type: String,
+        val id: String,
+        val season: Int?,
+        val episode: Int?,
+        val progress: Double = 0.0,
+        val state: String = "downloading",
+        val ready: Boolean = false,
+    )
+
+    private var downloads = listOf<QueuedDownload>()
+
+    @Throws(Exception::class)
+    suspend fun queueDownload(index: Int, title: String = ""): String {
+        val (s, _) = shown.getOrNull(index) ?: return buildJsonObject {
+            put("status", "error")
+            put("limit", MAX_DOWNLOAD_SLOTS)
+            put("message", "Stream not found")
+        }.toString()
+        val hash = extractInfoHash(s) ?: return buildJsonObject {
+            put("status", "error")
+            put("limit", MAX_DOWNLOAD_SLOTS)
+            put("message", "No torrent hash available")
+        }.toString()
+        val torBox = lumos.engine.torBox ?: return buildJsonObject {
+            put("status", "error")
+            put("limit", MAX_DOWNLOAD_SLOTS)
+            put("message", "TorBox is not configured")
+        }.toString()
+
+        val video = streamsVideo
+        val parts = video?.split(":").orEmpty()
+        val episode = if (parts.size >= 3) parts.last().toIntOrNull() else null
+        val season = if (parts.size >= 3 && video?.startsWith("kitsu:") != true) parts[parts.size - 2].toIntOrNull() else null
+
+        return when (val result = torBox.queueUncached(hash, maxSlots = MAX_DOWNLOAD_SLOTS)) {
+            is TorBox.QueueResult.Queued -> {
+                val jobTitle = title.ifBlank { openMeta?.preview?.name ?: result.name }
+                lock.withLock {
+                    downloads = downloads.filterNot { it.torrentId == result.torrentId } + QueuedDownload(
+                        torrentId = result.torrentId,
+                        hash = hash,
+                        title = jobTitle,
+                        videoId = video,
+                        type = openType,
+                        id = openId,
+                        season = season,
+                        episode = episode,
+                    )
+                }
+                buildJsonObject {
+                    put("status", "queued")
+                    put("torrentId", result.torrentId)
+                    put("limit", MAX_DOWNLOAD_SLOTS)
+                }.toString()
+            }
+            is TorBox.QueueResult.AlreadyCached -> {
+                val jobTitle = title.ifBlank { openMeta?.preview?.name ?: result.name }
+                lock.withLock {
+                    downloads = downloads.filterNot { it.torrentId == result.torrentId } + QueuedDownload(
+                        torrentId = result.torrentId,
+                        hash = hash,
+                        title = jobTitle,
+                        videoId = video,
+                        type = openType,
+                        id = openId,
+                        season = season,
+                        episode = episode,
+                        progress = 1.0,
+                        state = "cached",
+                        ready = true,
+                    )
+                }
+                buildJsonObject {
+                    put("status", "already_cached")
+                    put("torrentId", result.torrentId)
+                    put("limit", MAX_DOWNLOAD_SLOTS)
+                }.toString()
+            }
+            is TorBox.QueueResult.SlotsFull -> buildJsonObject {
+                put("status", "slots_full")
+                put("active", result.active)
+                put("limit", result.limit)
+                put("message", "All ${result.limit} download slots are in use")
+            }.toString()
+            is TorBox.QueueResult.Failed -> buildJsonObject {
+                put("status", "error")
+                put("limit", MAX_DOWNLOAD_SLOTS)
+                put("message", result.reason)
+            }.toString()
+        }
+    }
+
+    @Throws(Exception::class)
+    suspend fun pollDownloads(): String {
+        val torBox = lumos.engine.torBox ?: return """{"items":[]}"""
+        val current = lock.withLock { downloads }
+        if (current.isEmpty()) return """{"items":[]}"""
+
+        val updates = mutableMapOf<Int, TorBox.DownloadStatus>()
+        for (job in current) {
+            if (!job.ready) {
+                runCatching { torBox.downloadStatus(job.torrentId) }.getOrNull()?.let { updates[job.torrentId] = it }
+            }
+        }
+
+        val snapshot = lock.withLock {
+            if (updates.isNotEmpty()) {
+                downloads = downloads.map { job ->
+                    val st = updates[job.torrentId]
+                    if (st != null) job.copy(
+                        progress = if (st.ready) 1.0 else st.progress,
+                        state = st.state,
+                        ready = st.ready,
+                    ) else job
+                }
+            }
+            downloads
+        }
+
+        return buildJsonObject {
+            putJsonArray("items") {
+                for (job in snapshot) {
+                    add(buildJsonObject {
+                        put("torrentId", job.torrentId)
+                        put("hash", job.hash)
+                        put("title", job.title)
+                        put("type", job.type)
+                        put("id", job.id)
+                        job.videoId?.let { put("videoId", it) }
+                        put("progress", job.progress)
+                        put("state", job.state)
+                        put("ready", job.ready)
+                    })
+                }
+            }
+        }.toString()
+    }
+
+    fun dismissDownload(torrentId: Int) {
+        downloads = downloads.filterNot { it.torrentId == torrentId }
+    }
+
+    fun hasActiveDownloads(): Boolean = downloads.isNotEmpty()
 
     private fun memory(s: Stream, d: Described) = listOf(s.source, d.res.toString(), s.bingeGroup ?: "").joinToString("|")
 
@@ -562,8 +717,10 @@ class Phone(private val lumos: Lumos) {
         val HOURS = Regex("""(\d+)\s*h""")
         val MINS = Regex("""(\d+)\s*m""")
         val DIGITS = Regex("""\d+""")
+        val INFO_HASH = Regex("""(?i)(?:^|[^0-9a-f])([0-9a-f]{40})(?:[^0-9a-f]|$)""")
         const val WARM_MS = 5 * 60_000L
         const val WARM_CAP = 24
+        const val MAX_DOWNLOAD_SLOTS = 3
     }
 
     internal data class Pick(val index: Int, val how: String, val lowered: Triple<Int, Int, String>?)

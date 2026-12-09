@@ -77,11 +77,22 @@ final class Page: NSObject {
 
     var addons: [String] {
         get { UserDefaults.standard.stringArray(forKey: "addons") ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: "addons"); configure() }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "addons")
+            core.setSyncedAddons(urls: newValue, now: Self.now)
+            save()
+            configure()
+            Task { await self.syncNow() }
+        }
     }
     var torBoxKey: String {
         get { Keychain.get("torbox") ?? "" }
         set { Keychain.set("torbox", newValue); configure() }
+    }
+
+    private func applySyncedAddons(_ urls: [String]) {
+        UserDefaults.standard.set(urls, forKey: "addons")
+        configure()
     }
 
     func configure() {
@@ -106,8 +117,40 @@ final class Page: NSObject {
             _ = try? await core.pullFromStremio(now: Self.now, key: key)
         }
         _ = try? await core.syncNow()
+        let remote = core.syncedAddons()
+        if !remote.isEmpty && remote != addons {
+            applySyncedAddons(remote)
+            tellInstalledAddons()
+        } else if remote.isEmpty && !addons.isEmpty {
+            core.setSyncedAddons(urls: addons, now: Self.now)
+            _ = try? await core.syncNow()
+        }
         save()
         tell("continue_watching_preview", parse(core.phone.continueWatching()))
+    }
+
+    // MARK: - TorBox uncached downloads
+
+    func queueDownload(index: Int, title: String) async -> JSON {
+        guard let raw = try? await core.phone.queueDownload(index: Int32(index), title: title),
+              let parsed = parse(raw) else {
+            return ["status": "error", "message": "Couldn't start TorBox download."]
+        }
+        return parsed
+    }
+
+    func pollDownloads() async -> [JSON] {
+        guard let raw = try? await core.phone.pollDownloads(),
+              let parsed = parse(raw) else { return [] }
+        return parsed.objects("items")
+    }
+
+    func dismissDownload(torrentId: Int) {
+        core.phone.dismissDownload(torrentId: Int32(torrentId))
+    }
+
+    var hasActiveDownloads: Bool {
+        core.phone.hasActiveDownloads()
     }
 
     func save() {
@@ -218,6 +261,12 @@ final class Page: NSObject {
             for (k, v) in args.object("changes") ?? [:] { kept[k] = v }
             UserDefaults.standard.set(kept, forKey: "profileSettings")
             tell("ctx", ctx)
+        case "addonFromUrl":
+            try installAddon(url: args.string("url"))
+        case "addonInstall":
+            try installAddon(url: args.string("transportUrl"))
+        case "addonUninstall":
+            uninstallAddon(url: args.string("transportUrl"))
         case "signOut": signOut()
         case "dispatch":
             // (a catalog's next page; the Library has no pages here)
@@ -256,7 +305,7 @@ final class Page: NSObject {
         case "library":
             tell("library", ["items": myListTitles()])
         case "installed_addons":
-            tell("installed_addons", ["items": addons.map { ["transportUrl": $0, "id": $0, "name": URL(string: $0)?.host() ?? $0, "installed": true] as JSON }])
+            tellInstalledAddons()
         case "discover":
             if let request = a.object("request") { await loadDiscover(request, skip: 0, previous: []) }
         default: break
@@ -603,6 +652,60 @@ final class Page: NSObject {
     }
 
     // MARK: -
+
+    private func normalizeAddonUrl(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("stremio://") {
+            return "https://" + String(trimmed.dropFirst("stremio://".count))
+        }
+        return trimmed
+    }
+
+    private func installAddon(url raw: String) throws {
+        let normalized = normalizeAddonUrl(raw)
+        let lower = normalized.lowercased()
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://"),
+              let parsed = URL(string: normalized), let host = parsed.host(), !host.isEmpty else {
+            throw Failure(message: "Enter a valid addon manifest link.")
+        }
+        if !addons.contains(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+            addons = addons + [normalized]
+        }
+        tellInstalledAddons()
+    }
+
+    private func uninstallAddon(url raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = normalizeAddonUrl(trimmed)
+        let updated = addons.filter {
+            $0.caseInsensitiveCompare(trimmed) != .orderedSame &&
+            $0.caseInsensitiveCompare(normalized) != .orderedSame
+        }
+        if updated != addons {
+            addons = updated
+        }
+        tellInstalledAddons()
+    }
+
+    private func addonDisplayName(_ url: String) -> String {
+        guard let parsed = URL(string: url), let host = parsed.host(), !host.isEmpty else { return url }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    private func tellInstalledAddons() {
+        let items: [JSON] = addons.map { url in
+            [
+                "transportUrl": url,
+                "id": url,
+                "name": addonDisplayName(url),
+                "description": url,
+                "installed": true,
+                "protected": false,
+                "isProtected": false,
+            ] as JSON
+        }
+        tell("installed_addons", ["items": items])
+    }
 
     private func myListTitles() -> [JSON] {
         (parse(core.phone.myList())?.objects("items") ?? [])

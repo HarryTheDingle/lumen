@@ -105,7 +105,17 @@ class Engine(context: Context) {
 
     var addons: List<String>
         get() = prefs.getString("addons", null)?.let { s -> JSONArray(s).let { a -> (0 until a.length()).map { a.optString(it) } } }.orEmpty()
-        set(v) { prefs.edit().putString("addons", JSONArray(v).toString()).apply(); scope.launch { configure(); refreshAll() } }
+        set(v) {
+            prefs.edit().putString("addons", JSONArray(v).toString()).apply()
+            scope.launch {
+                core.setSyncedAddons(v, now())
+                configure()
+                checkAddons()
+                tellInstalledAddons(v)
+                syncNow()
+                refreshAll()
+            }
+        }
 
     var torBoxKey: String
         get() = prefs.getString("torbox", "").orEmpty()
@@ -202,10 +212,14 @@ class Engine(context: Context) {
         val got = core.importStremio(key)
         prefs.edit().putString("stremio", key).apply()
         val new = got.addons.filter { it !in addons && !it.contains("v3-cinemeta") }
-        prefs.edit().putString("addons", JSONArray(addons + new).toString()).apply()
+        val merged = addons + new
+        prefs.edit().putString("addons", JSONArray(merged).toString()).apply()
+        core.setSyncedAddons(merged, now())
         configure()
         save()
         checkAddons()
+        tellInstalledAddons(merged)
+        syncNow()
         refreshAll()
         got.titles to new.size
     }
@@ -241,10 +255,27 @@ class Engine(context: Context) {
             if (pulled.getOrNull() == true) android.util.Log.i("lumos-sync", "Stremio's history brought in")
         } ?: android.util.Log.i("lumos-sync", "Stremio isn't kept in step on this TV")
         runCatching { core.syncNow() }.exceptionOrNull()?.let { e -> android.util.Log.w("lumos-sync", "sync failed: ${e.javaClass.simpleName}") }
+        val remote = core.syncedAddons()
+        val local = addons
+        if (remote.isNotEmpty() && remote != local) {
+            prefs.edit().putString("addons", JSONArray(remote).toString()).apply()
+            configure()
+            checkAddons()
+            tellInstalledAddons(remote)
+        } else if (remote.isEmpty() && local.isNotEmpty()) {
+            core.setSyncedAddons(local, now())
+            if (core.signedIn) runCatching { core.syncNow() }
+        }
         save()
         tell("viewers", obj(core.phone.viewers()))
         tell("continue_watching_preview", obj(core.phone.continueWatching()))
         picksAnswer()
+    }
+
+    private fun tellInstalledAddons(list: List<String>) {
+        tell("installed_addons", JSONObject().put("items", JSONArray(list.map {
+            JSONObject().put("transportUrl", it).put("id", it).put("name", android.net.Uri.parse(it).host ?: it).put("installed", true)
+        })))
     }
 
     /** A title's watched mark or My List change to Stremio too, while it's kept in step (in the background) */
@@ -521,9 +552,7 @@ class Engine(context: Context) {
                 scope.launch { runCatching { core.phone.search(query) }.getOrNull()?.let { tell("search", obj(it)) } }
             }
             "library" -> tell("library", JSONObject().put("items", myListTitles()))
-            "installed_addons" -> tell("installed_addons", JSONObject().put("items", JSONArray(addons.map {
-                JSONObject().put("transportUrl", it).put("id", it).put("name", android.net.Uri.parse(it).host ?: it).put("installed", true)
-            })))
+            "installed_addons" -> tellInstalledAddons(addons)
         }
         return null
     }
@@ -943,6 +972,26 @@ class Engine(context: Context) {
     ): String? = withContext(Dispatchers.IO) {
         core.iptvPresence(action, sourceId, channelName)
     }
+
+    // ---- TorBox uncached downloads ----
+
+    suspend fun queueTorBoxDownload(index: Int, title: String = ""): JSONObject = withContext(Dispatchers.IO) {
+        runCatching { JSONObject(core.phone.queueDownload(index, title)) }.getOrElse { e ->
+            JSONObject().put("status", "error").put("message", e.message ?: "Failed to queue download")
+        }
+    }
+
+    suspend fun pollTorBoxDownloads(): List<TorBoxDownload> = withContext(Dispatchers.IO) {
+        runCatching {
+            JSONObject(core.phone.pollDownloads()).optJSONArray("items").objects().map(TorBoxDownload::from)
+        }.getOrDefault(emptyList())
+    }
+
+    fun dismissTorBoxDownload(torrentId: Int) {
+        core.phone.dismissDownload(torrentId)
+    }
+
+    fun hasActiveTorBoxDownloads(): Boolean = core.phone.hasActiveDownloads()
 
     companion object {
         const val SYNC = "https://lumos-sync.hedigital.workers.dev"

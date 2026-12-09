@@ -65,10 +65,11 @@ fun StreamsModal(
     onDismiss: () -> Unit,
     tapTarget: Phone.Target = Phone.Target.Player,
     free: Title? = null,
+    onDownload: ((StreamOption) -> Unit)? = null,
     onPlay: (StreamOption, Phone.Target) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = Color(0xFF111111)) {
-        StreamsSheet(choices, heading, subheading, tapTarget, free, onPlay)
+        StreamsSheet(choices, heading, subheading, tapTarget, free, onDownload, onPlay)
     }
 }
 
@@ -84,6 +85,7 @@ fun StreamsSheet(
     subheading: String?,
     tapTarget: Phone.Target = Phone.Target.Player,
     free: Title? = null,
+    onDownload: ((StreamOption) -> Unit)? = null,
     onPlay: (StreamOption, Phone.Target) -> Unit,
 ) {
     var sort by rememberSaveable { mutableStateOf(Sort.Best) }
@@ -144,7 +146,7 @@ fun StreamsSheet(
                 if (all.any { it.instant } && all.any { !it.instant }) item { Chip("Instant Only", instantOnly) { instantOnly = !instantOnly } }
             }
         }
-        items(shown, key = { it.index }) { s -> StreamRow(s, picked = s.index == choices?.let { PlayerCaps.pick(it) }?.index, tapTarget = tapTarget, onPlay = onPlay) }
+        items(shown, key = { it.index }) { s -> StreamRow(s, picked = s.index == choices?.let { PlayerCaps.pick(it) }?.index, tapTarget = tapTarget, onDownload = onDownload, onPlay = onPlay) }
         item(key = "status") {
             when {
                 searching -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -185,13 +187,21 @@ private fun <T> Menu(label: String, options: List<Pair<T, String>>, onPick: (T) 
 }
 
 @Composable
-private fun StreamRow(s: StreamOption, picked: Boolean, tapTarget: Phone.Target, onPlay: (StreamOption, Phone.Target) -> Unit) {
+private fun StreamRow(
+    s: StreamOption,
+    picked: Boolean,
+    tapTarget: Phone.Target,
+    onDownload: ((StreamOption) -> Unit)? = null,
+    onPlay: (StreamOption, Phone.Target) -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
+    val uncached = !s.instant && (s.pending || s.torrent)
+    val downloadable = uncached && onDownload != null
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Dx.Raised.copy(alpha = 0.7f))
             .then(if (picked) Modifier.border(1.5.dp, Color.White, shape) else Modifier)
-            .clickable { onPlay(s, tapTarget) }.padding(14.dp),
+            .clickable { if (downloadable) onDownload!!(s) else onPlay(s, tapTarget) }.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -212,6 +222,7 @@ private fun StreamRow(s: StreamOption, picked: Boolean, tapTarget: Phone.Target,
             Box {
                 Icon(Icons.Filled.MoreVert, contentDescription = "More ways to play", tint = Dx.Muted, modifier = Modifier.size(24.dp).clip(CircleShape).clickable { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (downloadable) DropdownMenuItem(text = { Text("Download to TorBox") }, onClick = { menu = false; onDownload!!(s) })
                     DropdownMenuItem(text = { Text("Play") }, onClick = { menu = false; onPlay(s, Phone.Target.Player) })
                     DropdownMenuItem(text = { Text("Play with External Player") }, onClick = { menu = false; onPlay(s, Phone.Target.External) })
                     // (a torrent plays from the phone itself: a TV can't reach it, and it isn't a file to save)
@@ -239,6 +250,7 @@ private fun StreamRow(s: StreamOption, picked: Boolean, tapTarget: Phone.Target,
         s.claimNote?.let { Text(it, color = Dx.Faint, style = MaterialTheme.typography.bodySmall) }
         PlayerCaps.problem(s)?.let { Text(it, color = Dx.Problem, style = MaterialTheme.typography.bodySmall) }
         if (s.lesser) Text("Upscaled, high frame rate or 3D: may not look as good as it says", color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
+        if (downloadable) Text("Download to TorBox · Tap to queue", color = Color(0xFFFFD60A), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

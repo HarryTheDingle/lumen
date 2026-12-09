@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -486,7 +487,23 @@ fun TitlePage(
         }
     }
 
-    if (streamsOpen) StreamsModal(current(), title.name, episodeLine(d), { streamsOpen = false }, free = title) { o, t -> play(o, t) }
+    if (streamsOpen) StreamsModal(
+        choices = current(),
+        heading = title.name,
+        subheading = episodeLine(d),
+        onDismiss = { streamsOpen = false },
+        free = title,
+        onDownload = { option ->
+            scope.launch {
+                val label = episodeLine(d)?.let { "${title.name} · $it" } ?: title.name
+                val msg = stremio.queueTorBoxDownload(option, label)
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                if (msg.startsWith("Already cached")) {
+                    play(option)
+                }
+            }
+        },
+    ) { o, t -> play(o, t) }
     if (sizesOpen) DownloadSizeSheet(
         current(), title.name, episodeLine(d),
         onPick = { sizesOpen = false; play(it, Phone.Target.Download) },

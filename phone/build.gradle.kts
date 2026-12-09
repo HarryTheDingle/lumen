@@ -50,8 +50,8 @@ android {
             // Lumen 2's phone app's id: Lumen 3 is its update. The version follows the TV's (tv/build.gradle.kts), as the
             // two go out on the same GitHub release and Lumen 2 checks the release's version against its own
             applicationId = "com.harrythedingle.lumen"
-            versionName = "3.8.0"
-            versionCode = 30800
+            versionName = "3.9.0"
+            versionCode = 30900
         }
         create("lumenphone") { dimension = "device" }
     }

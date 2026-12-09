@@ -36,6 +36,48 @@ class SyncTest {
         assertTrue(l.continueWatching().none { it.id == "tt21906238" })
     }
 
+    @Test fun syncedAddonsRoundTripAndRestore() {
+        val l = Lumos("http://localhost")
+        assertEquals(emptyList(), l.syncedAddons())
+
+        l.setSyncedAddons(
+            listOf(
+                "  https://addon-a.example/manifest.json  ",
+                "",
+                "https://addon-b.example/manifest.json",
+                "https://addon-a.example/manifest.json",
+            ),
+            now = 1000L,
+        )
+        assertEquals(
+            listOf("https://addon-a.example/manifest.json", "https://addon-b.example/manifest.json"),
+            l.syncedAddons(),
+        )
+
+        val restored = Lumos("http://localhost")
+        restored.restore(l.state())
+        assertEquals(
+            listOf("https://addon-a.example/manifest.json", "https://addon-b.example/manifest.json"),
+            restored.syncedAddons(),
+        )
+
+        // Legacy object entries with "url"
+        val legacy = Lumos("http://localhost")
+        legacy.values["addons"] = Entry(
+            "addons",
+            2000L,
+            kotlinx.serialization.json.buildJsonArray {
+                add(buildJsonObject { put("url", "  https://legacy.example/manifest.json ") })
+                add(kotlinx.serialization.json.JsonPrimitive("https://plain.example/manifest.json"))
+                add(kotlinx.serialization.json.JsonNull)
+            },
+        )
+        assertEquals(
+            listOf("https://legacy.example/manifest.json", "https://plain.example/manifest.json"),
+            legacy.syncedAddons(),
+        )
+    }
+
     /** Against the real Worker on this computer (node sync/serve.mjs). Run with -Dsync=http://localhost:8787 */
     @Test fun signsInATvAndSyncs() {
         val server = System.getProperty("sync")?.takeIf { it.startsWith("http") } ?: return

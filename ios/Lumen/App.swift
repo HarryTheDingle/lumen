@@ -130,20 +130,38 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: stremio.launch != nil)
         .overlay(alignment: .top) {
-            if let message = stremio.message {
-                Text(message)
-                    .font(.subheadline.weight(.medium))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
+            VStack(spacing: 8) {
+                if let ready = stremio.torBoxDownloads.first(where: \.ready) {
+                    TorBoxReadyBanner(download: ready, onOpen: {
+                        stremio.dismissTorBoxDownload(ready.torrentId)
+                        if !ready.id.isEmpty {
+                            stremio.pendingTitle = TitleRef(
+                                type: ready.type.isEmpty ? "movie" : ready.type,
+                                id: ready.id,
+                                name: ready.title
+                            )
+                        }
+                    }, onDismiss: {
+                        stremio.dismissTorBoxDownload(ready.torrentId)
+                    })
                     .transition(.move(edge: .top).combined(with: .opacity))
-                    .onTapGesture { stremio.message = nil }
+                }
+                if let message = stremio.message {
+                    Text(message)
+                        .font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .glassEffect(.regular, in: .capsule)
+                        .padding(.horizontal, 24)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .onTapGesture { stremio.message = nil }
+                }
             }
+            .padding(.top, 8)
         }
         .animation(.spring(duration: 0.35), value: stremio.message)
+        .animation(.spring(duration: 0.35), value: stremio.torBoxDownloads.first(where: \.ready)?.torrentId)
         // A new release: offered once when the app opens or comes back (every few hours at most)
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
@@ -161,25 +179,62 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
-                Stack { HomeView() }
+                Stack(active: tab == .home) { HomeView() }
             }
             Tab("Discover", systemImage: "square.grid.2x2.fill", value: AppTab.discover) {
-                Stack { DiscoverView() }
+                Stack(active: tab == .discover) { DiscoverView() }
             }
             Tab("TV", systemImage: "tv.fill", value: AppTab.tv) {
-                Stack { TVView() }
+                Stack(active: tab == .tv) { TVView() }
             }
             Tab("Library", systemImage: "rectangle.stack.fill", value: AppTab.library) {
-                Stack { LibraryView() }
+                Stack(active: tab == .library) { LibraryView() }
             }
             Tab(value: AppTab.search, role: .search) {
-                Stack { SearchView() }
+                Stack(active: tab == .search) { SearchView() }
             }
         }
         // A sidebar on iPad (it folds into a tab bar at the top), the tab bar on a phone
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .onChange(of: stremio.pendingSearch) { _, q in if q != nil { tab = .search } }
+    }
+}
+
+private struct TorBoxReadyBanner: View {
+    var download: TorBoxDownload
+    var onOpen: () -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(.green)
+            Text("\(download.title) is ready to watch")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Open", action: onOpen)
+                .font(.subheadline.weight(.bold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .foregroundStyle(.black)
+                .background(.white, in: .capsule)
+                .buttonStyle(.plain)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .padding(.horizontal, 16)
     }
 }
 
@@ -197,11 +252,14 @@ extension EnvironmentValues {
 
 /** A tab's navigation, with every screen it can open */
 struct Stack<Content: View>: View {
+    var active: Bool = false
     @ViewBuilder var content: Content
+    @Environment(Stremio.self) private var stremio
+    @State private var path = NavigationPath()
     @Namespace private var zoom
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationDestination(for: Route.self) { route in
                     Group {
@@ -230,6 +288,11 @@ struct Stack<Content: View>: View {
                 }
         }
         .environment(\.zoom, zoom)
+        .onChange(of: stremio.pendingTitle) { _, ref in
+            guard active, let ref else { return }
+            stremio.pendingTitle = nil
+            path.append(Route.title(ref))
+        }
     }
 }
 

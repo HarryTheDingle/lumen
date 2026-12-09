@@ -488,7 +488,20 @@ class Lumos(syncServer: String) {
     /** Saves the current viewer's IPTV preferences JSON and marks it dirty for sync. */
     fun setIptvPrefsJson(jsonText: String, now: Long) = setValue("iptvPrefs:$viewer", jsonText, now)
 
-    private fun put(k: String, v: JsonObject, now: Long) { values[k] = Entry(k, now, v); dirty += k }
+    fun syncedAddons(): List<String> = values["addons"]?.v.arr().mapNotNull { el ->
+        when (el) {
+            is JsonPrimitive -> el.takeIf { it.isString || it.content != "null" }?.content
+            is JsonObject -> el.str("url")
+            else -> null
+        }?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun setSyncedAddons(urls: List<String>, now: Long) {
+        val clean = urls.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        put("addons", JsonArray(clean.map(::JsonPrimitive)), now)
+    }
+
+    private fun put(k: String, v: kotlinx.serialization.json.JsonElement, now: Long) { values[k] = Entry(k, now, v); dirty += k }
     private fun titles(k: String): Map<String, kotlinx.serialization.json.JsonElement> = values[k]?.v?.obj() ?: emptyMap()
     private fun progress() = titles("progress:$viewer")
 

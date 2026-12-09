@@ -468,3 +468,29 @@ data class HomeLayout(val order: List<String>, val hidden: Set<String>, val name
         return visible.sortedBy { place[it.key] ?: (order.size + it.index) }
     }
 }
+
+data class TorBoxDownload(
+    val torrentId: Int,
+    val hash: String,
+    val title: String,
+    val type: String,
+    val id: String,
+    val videoId: String?,
+    val progress: Double,
+    val state: String,
+    val ready: Boolean,
+) {
+    companion object {
+        fun from(o: JSONObject) = TorBoxDownload(
+            torrentId = o.optInt("torrentId"),
+            hash = o.optString("hash"),
+            title = o.optString("title"),
+            type = o.optString("type", "movie"),
+            id = o.optString("id"),
+            videoId = o.text("videoId"),
+            progress = o.optDouble("progress", 0.0),
+            state = o.optString("state"),
+            ready = o.optBoolean("ready"),
+        )
+    }
+}

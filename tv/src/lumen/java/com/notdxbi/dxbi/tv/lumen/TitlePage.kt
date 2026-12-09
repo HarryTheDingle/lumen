@@ -737,6 +737,16 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                 heading = title.name,
                 subheading = notice?.second ?: d?.let(::episodeLine),
                 onPlay = { play(it) },
+                onDownload = { option ->
+                    scope.launch {
+                        val label = d?.let(::episodeLine)?.let { "${title.name} · $it" } ?: title.name
+                        val msg = stremio.queueTorBoxDownload(option, label)
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        if (msg.startsWith("Already cached")) {
+                            play(option)
+                        }
+                    }
+                },
                 onDismiss = { streamsOpen = false },
             )
         }

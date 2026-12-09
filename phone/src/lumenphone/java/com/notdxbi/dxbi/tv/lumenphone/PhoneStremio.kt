@@ -71,9 +71,21 @@ object PhoneAppContext {
 // Addons from the catalog (Lumen 2: Stremio's community list): batch 2
 val Stremio.remoteAddons: StateFlow<JSONObject?> get() = PhoneSide.noRemoteAddons
 fun Stremio.loadRemoteAddons(@Suppress("UNUSED_PARAMETER") catalog: String) = Unit
-suspend fun Stremio.install(@Suppress("UNUSED_PARAMETER") addon: Addon): String? = "Adding addons comes in a later update."
+suspend fun Stremio.install(addon: Addon): String? = installFromLink(addon.transportUrl)
 suspend fun Stremio.uninstall(addon: Addon): String? { engine.removeAddon(addon.transportUrl); return null }
-suspend fun Stremio.installFromLink(@Suppress("UNUSED_PARAMETER") url: String): String? = "Adding addons comes in a later update."
+suspend fun Stremio.installFromLink(url: String): String? {
+    val clean = url.trim().let { if (it.startsWith("stremio://")) "https://" + it.removePrefix("stremio://") else it }
+    if (!clean.startsWith("http://") && !clean.startsWith("https://")) return "Enter a valid addon manifest URL."
+    val normalized = if (clean.substringBefore('?').endsWith("/manifest.json") || '?' in clean) clean else "${clean.trimEnd('/')}/manifest.json"
+    if (normalized in engine.addons) return "That addon is already installed."
+    val manifest = PhoneExtras.get(normalized) as? JSONObject
+        ?: return "Couldn't load addon manifest from that link."
+    if (manifest.optString("id").isBlank() || manifest.optString("name").isBlank()) {
+        return "That link isn't a valid Stremio addon manifest."
+    }
+    engine.addons = engine.addons + normalized
+    return null
+}
 
 // Discover: Stremio's catalog browser, answered here as the iPhone's Page.swift does (PhoneExtras.discover)
 private object DiscoverSide {

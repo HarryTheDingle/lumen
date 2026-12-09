@@ -10,10 +10,16 @@ struct StreamsSheet: View {
     var heading: String
     var subheading: String?
     var onPlay: (StreamOption, Stremio.Target) -> Void
+    /** Called when tapping an uncached stream to queue it on TorBox */
+    var onDownload: ((StreamOption) -> Void)? = nil
     /** What tapping a stream does (Download's list: download it) */
     var tapTarget: Stremio.Target = .player
     /** The film or show (no streams: the free UK apps that have it) */
     var title: TitleRef?
+
+    private func isUncached(_ s: StreamOption) -> Bool {
+        !s.instant && (s.pending || s.torrent)
+    }
 
     private enum Sort: String, CaseIterable {
         case best = "Best Quality", seeds = "Most Seeds", largest = "Largest First", smallest = "Smallest First", addon = "Addon Order"
@@ -78,7 +84,10 @@ struct StreamsSheet: View {
     }
 
     private func pick(_ best: StreamOption) -> some View {
-        Button { onPlay(best, tapTarget) } label: {
+        Button {
+            if tapTarget == .player, isUncached(best), let onDownload { onDownload(best) }
+            else { onPlay(best, tapTarget) }
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: tapTarget == .download ? "arrow.down.circle.fill" : "play.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 2) {
@@ -158,7 +167,11 @@ struct StreamsSheet: View {
     }
 
     private func row(_ s: StreamOption, picked: Bool) -> some View {
-        Button { onPlay(s, tapTarget) } label: {
+        let uncached = isUncached(s)
+        return Button {
+            if tapTarget == .player, uncached, let onDownload { onDownload(s) }
+            else { onPlay(s, tapTarget) }
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Badge(text: s.quality, filled: true)
@@ -185,6 +198,11 @@ struct StreamsSheet: View {
                 let facts = [s.sizeText, s.mbpsText, s.seeds >= 0 ? "\(s.seeds) seeds" : nil, s.langs.filter { !$0.hasPrefix("Not listed") }.joined(separator: ", ").ifEmpty("-"), s.addon != s.provider ? s.addon : nil]
                     .compactMap { $0 }.filter { !$0.isEmpty && $0 != "-" }
                 if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.footnote).foregroundStyle(Dx.muted).lineLimit(2) }
+                if uncached, onDownload != nil, tapTarget == .player {
+                    Label("NOT CACHED · Tap to download", systemImage: "arrow.down.circle")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.yellow.opacity(0.9))
+                }
                 if s.claimed > s.res { Text("Named \(StreamOption.qualityName(s.claimed)), played at \(s.quality)").font(.caption).foregroundStyle(Dx.faint) }
                 if s.lesser { Text("Upscaled, high frame rate or 3D: may not look as good as it says").font(.caption).foregroundStyle(Dx.faint) }
             }
@@ -195,6 +213,9 @@ struct StreamsSheet: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            if uncached, let onDownload {
+                Button { onDownload(s) } label: { Label("Download to TorBox", systemImage: "icloud.and.arrow.down") }
+            }
             Button { onPlay(s, .player) } label: { Label("Play", systemImage: "play.fill") }
             Button { onPlay(s, .otherApp) } label: { Label("Play with External Player", systemImage: "arrow.up.forward.app") }
             Button { onPlay(s, .download) } label: { Label("Download", systemImage: "arrow.down.circle") }

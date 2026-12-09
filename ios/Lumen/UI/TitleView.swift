@@ -428,9 +428,27 @@ struct TitleView: View {
     private var streamsSheet: some View {
         StreamsSheet(choices: current, heading: title.name, subheading: episodeLine, onPlay: { option, target in
             play(option, in: target)
+        }, onDownload: { option in
+            queueTorBoxDownload(option)
         }, title: ref)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func queueTorBoxDownload(_ option: StreamOption) {
+        let label = [title.name, episodeLine].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        streamsOpen = false
+        Task {
+            let result = await stremio.queueTorBoxDownload(option, title: label.isEmpty ? title.name : label)
+            switch result.status {
+            case "queued":
+                stremio.show("Downloading to TorBox…")
+            case "already_cached":
+                play(option)
+            default:
+                stremio.show(result.message)
+            }
+        }
     }
 
     /** Download: the same list, a tap downloads */

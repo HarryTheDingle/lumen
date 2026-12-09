@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.9.0",
+          "buildVersion": "197",
+          "date": "2026-12-09T11:55:27Z",
+          "localizedDescription": "Sync addons across devices, fix iOS and Android addon install, and queue uncached TorBox downloads (3-slot limit + ready notifications)",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.9.0/Lumen.ipa",
+          "size": 26274007,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.8.0",
           "buildVersion": "196",
           "date": "2026-12-08T15:20:55Z",
@@ -96,11 +105,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.8.0",
-      "versionDate": "2026-12-08T15:20:55Z",
-      "versionDescription": "Play only when there's something to play, dates for films not out yet, Watch on free UK apps, subtitle style and size",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.8.0/Lumen.ipa",
-      "size": 26211269
+      "version": "3.9.0",
+      "versionDate": "2026-12-09T11:55:27Z",
+      "versionDescription": "Sync addons across devices, fix iOS and Android addon install, and queue uncached TorBox downloads (3-slot limit + ready notifications)",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.9.0/Lumen.ipa",
+      "size": 26274007
     }
   ],
   "news": []

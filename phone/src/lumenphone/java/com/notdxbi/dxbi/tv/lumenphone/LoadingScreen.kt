@@ -429,6 +429,8 @@ fun LoadingContent(title: Title, episode: String?, step: Launcher.Step, modifier
 @Composable
 fun MobileDataAsk(stremio: Stremio, launcher: Launcher) {
     val ask = launcher.asking ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var choices by remember(ask) { mutableStateOf<StreamChoices?>(null) }
     LaunchedEffect(ask) {
         val now = stremio.details.value
@@ -440,7 +442,24 @@ fun MobileDataAsk(stremio: Stremio, launcher: Launcher) {
             delay(800)
         }
     }
-    StreamsModal(choices, ask.title.name, "You're on mobile data: choose a stream", { launcher.asking = null }, free = ask.title) { option, target ->
+    StreamsModal(
+        choices = choices,
+        heading = ask.title.name,
+        subheading = "You're on mobile data: choose a stream",
+        onDismiss = { launcher.asking = null },
+        free = ask.title,
+        onDownload = { option ->
+            scope.launch {
+                val label = episodeLabel(ask.videoId)?.let { "${ask.title.name} · $it" } ?: ask.title.name
+                val msg = stremio.queueTorBoxDownload(option, label)
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                if (msg.startsWith("Already cached")) {
+                    launcher.asking = null
+                    launcher.play(ask.title, option, null, Phone.Target.Player)
+                }
+            }
+        },
+    ) { option, target ->
         launcher.asking = null
         launcher.play(ask.title, option, null, target)
     }

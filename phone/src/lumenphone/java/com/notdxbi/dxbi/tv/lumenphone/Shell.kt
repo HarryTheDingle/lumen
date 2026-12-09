@@ -31,7 +31,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.style.TextOverflow
+import com.notdxbi.dxbi.tv.phone.Title
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
@@ -139,10 +144,83 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                     if (barShown) TabBar(nav.tab, haze, Modifier.align(Alignment.BottomCenter)) { nav.select(it) }
                 }
             }
+            // TorBox uncached download ready banner, shown until played or dismissed
+            TorBoxReadyBanner(stremio, launcher, bottomBar)
             // Play's loading screen, over everything until the player is up
             LoadingScreen(launcher)
             com.notdxbi.dxbi.tv.lumenphone.live.LiveOverlays(stremio, launcher)
             MobileDataAsk(stremio, launcher)
+        }
+    }
+}
+
+@Composable
+private fun TorBoxReadyBanner(stremio: Stremio, launcher: Launcher, bottomBar: Boolean) {
+    val downloads by stremio.torBoxDownloads.collectAsState()
+    val ready = downloads.firstOrNull { it.ready } ?: return
+
+    fun dismiss() = stremio.dismissTorBoxDownload(ready.torrentId)
+    fun playReady() {
+        dismiss()
+        if (ready.id.isBlank()) return
+        val type = ready.type.ifBlank { "movie" }
+        val item = Title(id = ready.id, type = type, name = ready.title.ifBlank { ready.id })
+        stremio.open(type, ready.id, ready.videoId, again = true)
+        launcher.play(item, ready.videoId)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(bottom = if (bottomBar) BarHeight + BarGap else 0.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xF21C1C1E))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                "TorBox download finished",
+                color = Dx.Good,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${ready.title.ifBlank { "Download" }} is ready to watch",
+                color = Dx.Text,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Play",
+                    color = Dx.OnSelected,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Dx.Selected)
+                        .clickable { playReady() }
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+                Text(
+                    "Dismiss",
+                    color = Dx.Text,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable { dismiss() }
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
