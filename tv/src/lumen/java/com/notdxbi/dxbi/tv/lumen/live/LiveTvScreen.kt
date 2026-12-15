@@ -101,6 +101,7 @@ fun LiveTvScreen(engine: Engine, nav: Nav) {
     val mainGuideRows by store.mainGuideRows.collectAsState()
     val prefs by store.prefs.collectAsState()
     val sources by store.sources.collectAsState()
+    val restored by store.restored.collectAsState()
     val pairing by store.setupPairing.collectAsState()
     val enrichments by store.enrichments.collectAsState()
     val epgVersion by store.epgVersion.collectAsState()
@@ -309,9 +310,9 @@ fun LiveTvScreen(engine: Engine, nav: Nav) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (activeSection) {
                     LiveSection.TV_GUIDE -> {
-                        if (mainGuideRows.isEmpty() && (!settled || uiState.loading)) {
+                        if (mainGuideRows.isEmpty() && (!settled || uiState.loading || !restored)) {
                             LiveLoading(message = "Finding your channels…")
-                        } else if (sources.isEmpty() && channels.isEmpty() && mainGuideRows.isEmpty() && !uiState.loading) {
+                        } else if (restored && sources.isEmpty() && channels.isEmpty() && mainGuideRows.isEmpty() && !uiState.loading) {
                             EmptyLiveTvSetup(
                                 pairing = pairing,
                                 contentFocusRequester = contentRequester,

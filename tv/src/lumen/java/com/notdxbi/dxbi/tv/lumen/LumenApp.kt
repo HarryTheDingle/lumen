@@ -161,6 +161,9 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         if (stremio.engine.core.signedIn && liveStore.sportsFixtures.value.isEmpty()) {
             liveStore.loadSportsFixtures()
         }
+        // (the saved channels and guide read back from disk now, off the main thread, not when Live TV is first opened:
+        // that took a second and more on a Mi Box, behind "Finding your channels…")
+        if (stremio.engine.core.signedIn) liveStore.ensureLoaded()
     }
     val account by stremio.account.collectAsState()
     val nav = remember { Nav() }

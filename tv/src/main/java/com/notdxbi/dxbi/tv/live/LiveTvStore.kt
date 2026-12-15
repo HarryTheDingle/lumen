@@ -229,6 +229,10 @@ class LiveTvStore(
     private val _epgVersion = MutableStateFlow(0L)
     val epgVersion: StateFlow<Long> = _epgVersion.asStateFlow()
 
+    /** The saved channels and guide are back from disk, and the providers read: "no channels" means none, not "not yet" */
+    private val _restored = MutableStateFlow(false)
+    val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
     /** Restores warm disk caches immediately if needed and triggers background refresh when empty or stale. */
     fun ensureLoaded() {
         scope.launch {
@@ -255,6 +259,7 @@ class LiveTvStore(
             } else if (_channels.value.isNotEmpty() || hasGuideChannels) {
                 scheduleEpgDerivedRebuild()
             }
+            _restored.value = true
 
             val now = System.currentTimeMillis()
             val stale = _uiState.value.lastLoadedAtMs == 0L || (now - _uiState.value.lastLoadedAtMs) >= STALE_AFTER_MS
