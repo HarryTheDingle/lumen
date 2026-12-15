@@ -42,7 +42,57 @@ object Labels {
     /** tt → its label ("" for none), as known so far: cards read it, and show it when it comes */
     val known = mutableStateMapOf<String, String>()
 
-    fun start(sync: Sync) { this.sync = sync }
+    private var file: java.io.File? = null
+    /** When each label in [known] was learnt, for the copy kept on disk */
+    private val learnt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var saving = false
+
+    /**
+     * The labels learnt in the last 12 hours are read back from disk here, before Home is drawn: they were only in memory,
+     * so every start began with none, and Home's billboard put a title first, then moved Fjord ahead of it a moment
+     * later, when its "New Movie" label came (the picture flashed by). Read on the spot: a few kilobytes
+     */
+    fun start(sync: Sync, dir: java.io.File) {
+        this.sync = sync
+        if (file != null) return
+        val f = java.io.File(dir, "labels.json").also { file = it }
+        val root = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return
+        val now = System.currentTimeMillis()
+        val back = HashMap<String, String>()
+        for (tt in root.keys()) {
+            val e = root.optJSONObject(tt) ?: continue
+            val at = e.optLong("at", 0L)
+            if (now - at !in 0 until KEEP_MS) continue
+            back[tt] = e.optString("v", "")
+            learnt[tt] = at
+            // (and not asked again until it's 12 hours old, as before)
+            asked[tt] = at
+        }
+        known.putAll(back)
+    }
+
+    private fun learn(got: Map<String, String>) {
+        val now = System.currentTimeMillis()
+        got.keys.forEach { learnt[it] = now }
+        known.putAll(got)
+        if (saving) return
+        saving = true
+        // (written a little after, once for the batch of rows that came together)
+        scope.launch {
+            delay(2000)
+            saving = false
+            val f = file ?: return@launch
+            val snapshot = kotlinx.coroutines.withContext(Dispatchers.Main) { known.toMap() }
+            val cutoff = System.currentTimeMillis() - KEEP_MS
+            val root = JSONObject()
+            snapshot.forEach { (tt, v) -> val at = learnt[tt] ?: return@forEach; if (at > cutoff) root.put(tt, JSONObject().put("v", v).put("at", at)) }
+            runCatching {
+                val tmp = java.io.File(f.path + ".tmp")
+                tmp.writeText(root.toString())
+                if (!tmp.renameTo(f)) { f.writeText(root.toString()); tmp.delete() }
+            }
+        }
+    }
 
     /**
      * A film's TMDB dates as the server keeps them ({kind, cinema, digital, physical} as "2026-11-18"), the same ones its
@@ -51,7 +101,7 @@ object Labels {
     suspend fun facts(tt: String): JSONObject? {
         val s = sync?.takeIf { it.session != null } ?: return null
         val answer = runCatching { JSONObject(s.labels(listOf(tt), facts = true)) }.getOrNull() ?: return null
-        answer.optJSONObject("labels")?.let { l -> if (l.has(tt)) kotlinx.coroutines.withContext(Dispatchers.Main) { known[tt] = if (l.isNull(tt)) "" else l.optString(tt) } }
+        answer.optJSONObject("labels")?.let { l -> if (l.has(tt)) kotlinx.coroutines.withContext(Dispatchers.Main) { learn(mapOf(tt to if (l.isNull(tt)) "" else l.optString(tt))) } }
         return answer.optJSONObject("facts")?.optJSONObject(tt)
     }
 
@@ -85,7 +135,7 @@ object Labels {
             if (answer == null) { ids.forEach { asked.remove(it) }; continue }
             val labels = answer.optJSONObject("labels") ?: JSONObject()
             val got = labels.keys().asSequence().associateWith { if (labels.isNull(it)) "" else labels.optString(it) }
-            kotlinx.coroutines.withContext(Dispatchers.Main) { known.putAll(got) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { learn(got) }
             val pending = answer.optJSONArray("pending")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
             if (pending.isNotEmpty()) { lock.withLock { queue.addAll(pending) }; delay(1500) }
         }

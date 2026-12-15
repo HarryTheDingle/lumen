@@ -92,7 +92,7 @@ fun LumenApp(engine: Engine) {
     remember {
         Tmdb.init(context.applicationContext.cacheDir)
         CheckedArt.start(context.applicationContext, engine.core.sync)
-        Labels.start(engine.core.sync)
+        Labels.start(engine.core.sync, context.applicationContext.cacheDir)
     }
     LaunchedEffect(Unit) { Tmdb.warmOriginCache() }
     coil3.compose.setSingletonImageLoaderFactory { ctx ->
