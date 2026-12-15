@@ -211,7 +211,11 @@ fun Art(asked: String?, modifier: Modifier = Modifier, contentScale: ContentScal
  * flashed underneath.
  */
 @Composable
-fun TitleLogo(title: Title, maxHeight: Dp, maxWidth: Dp, textSize: TextUnit, modifier: Modifier = Modifier, centred: Boolean = false) {
+fun TitleLogo(
+    title: Title, maxHeight: Dp, maxWidth: Dp, textSize: TextUnit, modifier: Modifier = Modifier, centred: Boolean = false,
+    /** Once the logo's there to be seen: its picture loaded, or the name drawn in its place */
+    onReady: (() -> Unit)? = null,
+) {
     val wantSharp = maxHeight >= 90.dp && title.id.startsWith("tt")
     val sharper by androidx.compose.runtime.produceState<String?>(null, title.id, wantSharp) {
         value = if (wantSharp) Tmdb.logo(title.id) ?: "" else ""
@@ -227,6 +231,7 @@ fun TitleLogo(title: Title, maxHeight: Dp, maxWidth: Dp, textSize: TextUnit, mod
     val align = if (centred) Alignment.Center else Alignment.CenterStart
     val waiting = wantSharp && sharper == null
     val noLogo = !waiting && (logoUrl == null || failed)
+    if (onReady != null) androidx.compose.runtime.LaunchedEffect(shown, noLogo) { if (shown || noLogo) onReady() }
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     val targetW = with(density) { (maxWidth * 1.5f).roundToPx().coerceAtLeast(512) }

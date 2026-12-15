@@ -105,8 +105,10 @@ fun TitleInfo(
     facts: TitleFacts? = null,
     /** A page's words come in staged, top to bottom, once this is true (null: all there at once, as Home's billboard) */
     enter: Boolean? = null,
-    /** The buttons' own turn, later than the words if what Play needs isn't known yet */
+    /** The buttons' own turn (the same as the words' now: they come in last, in step) */
     enterButtons: Boolean? = enter,
+    /** The logo's picture is in (a page waits for it, so the logo is the first thing in) */
+    onLogo: (() -> Unit)? = null,
     buttons: @Composable RowScope.() -> Unit,
 ) {
     var full by remember { mutableStateOf(false) }
@@ -116,7 +118,7 @@ fun TitleInfo(
                 tag, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                 modifier = Modifier.rises(enter, 0).glass(RoundedCornerShape(Dx.RCard)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            TitleLogo(t, maxHeight = 110.dp, maxWidth = 380.dp, textSize = 40.sp, modifier = Modifier.rises(enter, 0).padding(bottom = 4.dp))
+            TitleLogo(t, maxHeight = 110.dp, maxWidth = 380.dp, textSize = 40.sp, modifier = Modifier.rises(enter, 0).padding(bottom = 4.dp), onReady = onLogo)
             if (detailed) {
                 val cacheLoaded = Tmdb.originCacheLoaded
                 var network by remember(t.id, t.imdb, t.type) { mutableStateOf(Tmdb.cachedOriginNetwork(t)) }

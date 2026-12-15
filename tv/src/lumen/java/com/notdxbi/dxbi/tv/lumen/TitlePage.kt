@@ -141,10 +141,11 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     val d = mine ?: kept
     val title = d?.title ?: ref
     val ready = mine?.state == Load.Ready
-    // The page's words come in from the top down once what the page needs is there (or after 1.4 s whatever), so Play's spinner
-    // while the streams are found is never seen: the logo first, then the rest
+    // The page's words come in from the top down once what the page needs is there, its details and its logo's picture (or
+    // after 1.4 s whatever): the logo first, then the info, then the buttons, in even steps, never a gap in the middle
+    var logoIn by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(ready) { if (ready) revealed = true }
+    LaunchedEffect(ready, logoIn) { if (ready && logoIn) revealed = true }
     LaunchedEffect(Unit) { delay(1400); revealed = true }
 
     var choices by remember { mutableStateOf<StreamChoices?>(null) }
@@ -553,6 +554,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                             notice = nothingNotice ?: comingNotice ?: notice?.first,
                             facts = facts,
                             enter = revealed,
+                            onLogo = { logoIn = true },
                             available = available,
                             notOut = notOut,
                             looking = looking,
@@ -858,6 +860,7 @@ private fun Header(
     enter: Boolean? = null,
     /** The buttons' turn (once what Play needs is known) */
     enterButtons: Boolean? = enter,
+    onLogo: (() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         TitleInfo(
@@ -872,6 +875,7 @@ private fun Header(
             tag = tag,
             enter = enter,
             enterButtons = enterButtons,
+            onLogo = onLogo,
             buttonsModifier = Modifier
                 // (back up from the rows below always lands on Play, not whichever button is nearest the card it came from)
                 .focusProperties { this.enter = { playFocus } }
