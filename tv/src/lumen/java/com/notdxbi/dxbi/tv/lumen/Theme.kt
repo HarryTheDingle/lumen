@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -234,17 +235,9 @@ fun TitleLogo(
     if (onReady != null) androidx.compose.runtime.LaunchedEffect(shown, noLogo) { if (shown || noLogo) onReady() }
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val targetW = with(density) { (maxWidth * 1.5f).roundToPx().coerceAtLeast(512) }
-    val targetH = with(density) { (maxHeight * 1.5f).roundToPx().coerceAtLeast(160) }
-    val request = remember(logoUrl, targetW, targetH) {
-        logoUrl?.let {
-            ImageRequest.Builder(context)
-                .data(it)
-                .size(targetW, targetH)
-                .precision(coil3.size.Precision.INEXACT)
-                .build()
-        }
-    }
+    val targetW = with(density) { logoPx(maxWidth, 512) }
+    val targetH = with(density) { logoPx(maxHeight, 160) }
+    val request = remember(logoUrl, targetW, targetH) { logoUrl?.let { logoRequest(context, it, targetW, targetH) } }
     Box(
         modifier.fillMaxWidth().height(maxHeight),
         contentAlignment = if (centred) Alignment.Center else Alignment.CenterStart,
@@ -442,4 +435,37 @@ fun Picture(id: Int, modifier: Modifier = Modifier, contentScale: ContentScale =
     val context = androidx.compose.ui.platform.LocalContext.current
     val bitmap = remember(id) { Pictures.get(context, id) }
     androidx.compose.foundation.Image(androidx.compose.ui.graphics.painter.BitmapPainter(bitmap), contentDescription = null, contentScale = contentScale, modifier = modifier)
+}
+
+
+/** A logo's picture size: half as big again as drawn, so it's sharp (the page's and the warm-up's must match to share it) */
+fun androidx.compose.ui.unit.Density.logoPx(drawn: Dp, least: Int) = (drawn * 1.5f).roundToPx().coerceAtLeast(least)
+
+fun logoRequest(context: android.content.Context, url: String, w: Int, h: Int) =
+    ImageRequest.Builder(context).data(url).size(w, h).precision(coil3.size.Precision.INEXACT).build()
+
+/**
+ * What a title's page waits for, fetched while the remote rests on its card: its details (into the engine's ten-minute
+ * keep) and its sharp logo (looked up on TMDB, and its picture loaded at the page's size), so the page comes in at once
+ */
+object Warm {
+    var stremio: com.notdxbi.dxbi.tv.phone.Stremio? = null
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private val done = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun title(context: android.content.Context, title: Title) {
+        if (!done.add(title.id)) return
+        if (done.size > 200) done.clear()
+        stremio?.warmMeta(title.type, title.id)
+        val imdb = Tmdb.imdbIdFor(title) ?: return
+        val app = context.applicationContext
+        val d = androidx.compose.ui.unit.Density(app)
+        // (the title page's logo: 380 by 110 dp)
+        val w = with(d) { logoPx(380.dp, 512) }
+        val h = with(d) { logoPx(110.dp, 160) }
+        scope.launch {
+            val url = runCatching { Tmdb.logo(imdb) }.getOrNull() ?: return@launch
+            coil3.SingletonImageLoader.get(app).enqueue(logoRequest(app, url, w, h))
+        }
+    }
 }

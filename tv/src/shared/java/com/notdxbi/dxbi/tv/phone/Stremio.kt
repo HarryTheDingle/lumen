@@ -258,6 +258,11 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     private fun path(resource: String, type: String, id: String) =
         JSONObject().put("resource", resource).put("type", type).put("id", id).put("extra", JSONArray())
 
+    /** A title's details fetched ahead (the remote resting on its card), so its page opens without waiting for them */
+    fun warmMeta(type: String, id: String) {
+        scope.launch { ask("warmMeta", JSONObject().put("type", type).put("id", id)) }
+    }
+
     /** A title's details, and the streams for [videoId] (a film's streams are its own; a series' wait for an episode) */
     /** [again]: the addons asked afresh for streams, even for what's already open */
     fun open(type: String, id: String, videoId: String? = null, again: Boolean = false) {

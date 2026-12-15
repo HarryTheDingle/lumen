@@ -177,6 +177,11 @@ class Phone(private val lumos: Lumos) {
         while (warmed.size > WARM_CAP) warmed.keys.firstOrNull()?.let(warmed::remove)
     }
 
+    /** A title's details fetched ahead into the ten-minute keep (a card the remote rests on), leaving the open title as it is */
+    suspend fun warmMeta(type: String, id: String) {
+        runCatching { cachedMeta(type, id) }
+    }
+
     /** A title's details, kept ten minutes (opened again, or warmed ahead) */
     private suspend fun cachedMeta(type: String, id: String): Meta? {
         val now = lumos.clock()

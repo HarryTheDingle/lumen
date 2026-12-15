@@ -114,6 +114,7 @@ fun LumenApp(engine: Engine) {
     // (Stremio's state is read and turned into screens' data off the main thread, so moving never waits for it)
     val scope = rememberCoroutineScope { Dispatchers.Default }
     val stremio = remember { Stremio(context.applicationContext, engine, scope) }
+    Warm.stremio = stremio
     LumenTheme {
         val account by stremio.account.collectAsState()
         val ready by stremio.ready.collectAsState()

@@ -451,6 +451,12 @@ class Engine(context: Context) {
     private suspend fun answer(op: String, args: JSONObject): Any? {
         when (op) {
             "load" -> return load(args)
+            // (off the one-at-a-time queue: a fetch ahead mustn't hold up the title that's actually opened)
+            "warmMeta" -> {
+                val type = args.optString("type"); val id = args.optString("id")
+                if (id.isNotBlank()) scope.launch { core.phone.warmMeta(type, id) }
+                return null
+            }
             "get" -> return when (args.optString("field")) {
                 "continue_watching_preview" -> obj(core.phone.continueWatching())
                 "board" -> lastBoard

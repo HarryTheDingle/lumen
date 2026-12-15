@@ -164,6 +164,8 @@ fun PreviewPosterCard(title: Title, onClick: () -> Unit, rank: Int? = null, widt
     LaunchedEffect(focused) {
         if (!focused) return@LaunchedEffect
         delay(350)
+        // (and what the page waits for before it comes in: its details and its logo)
+        Warm.title(warmContext, title)
         billboardSize(freshUrl(title.backdrop))?.let {
             val dm = warmContext.resources.displayMetrics
             coil3.SingletonImageLoader.get(warmContext).enqueue(coil3.request.ImageRequest.Builder(warmContext).data(it).size(dm.widthPixels, dm.heightPixels).build())
