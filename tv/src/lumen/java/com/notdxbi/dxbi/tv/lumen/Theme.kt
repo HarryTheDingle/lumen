@@ -457,6 +457,15 @@ object Warm {
         if (!done.add(title.id)) return
         if (done.size > 200) done.clear()
         stremio?.warmMeta(title.type, title.id)
+        logo(context, title)
+    }
+
+    private val logos = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Its logo looked up and fetched, at the size TitleLogo asks for (a different size is a different picture to Coil's memory) */
+    fun logo(context: android.content.Context, title: Title) {
+        if (!logos.add(title.id)) return
+        if (logos.size > 300) logos.clear()
         val imdb = Tmdb.imdbIdFor(title) ?: return
         val app = context.applicationContext
         val d = androidx.compose.ui.unit.Density(app)

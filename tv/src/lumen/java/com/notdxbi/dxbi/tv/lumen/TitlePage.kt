@@ -860,7 +860,7 @@ private fun Header(
     enter: Boolean? = null,
     /** The buttons' turn (once what Play needs is known) */
     enterButtons: Boolean? = enter,
-    onLogo: (() -> Unit)? = null,
+    onLogo: ((Title) -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         TitleInfo(

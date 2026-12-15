@@ -272,6 +272,8 @@ object Tmdb {
      */
     suspend fun logo(imdb: String): String? {
         logos[imdb]?.let { return if (it === MISS) null else it as String }
+        if (!logosLoaded) withContext(Dispatchers.IO) { loadLogos() }
+        logos[imdb]?.let { return if (it === MISS) null else it as String }
         val (k, id) = find(imdb) ?: return null
         val r = get("/$k/$id/images", "&include_image_language=en,null") ?: return null
         val best = r.optJSONArray("logos").objects()
@@ -284,7 +286,55 @@ object Tmdb {
             .firstOrNull()
         val url = best?.str("file_path")?.let { "$IMAGES/original$it" }
         logos[imdb] = url ?: MISS
+        saveLogo(imdb, url.orEmpty())
         return url
+    }
+
+    // Where each title's logo is, kept on disk: it was asked of TMDB again (two calls) on every start, so Home's billboard
+    // and a title page waited seconds for a logo whose picture was already in the picture cache
+    private const val LOGO_CACHE_FILE = "tmdb_logos.json"
+    private const val LOGO_HIT_TTL_MS = 30L * 86_400_000L
+    private const val LOGO_MISS_TTL_MS = 1L * 86_400_000L
+    private const val LOGO_MAX_ENTRIES = 800
+    @Volatile private var logosLoaded = false
+    private val logoLock = Any()
+    private var logoRoot: JSONObject? = null
+
+    private fun loadLogos() {
+        if (logosLoaded) return
+        val dir = cacheDir ?: return
+        synchronized(logoLock) {
+            if (logosLoaded) return
+            val root = File(dir, LOGO_CACHE_FILE).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() } ?: JSONObject()
+            val now = System.currentTimeMillis()
+            for (k in root.keys().asSequence().toList()) {
+                val e = root.optJSONObject(k) ?: continue
+                val v = e.optString("v", "")
+                val ttl = if (v.isNotEmpty()) LOGO_HIT_TTL_MS else LOGO_MISS_TTL_MS
+                if (now - e.optLong("at", 0L) in 0 until ttl) logos.putIfAbsent(k, if (v.isEmpty()) MISS else v) else root.remove(k)
+            }
+            logoRoot = root
+            logosLoaded = true
+        }
+    }
+
+    private suspend fun saveLogo(imdb: String, url: String) {
+        val dir = cacheDir ?: return
+        withContext(Dispatchers.IO) {
+            synchronized(logoLock) {
+                runCatching {
+                    val root = logoRoot ?: JSONObject().also { logoRoot = it }
+                    root.put(imdb, JSONObject().put("v", url).put("at", System.currentTimeMillis()))
+                    if (root.length() > LOGO_MAX_ENTRIES) {
+                        root.keys().asSequence().toList()
+                            .sortedBy { root.optJSONObject(it)?.optLong("at", 0L) ?: 0L }
+                            .take(root.length() - (LOGO_MAX_ENTRIES - 100))
+                            .forEach { root.remove(it) }
+                    }
+                    writeFileAtomically(File(dir, LOGO_CACHE_FILE), root.toString())
+                }
+            }
+        }
     }
 
     /**

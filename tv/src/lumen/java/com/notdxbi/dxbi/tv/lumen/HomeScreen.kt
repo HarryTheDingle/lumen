@@ -723,10 +723,19 @@ private fun Billboard(
         for (step in listOf(1, -1, 2)) {
             val t = titles[((index + step) % titles.size + titles.size) % titles.size]
             billboardSize(freshUrl(t.backdrop))?.let { loader.enqueue(coil3.request.ImageRequest.Builder(artContext).data(it).size(dm.widthPixels, dm.heightPixels).build()) }
-            // (and its sharp logo, looked up and fetched now: it was looked up only once the title showed, so it came after its words)
-            if (t.id.startsWith("tt")) launch { Tmdb.logo(t.id)?.let { loader.enqueue(coil3.request.ImageRequest.Builder(artContext).data(it).build()) } }
         }
     }
+    // Every slide's logo looked up and fetched as soon as Home has them, at the size the billboard draws it (it was
+    // fetched whole for the next slides only, which wasn't the picture the logo then asked for: it came in after its words)
+    LaunchedEffect(titles) { titles.forEach { Warm.logo(artContext, it) } }
+    // The first slide's words wait for its logo (at most 2.5 s: on a cold start the Mi Box takes up to 2 s to draw a
+    // logo it already has on disk), and come up with it: the logo had come last, seconds in
+    val firstWords = remember { androidx.compose.animation.core.Animatable(0f) }
+    var logoIn by remember { mutableStateOf(false) }
+    val firstId = current.id
+    LaunchedEffect(Unit) { delay(2500); logoIn = true }
+    LaunchedEffect(logoIn) { if (logoIn) firstWords.animateTo(1f, tween(420, easing = Dx.Ease)) }
+    val firstRise = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
 
     Box(Modifier.fillMaxWidth().height(height)) {
         if (trailerOn) trailer?.let {
@@ -818,8 +827,11 @@ private fun Billboard(
         TitleInfo(
             current,
             detailed = false,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f)
+                .graphicsLayer { alpha = firstWords.value; translationY = (1f - firstWords.value) * firstRise },
             animated = true,
+            // (the logo of the slide showing: Home's list can change as it loads, and another slide's logo had let them in)
+            onLogo = { if (it.id == firstId) logoIn = true },
             // (what's new for them says so over its logo, as Apple TV's "New Episode")
             tag = if (current.id in upcoming) "Upcoming Episode" else Labels.known[current.id]?.takeIf { it in NewForShows || it == "New Movie" },
             status = { statuses[it.id] },
