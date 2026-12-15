@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lumen: time the Magic Remote's buttons for hold actions (remote-keys.js). Delete this file to stop it.
+setsid node /home/root/lumen-mibox/remote-keys.js </dev/null >/tmp/remote-keys.out 2>&1 &

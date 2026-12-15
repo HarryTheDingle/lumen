@@ -12,3 +12,9 @@ Scripts for the LG OLED C1 with the Mi Box on HDMI 1. They run as root, installe
   (LG's own speech recognition) for the Mi Box, which finds it by Settings.Global `lumen_tv_voice` (see TvMic.kt).
 - `voice/mic-key.sh`: the mic button (428). In Lumen it sends lumen://listen; elsewhere on the Mi Box it fills in Lumen
   Launcher's search; elsewhere on the TV, LG's own voice control.
+
+## Hold actions (remote/)
+
+`remote-keys.js` (started by `70-remote-keys` from `/var/lib/webosbrew/init.d`) reads the Magic Remote's input
+devices without taking them and times each press. Holding Settings opens LG's full settings (`com.palm.app.settings`);
+a tap still opens quick settings. Every press is logged to `/tmp/remote-keys.log`.
