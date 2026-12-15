@@ -62,6 +62,9 @@ import java.util.Calendar
  * Library's films out on digital (the dvdsreleasedates.com months Discover reads). "Everything" adds the popular shows'
  * episodes (Cinemeta's top series) and every film out on digital, for what isn't in the Library yet.
  */
+/** The last list gathered, for "Everything" off and on: what a visit shows while it gathers again */
+private val lastEntries = java.util.concurrent.ConcurrentHashMap<Boolean, List<Entry>>()
+
 private data class Entry(val day: Long, val time: Long, val title: Title, val name: String, val line: String, val poster: String?, val mine: Boolean)
 
 @Composable
@@ -77,9 +80,14 @@ fun CalendarScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
     var everything by remember { mutableStateOf(prefs.getBoolean("calendar.everything", false)) }
     // the month shown: 0 this one, -1 last month, up to 2 ahead
     var monthShift by remember { mutableIntStateOf(0) }
-    var entries by remember { mutableStateOf<List<Entry>?>(null) }
+    // (what it found last time shows at once, and is swapped for the fresh list once that's gathered: every visit had
+    // started from "Looking up dates…", 1.5 s on the Mi Box, and the posters at 2.7 s)
+    var entries by remember { mutableStateOf(lastEntries[everything]) }
     LaunchedEffect(library, everything) {
-        entries = gather(feed, library, everything)
+        lastEntries[everything]?.let { entries = it }
+        val fresh = gather(feed, library, everything)
+        lastEntries[everything] = fresh
+        entries = fresh
     }
 
     val today = startOfDay(System.currentTimeMillis())
