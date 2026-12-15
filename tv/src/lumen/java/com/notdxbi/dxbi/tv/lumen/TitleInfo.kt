@@ -172,7 +172,7 @@ fun TitleInfo(
         val glide = rememberGlide()
         androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides glide) {
             Row(
-                Modifier.padding(top = 18.dp).rises(enterButtons, 330).then(buttonsModifier).glideGroup(glide),
+                Modifier.padding(top = 18.dp).rises(enterButtons, 360).then(buttonsModifier).glideGroup(glide),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = buttons,

@@ -146,8 +146,6 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     var revealed by remember { mutableStateOf(false) }
     LaunchedEffect(ready) { if (ready) revealed = true }
     LaunchedEffect(Unit) { delay(1400); revealed = true }
-    // (the buttons wait for Play to know what it is, so its spinner isn't seen; 2.5 s at most)
-    var buttonsIn by remember { mutableStateOf(false) }
 
     var choices by remember { mutableStateOf<StreamChoices?>(null) }
     var streamsOpen by remember { mutableStateOf(false) }
@@ -194,8 +192,6 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
         if (day != null) "$which comes out $day" else "$which isn't out yet"
     }
     val available: Boolean? = if (notOut) false else if (playFromStart) true else choices?.takeIf { it.videoId == d?.videoId }?.let { c -> if (c.items.isNotEmpty()) true else if (c.settled) false else null }
-    LaunchedEffect(available) { if (available != null) buttonsIn = true }
-    LaunchedEffect(Unit) { delay(2500); buttonsIn = true }
     var looking by remember(ref.id) { mutableStateOf(false) }
     LaunchedEffect(available) { if (available != null) looking = false }
     val nothingNotice = when {
@@ -557,7 +553,6 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                             notice = nothingNotice ?: comingNotice ?: notice?.first,
                             facts = facts,
                             enter = revealed,
-                            enterButtons = buttonsIn,
                             available = available,
                             notOut = notOut,
                             looking = looking,
@@ -897,7 +892,9 @@ private fun Header(
                 { if (notOut) onList() else if (nothing) onLookAgain() else if (!looking) onPlay() },
                 Modifier.focusRequester(playFocus),
                 icon = if (notOut) (if (inList) Icons.Filled.Check else Icons.Filled.Add) else if (nothing) Icons.Filled.Refresh else Icons.Filled.PlayArrow,
-                loading = !notOut && (available == null || looking),
+                // (Play while the streams are still being found, as it nearly always will be: the buttons come in with the
+                // rest of the page, the next step after the facts, never held back for them; only Look Again turns)
+                loading = !notOut && looking,
                 expands = true,
             )
             if (!notOut) RoundButton(
