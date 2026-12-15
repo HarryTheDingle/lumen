@@ -1,3 +1,3 @@
 #!/bin/sh
-# Lumen: time the Magic Remote's buttons for hold actions (remote-keys.js). Delete this file to stop it.
-setsid node /home/root/lumen-mibox/remote-keys.js </dev/null >/tmp/remote-keys.out 2>&1 &
+# Lumen: stream OK's real presses to the Mi Box on port 7172 (remote-keys.js). Delete this file to stop it.
+pgrep -f remote-keys.js >/dev/null || setsid node /home/root/lumen-mibox/remote-keys.js </dev/null >/tmp/remote-keys.out 2>&1 &

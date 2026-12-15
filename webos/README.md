@@ -13,8 +13,10 @@ Scripts for the LG OLED C1 with the Mi Box on HDMI 1. They run as root, installe
 - `voice/mic-key.sh`: the mic button (428). In Lumen it sends lumen://listen; elsewhere on the Mi Box it fills in Lumen
   Launcher's search; elsewhere on the TV, LG's own voice control.
 
-## Hold actions (remote/)
+## OK's real presses (remote/)
 
-`remote-keys.js` (started by `70-remote-keys` from `/var/lib/webosbrew/init.d`) reads the Magic Remote's input
-devices without taking them and times each press. Holding Settings opens LG's full settings (`com.palm.app.settings`);
-a tap still opens quick settings. Every press is logged to `/tmp/remote-keys.log`.
+Over HDMI-CEC the LG sends a held OK as a tap, ~0.43 s of nothing, then repeats. `remote-keys.js` (started by
+`70-remote-keys` from `/var/lib/webosbrew/init.d`) follows lginputhook's log, which has every button's real down and up,
+and streams OK's presses on port 7172 (box-ip only). Lumen and Lumen Launcher (`CecHold`) connect to it: a tap acts the
+moment it's let go, a press still down after 0.45 s is a hold, and the TV's repeats are dropped. Without the stream
+they fall back to the taps' timing (each tap waits ~0.5 s). Holding Settings for LG's full settings is LG's own.

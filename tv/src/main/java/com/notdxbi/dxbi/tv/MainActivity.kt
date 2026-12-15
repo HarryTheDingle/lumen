@@ -143,7 +143,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // (OK held on the TV's own remote comes over HDMI as taps: made a hold again, see CecHold)
-    private val cecHold = CecHold { super.dispatchKeyEvent(it) }
+    private val cecHold by lazy { CecHold(applicationContext) { super.dispatchKeyEvent(it) } }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         CecHold.enabled = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
