@@ -270,7 +270,7 @@ suspend fun androidx.compose.foundation.lazy.LazyListState.glideTo(index: Int, b
 }
 
 /** Sideways along a row: a little quicker, the same softness */
-val RowGlide: androidx.compose.animation.core.AnimationSpec<Float> = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 230f)
+val RowGlide: androidx.compose.animation.core.AnimationSpec<Float> = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 230f, visibilityThreshold = 0.5f)
 
 /**
  * Column-aligned horizontal row scrolling: cards stay snapped to the shelf's left gutter and full column stride

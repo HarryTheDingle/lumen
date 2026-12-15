@@ -58,7 +58,9 @@ class GlassState {
         val len = d.getDistance()
         if (len < 1f) return
         drift.animateTo(d / len * 0.55f, spring(dampingRatio = 1f, stiffness = 400f))
-        drift.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 40f))
+        // (settling back took over a second at stiffness 40, so every move kept the screen drawing to 1.3 s when the
+        // cards had stopped at 0.4 s: the Mi Box never rested between presses. Stopped once it's a fiftieth of the lean)
+        drift.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 160f, visibilityThreshold = Offset(0.01f, 0.01f)))
     }
 
     companion object {

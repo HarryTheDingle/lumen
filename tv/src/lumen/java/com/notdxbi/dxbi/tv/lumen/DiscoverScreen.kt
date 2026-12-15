@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -120,14 +121,21 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
         prefs.edit().putString("discover.platform", id).apply()
     }
 
-    val top by animateColorAsState(platform?.colour?.copy(alpha = 0.42f) ?: Color(0xFF1A1A1F), tween(Dx.Slow, easing = Dx.Ease), label = "discover-top")
+    // (the platform's colour as it shows over black, worked out here: the wash is then one opaque layer, not a
+    // see-through one over a black one)
+    val top by animateColorAsState(platform?.colour?.let { Color(it.red * 0.42f, it.green * 0.42f, it.blue * 0.42f) } ?: Color(0xFF1A1A1F), tween(Dx.Slow, easing = Dx.Ease), label = "discover-top")
     val deep by animateColorAsState(platform?.deep ?: Color(0xFF0B0B0D), tween(Dx.Slow, easing = Dx.Ease), label = "discover-deep")
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Dx.Background)
-            .background(Brush.verticalGradient(0f to top, 0.28f to deep, 0.62f to Dx.Background)),
+            // The wash at the top, painted only as far down as it reaches: below that the window's own black shows.
+            // (It was black under a full-screen see-through gradient, three screens of paint a frame on top of the
+            // window's: the Mi Box's GPU, not its CPU, held Discover's moves to 20-30 frames a second)
+            .drawBehind {
+                val h = size.height * 0.62f
+                drawRect(Brush.verticalGradient(0f to top, 0.28f / 0.62f to deep, 1f to Dx.Background, startY = 0f, endY = h), size = androidx.compose.ui.geometry.Size(size.width, h))
+            },
     ) {
         val pageListState = androidx.compose.foundation.lazy.rememberLazyListState()
         val pageScope = androidx.compose.runtime.rememberCoroutineScope()

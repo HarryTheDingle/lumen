@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lumen is black behind everything (Dx.Background): the window is too, so a screen's black or the top of its wash
+         needn't be painted over the whole screen again -->
+    <color name="background">#000000</color>
+</resources>
