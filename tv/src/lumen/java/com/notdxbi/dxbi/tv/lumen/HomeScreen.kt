@@ -358,6 +358,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                             billboard, labels, statuses, height = screen * 0.8f, focus = top, stremio = stremio, onOpen = onOpen, onPlay = { t -> if (t.id in upcoming) onOpen(t) else onPlay(t) },
                             upcoming = upcoming.keys,
                             onShowing = { showing = it },
+                            inFront = { nav.pages.isEmpty() },
                             // (trailers fade in on a title's page only, not on Home)
                             trailerAllowed = false,
                             muted = nav.menuOpen || !atTop,
@@ -642,6 +643,8 @@ private fun Billboard(
     onOpen: (Title) -> Unit,
     onPlay: (Title) -> Unit,
     onShowing: (Title) -> Unit,
+    /** Whether Home's in front: a page over it (a title opened from a link, as Lumen starts) mustn't lose its title to Play's warming */
+    inFront: () -> Boolean,
     trailerAllowed: Boolean,
     muted: Boolean,
     onTrailerShowing: (Boolean) -> Unit,
@@ -668,7 +671,7 @@ private fun Billboard(
     LaunchedEffect(current) { onShowing(current) }
     // (the remote on its buttons: Play's work done ahead for the title showing, as a Continue Watching card does)
     val launcher = LocalLauncher.current
-    LaunchedEffect(current.id, buttonsFocusedForWarm.value) { if (buttonsFocusedForWarm.value) launcher?.warm(current) }
+    LaunchedEffect(current.id, buttonsFocusedForWarm.value) { if (buttonsFocusedForWarm.value && inFront()) launcher?.warm(current, inFront) }
 
     // Its trailer, as on Apple TV: a few seconds after a title comes up, with sound while the remote's on
     // the billboard's buttons (quiet once it's moved down into the rows), playing to the end before the

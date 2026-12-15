@@ -243,9 +243,12 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
 
     // Open (and open again when it's back on top)
     // (as the page over it starts to fade out, not once it's gone: its title is ready by the time it's back)
+    // …and again if another title took the engine while this page is in front (Home's billboard warming its title as Lumen
+    // started from a link left this page's Play spinning: the streams that came were the other title's)
     val coverGoing = LocalUncovering.current
-    LaunchedEffect(covered && !coverGoing) {
-        if (!(covered && !coverGoing) && stremio.details.value?.metaId != ref.id) stremio.open(ref.type, ref.id, kept?.videoId)
+    val leavingNow = LocalLeaving.current
+    LaunchedEffect(covered && !coverGoing, live?.metaId) {
+        if (!(covered && !coverGoing) && !leavingNow && stremio.details.value?.metaId != ref.id) stremio.open(ref.type, ref.id, kept?.videoId)
     }
     LaunchedEffect(ref.id) { reviews = stremio.reviews(ref.type, ref.id) }
     LaunchedEffect(ready) {

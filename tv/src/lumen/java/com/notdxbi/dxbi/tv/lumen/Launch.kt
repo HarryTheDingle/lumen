@@ -102,12 +102,12 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
      * the title opened, the episode it'd start found, its streams asked for, and the pick checked with its server. Play
      * then finds it all ready and goes straight to starting it. Moving on to another card starts that one's instead.
      */
-    fun warm(t: Title) {
+    fun warm(t: Title, stillWanted: () -> Boolean = { true }) {
         warming?.cancel()
         if (title != null) return
         warming = scope.launch {
             delay(1200)
-            if (title != null) return@launch
+            if (title != null || !stillWanted()) return@launch
             if (stremio.details.value?.metaId != t.id) stremio.open(t.type, t.id, null)
             var d: Details? = null
             for (i in 0 until 60) {
