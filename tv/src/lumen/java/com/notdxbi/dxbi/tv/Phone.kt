@@ -23,6 +23,8 @@ object Phone {
     /** A linked match's team when it isn't one you follow (from a launcher's search): where its match page finds it */
     @Volatile var pendingSportsTeam: lumos.iptv.SavedSportsTeam? = null
     val pendingSearch = MutableStateFlow<String?>(null)
+    /** lumen://listen: Search starts listening (Ask AI when it's open), for the TV remote's mic button */
+    val pendingListen = MutableStateFlow(false)
     /** With [pendingTitle] from a link: play it at once (a home screen's Play / Resume), and which episode */
     @Volatile var pendingTitlePlay = false
     @Volatile var pendingVideoId: String? = null

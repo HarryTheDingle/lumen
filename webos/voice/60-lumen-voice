@@ -1,0 +1,18 @@
+#!/bin/sh
+# Lumen: start the voice service (lumen-voice.js) and tell the Mi Box where it is, so Lumen listens through the Magic
+# Remote. The address is told again whenever the TV's own address changes. Delete this file to stop it.
+DIR=/home/root/lumen-mibox
+
+setsid node $DIR/lumen-voice.js </dev/null >/tmp/lumen-voice.log 2>&1 &
+
+(
+  told=""
+  while true; do
+    ip=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+    box=$(cat $DIR/box-ip 2>/dev/null)
+    if [ -n "$ip" ] && [ "$ip:$box" != "$told" ]; then
+      node $DIR/adbsend.js "$box" $DIR/tvkey settings put global lumen_tv_voice "http://$ip:7171" >/dev/null 2>&1 && told="$ip:$box"
+    fi
+    sleep 60
+  done
+) </dev/null >/dev/null 2>&1 &

@@ -324,6 +324,13 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
         nav.search(query)
         nav.fromOutside = true
     }
+    // (lumen://listen: to Search unless it's already in front; the Search screen does the listening)
+    val pendingListen by com.notdxbi.dxbi.tv.Phone.pendingListen.collectAsState()
+    LaunchedEffect(pendingListen) {
+        if (!pendingListen) return@LaunchedEffect
+        nav.menuOpen = false
+        if (nav.tab != Tab.Search || nav.pages.isNotEmpty()) nav.search(nav.query)
+    }
     com.notdxbi.dxbi.tv.lumen.live.BackToChannelCard(stremio.engine)
 
     // Back: the top page fades out, then goes (the effect restarts if Back is pressed again, which finishes it at once)

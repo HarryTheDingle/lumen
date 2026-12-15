@@ -107,6 +107,8 @@ class MainActivity : AppCompatActivity() {
                 val q = data.getQueryParameter("q")?.trim().orEmpty()
                 Phone.pendingSearch.value = q
             }
+            // (the TV remote's mic button, on a box whose TV listens for it: Search listens, or Ask AI when it's open)
+            "listen" -> Phone.pendingListen.value = true
         }
     }
 

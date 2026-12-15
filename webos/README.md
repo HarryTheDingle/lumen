@@ -1,0 +1,14 @@
+# Lumen on Harry's LG TV (rooted, webOS 6)
+
+Scripts for the LG OLED C1 with the Mi Box on HDMI 1. They run as root, installed over the TV's root telnet (port 23):
+`/home/root/lumen-mibox/` holds the scripts, `/var/lib/webosbrew/init.d/` starts them, and lginputhook
+(Homebrew Channel) binds the remote's buttons in `/home/root/.config/lginputhook/keybinds.json`.
+
+- `mibox/adbsend.js`: sends one shell command to the Mi Box over network adb (Node 8). Its key, `tvkey`, stays on the
+  TV and is never committed. `box-ip` on the TV holds the Mi Box's address.
+- `mibox/50-mibox-input`: opens HDMI 1 at start-up and on wake from standby.
+- `mibox/home-key.sh`: Home (773). On HDMI 1 it opens Lumen Launcher; elsewhere, LG's Home.
+- `voice/lumen-voice.js` + `voice/60-lumen-voice`: the voice service on port 7171. It listens through the Magic Remote
+  (LG's own speech recognition) for the Mi Box, which finds it by Settings.Global `lumen_tv_voice` (see TvMic.kt).
+- `voice/mic-key.sh`: the mic button (428). In Lumen it sends lumen://listen; elsewhere on the Mi Box it fills in Lumen
+  Launcher's search; elsewhere on the TV, LG's own voice control.

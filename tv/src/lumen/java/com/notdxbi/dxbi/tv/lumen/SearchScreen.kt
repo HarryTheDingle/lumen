@@ -152,6 +152,14 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
         if (runCatching { firstResult.requestFocus() }.isSuccess) spoken = false
     }
     val mic = remember { FocusRequester() }
+    // lumen://listen (the TV remote's mic button): listen now, for Ask AI when it's open, else into the box
+    val listenAsked by com.notdxbi.dxbi.tv.Phone.pendingListen.collectAsState()
+    LaunchedEffect(listenAsked) {
+        if (!listenAsked) return@LaunchedEffect
+        com.notdxbi.dxbi.tv.Phone.pendingListen.value = false
+        delay(250)
+        if (ai.active) ai.start(text) else if (voice.available) { runCatching { mic.requestFocus() }; voice.start() }
+    }
     // Search chosen from the menu: the remote starts on the microphone (the letters when the box can't listen)
     LaunchedEffect(Unit) {
         delay(300)

@@ -38,6 +38,8 @@ object Phone {
     val pendingSports = MutableStateFlow<String?>(null)
     @Volatile var pendingSportsTeam: lumos.iptv.SavedSportsTeam? = null
     val pendingSearch = MutableStateFlow<String?>(null)
+    /** lumen://listen is for a TV box whose TV listens for it (see TvMic); a phone has its own microphone */
+    val pendingListen = MutableStateFlow(false)
     @Volatile var pendingTitlePlay = false
     @Volatile var pendingVideoId: String? = null
 
