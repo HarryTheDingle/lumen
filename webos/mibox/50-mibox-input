@@ -1,16 +1,32 @@
 #!/bin/sh
 # Lumen: open the Mi Box (HDMI 1) whenever the TV turns on. Delete this file to stop it.
 APP=com.webos.app.hdmi1
-LOG=/tmp/mibox-input.log
+LOG=/var/lib/webosbrew/mibox-input.log   # (not /tmp: that is wiped every boot, and a failed wake needs its trail)
+
+log() {
+  echo "$(date '+%F %T') $*" >> $LOG
+  # keep it short
+  [ "$(wc -l < $LOG)" -gt 300 ] && tail -n 150 $LOG > $LOG.tmp && mv $LOG.tmp $LOG
+}
+
+foreground() {
+  luna-send -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>/dev/null | grep -o '"appId": *"[^"]*"' | cut -d'"' -f4
+}
 
 go() {
-  # Home and the last app start as the screen comes on; open HDMI 1 after them, and again if something took over.
-  for wait in 3 3 4; do
-    sleep $wait
-    fg=$(luna-send -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' | grep -o '"appId": *"[^"]*"' | cut -d'"' -f4)
-    [ "$fg" = "$APP" ] && return
-    luna-send -n 1 luna://com.webos.applicationManager/launch "{\"id\":\"$APP\"}" >/dev/null
-    echo "$(date) $1: was $fg, opened $APP" >> $LOG
+  # Home and the last app start as the screen comes on, and on a cold boot that can take 30 s or more. So keep an eye
+  # on it for a minute: in the first 20 s whatever is in front is replaced by HDMI 1; after that only LG's Home
+  # (or nothing), so that choosing another input by hand isn't undone.
+  n=0
+  while [ $n -lt 30 ]; do
+    sleep 2
+    n=$((n + 1))
+    fg=$(foreground)
+    [ "$fg" = "$APP" ] && continue
+    if [ $n -le 10 ] || [ -z "$fg" ] || [ "$fg" = "com.webos.app.home" ]; then
+      luna-send -n 1 luna://com.webos.applicationManager/launch "{\"id\":\"$APP\"}" >/dev/null 2>&1
+      log "$1: after $((n * 2)) s was '$fg', opened $APP"
+    fi
   done
 }
 
@@ -20,11 +36,12 @@ watch() {
   while read -r line; do
     state=$(echo "$line" | grep -o '"state": *"[^"]*"' | cut -d'"' -f4)
     [ -z "$state" ] && continue
-    # From standby (Quick Start+) to on. Not "Screen Off" to on: that's the same session, so leave it be.
-    if [ "$state" = "Active" ] && [ -n "$last" ] && [ "$last" != "Active" ] && [ "$last" != "Screen Off" ] && [ "$last" != "Screen Saver" ]; then go "wake from $last" & fi
+    [ "$state" != "$last" ] && log "power: ${last:-none} -> $state"
+    # Any way of coming on (Quick Start+ standby, screen off, ...) except the screen saver ending, which is no change of input.
+    if [ "$state" = "Active" ] && [ -n "$last" ] && [ "$last" != "Active" ] && [ "$last" != "Screen Saver" ]; then go "wake from $last" & fi
     last=$state
   done
 }
 
-[ "$1" = "--watch-only" ] || go boot &
+[ "$1" = "--watch-only" ] || { log "boot"; go boot & }
 ( while true; do watch; sleep 5; done ) </dev/null >/dev/null 2>&1 &

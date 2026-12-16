@@ -6,7 +6,7 @@ Scripts for the LG OLED C1 with the Mi Box on HDMI 1. They run as root, installe
 
 - `mibox/adbsend.js`: sends one shell command to the Mi Box over network adb (Node 8). Its key, `tvkey`, stays on the
   TV and is never committed. `box-ip` on the TV holds the Mi Box's address.
-- `mibox/50-mibox-input`: opens HDMI 1 at start-up and on wake from standby.
+- `mibox/50-mibox-input`: opens HDMI 1 at start-up and on every wake (standby or screen off), watching for a minute as webOS settles; logs power changes and what it did to `/var/lib/webosbrew/mibox-input.log`.
 - `mibox/home-key.sh`: Home (773). On HDMI 1 it opens Lumen Launcher; elsewhere, LG's Home.
 - `voice/lumen-voice.js` + `voice/60-lumen-voice`: the voice service on port 7171. It listens through the Magic Remote
   (LG's own speech recognition) for the Mi Box, which finds it by Settings.Global `lumen_tv_voice` (see TvMic.kt).

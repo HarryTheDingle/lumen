@@ -146,6 +146,7 @@ class MainActivity : AppCompatActivity() {
     private val cecHold by lazy { CecHold(applicationContext) { super.dispatchKeyEvent(it) } }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        com.notdxbi.dxbi.tv.phone.Festive.noteInput()
         CecHold.enabled = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         if (cecHold.handle(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return true
