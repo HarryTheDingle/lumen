@@ -129,15 +129,22 @@ object Updates {
         return out.filter { it.isNotEmpty() }.map { it.replaceFirstChar { c -> c.uppercase() } }
     }
 
-    fun checkApp(activity: MainActivity) = thread(name = "dxbi-app-update") {
-        if (offering || !ENABLED) return@thread
+    /**
+     * [manual]: asked for from Settings, so a skipped version is offered again, and the answer is said either way
+     * (up to date, or couldn't look), where the check made on opening says nothing
+     */
+    fun checkApp(activity: MainActivity, manual: Boolean = false) = thread(name = "dxbi-app-update") {
+        fun say(text: String) { if (manual) activity.runOnUiThread { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() } }
+        if (!ENABLED) { say("Test builds don't update themselves"); return@thread }
+        if (offering) return@thread
         lastCheck = System.currentTimeMillis()
         try {
-            val found = try { fromApi() } catch (_: Exception) { null } ?: fromPage() ?: return@thread
+            val found = try { fromApi() } catch (_: Exception) { null } ?: fromPage() ?: run { say("Couldn't look for updates. Check the connection and try again."); return@thread }
             val latest = found.version
             val current = BuildConfigVersion.name(activity)
-            if (!isNewer(latest, current)) return@thread
+            if (!isNewer(latest, current)) { say("Lumen $current is the latest"); return@thread }
             val prefs = activity.getSharedPreferences("updates", Context.MODE_PRIVATE)
+            if (manual) prefs.edit().remove("skipped").apply()
             if (prefs.getString("skipped", null) == latest) return@thread
             val notes = try { releaseNotes(current, latest) } catch (_: Exception) { null }
             activity.runOnUiThread {
@@ -157,7 +164,7 @@ object Updates {
                     notes = notes?.takeIf { !it.isEmpty },
                 )
             }
-        } catch (_: Exception) { /* offline: try again next launch */ }
+        } catch (_: Exception) { say("Couldn't look for updates. Check the connection and try again.") /* (on opening: try again next launch) */ }
     }
 
     private val downloading = java.util.concurrent.atomic.AtomicBoolean(false)

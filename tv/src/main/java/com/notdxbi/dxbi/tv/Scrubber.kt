@@ -40,6 +40,9 @@ class Scrubber(
     private val wentBack: (fromMs: Long, toMs: Long) -> Unit = { _, _ -> },
     /** False: the time alone, no pictures (none can be had of the version playing) */
     picturesWanted: Boolean = true,
+    /** The stream playing, for when the lighter one's film isn't the same length as it (another cut: its pictures wouldn't be where the film is) */
+    private val ownUrl: String? = null,
+    private val ownHeaders: Map<String, String> = emptyMap(),
     private val controls: () -> Controls,
 ) {
     /** Where it was playing when the marker started moving */
@@ -195,6 +198,7 @@ class Scrubber(
             else (at + lastStep).takeIf { lastStep != 0L && it in 0..duration && frames.get(it) == null } ?: return
         busy = true
         wanted = target
+        filmMs = duration
         reader.execute {
             val frame = runCatching {
                 open().getScaledFrameAtTime(target * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, (PICTURE_W * density).toInt(), (PICTURE_W * 9 / 16 * density).toInt())
@@ -215,10 +219,27 @@ class Scrubber(
     }
 
     /** The stream for pictures, opened once (on the reader's thread) */
-    private fun open(): MediaMetadataRetriever = retriever ?: MediaMetadataRetriever().also {
-        if (url.startsWith("http")) it.setDataSource(url, headers) else it.setDataSource(url)
-        retriever = it
+    private fun open(): MediaMetadataRetriever {
+        retriever?.let { return it }
+        val r = MediaMetadataRetriever()
+        if (url.startsWith("http")) r.setDataSource(url, headers) else r.setDataSource(url)
+        // (a lighter stream of another cut or frame rate runs a different length: the pictures would be from other places in
+        // the film. The stream playing is read instead: heavier to read, but it's the film)
+        val theirs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val mine = filmMs
+        if (ownUrl != null && ownUrl != url && theirs > 0 && mine > 0 && kotlin.math.abs(theirs - mine) > maxOf(2_000L, mine / 200)) {
+            android.util.Log.i("dxbi-player", "seek pictures: the lighter stream runs ${theirs / 1000}s, the film ${mine / 1000}s: reading the stream playing")
+            runCatching { r.release() }
+            val own = MediaMetadataRetriever()
+            if (ownUrl.startsWith("http")) own.setDataSource(ownUrl, ownHeaders) else own.setDataSource(ownUrl)
+            retriever = own
+            return own
+        }
+        retriever = r
+        return r
     }
+    /** The film's length as the player has it, noted on the main thread for the reader's */
+    @Volatile private var filmMs = 0L
 
     private fun show(target: Long, frame: Bitmap) {
         if (!active || target != at) return

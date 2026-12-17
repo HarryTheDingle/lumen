@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
@@ -78,11 +79,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Settings' sections, down the left (as tvOS Settings lists them): what's in each shows on the right as the remote moves */
-// (the first three are the pages every app shares Lumen's settings out to: the engine's LumenSettingDefs)
+// (the first four are the pages every app shares Lumen's settings out to: the engine's LumenSettingDefs)
 private enum class Section(val title: String, val icon: ImageVector, val page: String? = null) {
     Playback("Playback", Icons.Rounded.PlayCircle, lumos.engine.LumenSettingDefs.PAGE_PLAYBACK),
     Subtitles("Audio & Subtitles", Icons.Rounded.Subtitles, lumos.engine.LumenSettingDefs.PAGE_SUBTITLES),
     Player("Player & Episodes", Icons.Rounded.Tv, lumos.engine.LumenSettingDefs.PAGE_PLAYER),
+    Christmas("Christmas", Icons.Rounded.AcUnit, lumos.engine.LumenSettingDefs.PAGE_CHRISTMAS),
     Home("Home", Icons.Rounded.Home),
     Account("Profiles & Account", Icons.Rounded.Person),
     Addons("Addons", Icons.Rounded.Extension),
@@ -160,7 +162,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
     BackHandler(enabled = choosing == null && inRight) { runCatching { sectionFocus.getValue(section).requestFocus() } }
 
     val items: List<Item> = when (section) {
-        Section.Playback, Section.Subtitles, Section.Player -> if (settings.isEmpty()) emptyList() else buildList {
+        Section.Playback, Section.Subtitles, Section.Player, Section.Christmas -> if (settings.isEmpty()) emptyList() else buildList {
             settings.filter { it.page == section.page }.forEach { add(Item.Value(it)) }
             if (section == Section.Playback) add(Item.Link("networks", "Networks", "The speed Lumen has learnt on each Wi-Fi or cable connection, and a quality cap for each.") { nav.push(Page.Networks) })
             if (section == Section.Subtitles) add(Item.Toggle(
@@ -207,6 +209,12 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
         Section.LiveTV -> liveTvSectionItems(context, stremio, scope)
         Section.About -> listOf(
             Item.Info("version", "Version", com.notdxbi.dxbi.tv.BuildConfig.APP_NAME + " " + BuildConfigVersion.name(context), "No Stremio page underneath: it talks to your addons and TorBox itself."),
+            Item.Link("checkUpdates", "Check for updates", "Looks for a newer ${com.notdxbi.dxbi.tv.BuildConfig.APP_NAME} now. If there is one, you're asked whether to update.") {
+                (context as? com.notdxbi.dxbi.tv.MainActivity)?.let {
+                    android.widget.Toast.makeText(context, "Looking for a newer ${com.notdxbi.dxbi.tv.BuildConfig.APP_NAME}…", android.widget.Toast.LENGTH_SHORT).show()
+                    com.notdxbi.dxbi.tv.Updates.checkApp(it, manual = true)
+                }
+            },
             Item.Info("speed", "This connection", speed ?: "Not measured yet", "From Match my internet speed's last check. Settings → Playback → Networks has more."),
             Item.Info("people", "Profiles", "${viewers.size}"),
             Item.Info("addons", "Addons", "${addons.size}"),
@@ -256,8 +264,8 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
                 val back = Modifier.focusProperties { left = sectionFocus.getValue(shown) }
                 if (open != null) {
                     Column {
-                        Text(open.label.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, color = Dx.Muted, modifier = Modifier.padding(start = 18.dp, bottom = 10.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 60.dp)) {
+                        Text(open.label.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, color = Dx.Muted, modifier = Modifier.padding(start = 40.dp, bottom = 4.dp))
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 60.dp)) {
                             itemsIndexed(open.options, key = { _, o -> o.first.toString() }) { i, (value, label) ->
                                 val current = value?.toString() == open.value?.toString()
                                 SettingLine(
@@ -278,8 +286,8 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
                 } else {
                     val list = if (shown == section) items else emptyList()
                     Column {
-                    Text(shown.title.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, color = Dx.Muted, modifier = Modifier.padding(start = 18.dp, bottom = 10.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 60.dp)) {
+                    Text(shown.title.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, color = Dx.Muted, modifier = Modifier.padding(start = 40.dp, bottom = 4.dp))
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 60.dp)) {
                         // (no keys: the settings arriving after "Networks" mustn't push the list down past them)
                         itemsIndexed(list) { i, item ->
                             var armed by remember(item.key) { mutableStateOf(false) }
@@ -320,7 +328,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
             // what the setting the remote's on does (tvOS shows it under the list)
             Text(
                 help, fontSize = 13.sp, color = Dx.Muted, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 18.dp, end = 40.dp, top = 6.dp, bottom = 22.dp).height(38.dp),
+                modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 6.dp, bottom = 22.dp).height(38.dp),
             )
         }
     }

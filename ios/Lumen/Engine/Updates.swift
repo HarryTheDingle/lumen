@@ -33,6 +33,17 @@ enum Updates {
         return found
     }
 
+    /** Asked for from Settings: looks now (a skipped version counts again) and says what it found either way */
+    enum Answer { case newer(Release), latest, failed }
+    static func checkNow() async -> Answer {
+        var found = await fromApi()
+        if found == nil { found = await fromPage() }
+        guard let found else { return .failed }
+        guard isNewer(found.version, than: Page.version) else { return .latest }
+        defaults.removeObject(forKey: "update.skipped")
+        return .newer(found)
+    }
+
     static func skip(_ release: Release) { defaults.set(release.version, forKey: "update.skipped") }
 
     /** GitHub's API: the latest release, if it has the IPA (fully uploaded) */

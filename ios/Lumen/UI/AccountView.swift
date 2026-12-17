@@ -94,6 +94,9 @@ struct AccountView: View {
     @Environment(Stremio.self) private var stremio
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
+    @State private var checking = false
+    @State private var updateFound: Updates.Release?
+    @State private var updateNote: String?
 
     var body: some View {
         @Bindable var stremio = stremio
@@ -134,6 +137,7 @@ struct AccountView: View {
                     NavigationLink { PlaybackSettingsView() } label: { Label("Playback", systemImage: "play.rectangle.fill") }
                     NavigationLink { SubtitlesSettingsView() } label: { Label("Audio & Subtitles", systemImage: "captions.bubble.fill") }
                     NavigationLink { SharedSettingsView(page: "Player & Episodes") { EmptyView() } after: { EmptyView() } } label: { Label("Player & Episodes", systemImage: "slider.horizontal.3") }
+                    NavigationLink { SharedSettingsView(page: "Christmas") { EmptyView() } after: { EmptyView() } } label: { Label("Christmas", systemImage: "snowflake") }
                     NavigationLink { NetworksView() } label: { Label("Networks", systemImage: "wifi") }
                 }
                 Section {
@@ -148,11 +152,33 @@ struct AccountView: View {
                             dismiss()
                         }
                     }
+                    Button(checking ? "Looking…" : "Check for Updates", systemImage: "arrow.down.circle") {
+                        checking = true
+                        Task {
+                            let answer = await Updates.checkNow()
+                            checking = false
+                            switch answer {
+                            case .newer(let release): updateFound = release; updateNote = nil
+                            case .latest: updateNote = "Lumen \(Page.version) is the latest."
+                            case .failed: updateNote = "Couldn't look for updates. Check the connection and try again."
+                            }
+                        }
+                    }
+                    .disabled(checking)
                 } footer: {
                     Text("Lumen \(Page.version) · Not affiliated with Stremio.")
                 }
             }
             .fullScreenCover(isPresented: $picking) { ProfilePicker { picking = false } }
+            .alert("Lumen \(updateFound?.version ?? "") is out", isPresented: Binding(get: { updateFound != nil }, set: { if !$0 { updateFound = nil } }), presenting: updateFound) { release in
+                Button("Open the Release") { UIApplication.shared.open(release.page) }
+                Button("Not Now", role: .cancel) {}
+            } message: { _ in
+                Text("You have \(Page.version). The release page has the new app: install it over this one with SideStore, AltStore or Sideloadly.")
+            }
+            .alert("Check for Updates", isPresented: Binding(get: { updateNote != nil }, set: { if !$0 { updateNote = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(updateNote ?? "") }
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

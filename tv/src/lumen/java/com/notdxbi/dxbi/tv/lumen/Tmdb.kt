@@ -480,8 +480,9 @@ object Tmdb {
         }
         fun arr(l: List<JSONObject>) = JSONArray().also { a -> l.forEach { a.put(it) } }
         return out.put("known", arr(titles.take(10)))
-            .put("films", arr(titles.filter { it.optString("type") == "movie" }))
-            .put("shows", arr(titles.filter { it.optString("type") != "movie" }))
+            // (Films and TV Shows newest first, by year of release, as on iOS; Known For stays by popularity)
+            .put("films", arr(titles.filter { it.optString("type") == "movie" }.sortedByDescending { it.optString("year").takeIf { y -> y != "null" } ?: "" }))
+            .put("shows", arr(titles.filter { it.optString("type") != "movie" }.sortedByDescending { it.optString("year").takeIf { y -> y != "null" } ?: "" }))
     }
 
     private val collections = ConcurrentHashMap<String, Pair<String, List<Title>>>()

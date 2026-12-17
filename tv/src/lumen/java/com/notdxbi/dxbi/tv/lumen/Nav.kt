@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import com.notdxbi.dxbi.tv.phone.FestiveGold
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateContentSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -638,6 +640,7 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                 }
                 } }
                 Spacer(Modifier.height(8.dp))
+                val festivePage = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.page
                 Tab.entries.forEach { t ->
                     val on = nav.tab == t
                     val shape = RoundedCornerShape(50)
@@ -653,7 +656,8 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).onFocusChanged { rowFocused = it.isFocused || it.hasFocus }.then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
                         shape = ClickableSurfaceDefaults.shape(shape),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                            // (Live TV's own pages are listed under it, and one of them is the grey: Live TV itself isn't, or two would be)
+                            containerColor = if (on && t != Tab.LiveTV) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                             contentColor = Color.White,
                             focusedContainerColor = Color.Transparent,
                             focusedContentColor = Color.White,
@@ -669,6 +673,14 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
                         }
                     } }
+                    // Christmas (Settings → Christmas → Christmas page): Christmas at Home, just under Home, with a gold star
+                    if (t == Tab.Home && festivePage) ChristmasMenuItem {
+                        nav.pages.clear()
+                        nav.leaving = false
+                        nav.tab = Tab.Home
+                        nav.push(Page.Christmas)
+                        close()
+                    }
                     // In Live TV, its pages open out underneath it: one menu for all of Lumen
                     if (t == Tab.LiveTV && nav.tab == Tab.LiveTV) LiveSubItems(nav, chosen) {
                         nav.pages.clear()
@@ -681,6 +693,26 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
             }
         }
     }
+}
+
+/** The menu's Christmas row: Christmas at Home, its star in gold (white when the remote is on it, like the others' icons) */
+@Composable
+private fun ChristmasMenuItem(onClick: () -> Unit) {
+    var rowFocused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).onFocusChanged { rowFocused = it.isFocused || it.hasFocus },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
+    ) { run {
+        val shift = androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 4f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
+        Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (rowFocused) androidx.tv.material3.LocalContentColor.current else FestiveGold)
+            Spacer(Modifier.width(12.dp))
+            Text("Christmas", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
+        }
+    } }
 }
 
 @Composable

@@ -144,6 +144,12 @@ class PlayerActivity : AppCompatActivity() {
         fun english(f: androidx.media3.common.Format) = f.language?.let { l -> runCatching { java.util.Locale(l.substringBefore('-')).isO3Language }.getOrDefault(l).lowercase() } == "eng"
         val playing = all.firstOrNull { (g, i) -> g.isTrackSelected(i) } ?: return null
         val pf = playing.first.getTrackFormat(playing.second)
+        // (a track named as a dub (Avatar: Fire and Ash started on "DUB", in Russian, its language not said) isn't the film's own sound
+        // while there's another that is: the English, else one that isn't a dub)
+        val own = all.filter { (g, i) -> g.getTrackFormat(i).let { !isDub(it) && !isCommentary(it) && (english(it) || it.language == null || it.language == "und") } }
+        if (isDub(pf) && own.isNotEmpty()) {
+            return own.maxWithOrNull(compareBy({ (g, i) -> if (english(g.getTrackFormat(i))) 1 else 0 }, { (g, i) -> g.getTrackFormat(i).selectionFlags and C.SELECTION_FLAG_DEFAULT }, { (g, i) -> g.getTrackFormat(i).channelCount }))
+        }
         val fine = !isCommentary(pf) && (english(pf) || pf.language == null || pf.language == "und" || all.none { (g, i) -> english(g.getTrackFormat(i)) && !isCommentary(g.getTrackFormat(i)) })
         if (fine) return null
         return all.filter { (g, i) -> g.getTrackFormat(i).let { english(it) && !isCommentary(it) } }
@@ -195,7 +201,11 @@ class PlayerActivity : AppCompatActivity() {
     private var segments: List<Segment> = emptyList()
     private var autoSkip = "off"
     private val autoSkipped = mutableSetOf<Segment>()
+    // skipped, put away with Back, or let run out its time: never offered again (a seek that landed a little short of the
+    // end, or going back into it, brought the button back after the intro)
+    private val handled = mutableSetOf<Segment>()
     private var showing: Segment? = null
+    private var showingSince = 0L
     private lateinit var skipButton: TextView
     private val updateClock = object : Runnable {
         override fun run() {
@@ -378,7 +388,7 @@ class PlayerActivity : AppCompatActivity() {
             val noPictures = preview?.optBoolean("none") == true
             android.util.Log.i("dxbi-player", "seek pictures from ${if (noPictures) "nowhere (no lighter stream of this version)" else if (previewUrl != null) "the lightest stream" else "the stream playing"}")
             // (a phone's seek bar shows its pictures itself, from the same lightest stream: see PhonePlayer)
-            if (remote) scrubber = Scrubber(this, exo, findViewById(R.id.seek_line), previewUrl ?: url, if (previewUrl != null) previewHeaders else headers, wentBack = { from, to -> replaySubtitles(from, to) }, picturesWanted = !noPictures) { controls }
+            if (remote) scrubber = Scrubber(this, exo, findViewById(R.id.seek_line), previewUrl ?: url, if (previewUrl != null) previewHeaders else headers, wentBack = { from, to -> replaySubtitles(from, to) }, picturesWanted = !noPictures, ownUrl = if (previewUrl != null) url else null, ownHeaders = headers) { controls }
             tracks = TrackMemory(this, exo, stream.optString("videoId").substringBefore(':'))
         }
         // how fast the stream comes, for the network's memory
@@ -633,6 +643,14 @@ class PlayerActivity : AppCompatActivity() {
                     scrubber?.cancel()
                     return
                 }
+                // (Skip is up and the controls aren't: Back puts it away, rather than leaving the film)
+                showing?.let { if (!controls.visible && backCover?.showing != true) {
+                    handled += it
+                    showing = null
+                    skipButton.visibility = View.GONE
+                    playerView.requestFocus()
+                    return
+                } }
                 // (Back's overlay is up: the Related row closes first, then Back leaves)
                 backCover?.takeIf { it.showing }?.let { if (it.back()) return else { finishWith(keep = true); return } }
                 if (controls.closePanel()) return
@@ -817,7 +835,9 @@ class PlayerActivity : AppCompatActivity() {
         val now = exo.currentPosition
         // (not the last second of a part: pressing then would skip nothing)
         // (the up next card takes over from Skip credits)
-        val seg = segments.firstOrNull { now >= (it.start * 1000).toLong() && now < segmentEnd(it, duration) - 1000 && !(it.type == "credits" && upNextSeconds > 0) }
+        // (it stays up for 10 seconds, then goes, as on Apple TV: it was there for the whole intro, and OK couldn't pause under it)
+        showing?.let { if (it !in handled && android.os.SystemClock.elapsedRealtime() - showingSince > SKIP_SHOWN_MS) handled += it }
+        val seg = segments.firstOrNull { it !in handled && now >= (it.start * 1000).toLong() && now < segmentEnd(it, duration) - 1000 && !(it.type == "credits" && upNextSeconds > 0) }
         val auto = seg != null && (autoSkip == "all" || (autoSkip == "intro" && seg.type != "credits"))
         if (seg != null && auto && seg !in autoSkipped) {
             autoSkipped += seg
@@ -835,6 +855,7 @@ class PlayerActivity : AppCompatActivity() {
             "recap" -> "Skip recap"
             else -> "Skip credits"
         }
+        showingSince = android.os.SystemClock.elapsedRealtime()
         skipButton.visibility = View.VISIBLE
         if (!controls.visible && backCover?.showing != true) skipButton.requestFocus()
     }
@@ -936,7 +957,14 @@ class PlayerActivity : AppCompatActivity() {
         val exo = player ?: return
         val s = seg ?: return
         val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: return
-        exo.seekTo(segmentEnd(s, duration).coerceAtMost(duration))
+        val target = segmentEnd(s, duration).coerceAtMost(duration)
+        // (every one of its kind that reaches the place skipped to is done with too: two entries for one intro showed Skip again)
+        segments.filter { it.type == s.type && (it.start * 1000).toLong() <= target }.let { handled += it }
+        handled += s
+        // (the nearest keyframe, not the exact frame: a big film's exact seek decodes from the keyframe before it, which is the pause)
+        exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+        exo.seekTo(target)
+        exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
         showing = null
         skipButton.visibility = View.GONE
         playerView.requestFocus()
@@ -1328,6 +1356,7 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_STREAM = "stream"
         private const val PROGRESS_INTERVAL_MS = 5000L
+        private const val SKIP_SHOWN_MS = 10_000L
         private const val SEEK_STEP_MS = 10_000L
         private const val DEVICE_PREFS = "lumen_device"
         private const val KEY_PASSTHROUGH = "hdmi_passthrough"

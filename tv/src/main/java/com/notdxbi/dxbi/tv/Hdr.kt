@@ -33,3 +33,9 @@ fun isCommentary(f: Format): Boolean {
     val text = ((f.label ?: "") + " " + (f.id ?: "")).lowercase()
     return Regex("""commentar|director|descriptive|audio desc|\bad\b|isolated|trivia""").containsMatchIn(text)
 }
+
+/** A sound track named as a dub (or a Russian voice-over), whatever language it says: "DUB", "Dubbed", "Дубляж", MVO, DVO */
+fun isDub(f: Format): Boolean {
+    val text = ((f.label ?: "") + " " + (f.id ?: "")).lowercase()
+    return Regex("""\bdub|dubbed|дубл|многоголос|\b[mdl]vo\b|\bavo\b|закадр""").containsMatchIn(text)
+}

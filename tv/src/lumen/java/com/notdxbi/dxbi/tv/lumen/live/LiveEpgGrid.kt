@@ -876,6 +876,8 @@ fun LiveEpgGrid(
             // Subtle Dx.Blue playhead line strictly below the time ruler with a small dot on the header divider
             if (nowMs in windowStartMs..windowEndMs) {
                 val fraction = (nowMs - viewportStartMs).toFloat() / VIEWPORT_DURATION_MS.toFloat()
+                // (gold at Christmas, with the gold marks)
+                val nowColour = if (com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks) com.notdxbi.dxbi.tv.phone.FestiveGold else Color.White
                 // over the programmes, in Lumen's blue
                 BoxWithConstraints(
                     modifier = Modifier
@@ -894,7 +896,7 @@ fun LiveEpgGrid(
                             .graphicsLayer { translationX = slide() }
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(Color.White.copy(alpha = 0.85f)),
+                            .background(nowColour.copy(alpha = 0.85f)),
                     )
                     Box(
                         modifier = Modifier
@@ -902,7 +904,7 @@ fun LiveEpgGrid(
                             .graphicsLayer { translationX = slide() }
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(Color.White),
+                            .background(nowColour),
                     )
                 }
             }
@@ -1102,7 +1104,9 @@ private fun GuideChannelViewportRow(
         Box(Modifier.width(1.dp))
 
         // Proportional 3-hour timeline track
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+        // (clipped to the timeline, but 8dp further left: the programme the remote's on grows out over the black beside the logos
+        // instead of being cut at the timeline's edge)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(TimelineClip)) {
         val trackW = maxWidth
         val trackPx = with(androidx.compose.ui.platform.LocalDensity.current) { trackW.toPx() }
         // (an hour wider each side than shows: what's beyond an edge is there to slide in. A required width wider than the box is
@@ -1220,6 +1224,7 @@ private fun ProgrammeViewportCell(
         else -> Color.Transparent
     }
 
+    val festiveMarks = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks
     GlassTile(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -1258,6 +1263,8 @@ private fun ProgrammeViewportCell(
                             .background(LivePalette.LiveRed),
                     )
                 }
+                // Christmas: a gold mark on a Christmas programme
+                if (festiveMarks && lumos.engine.ChristmasLook.looksFestive(title)) com.notdxbi.dxbi.tv.lumen.GoldMark(12.dp)
                 Text(
                     text = title,
                     fontSize = 13.sp,
@@ -1759,3 +1766,11 @@ private fun rulerDay(ms: Long): String {
     }
 }
 
+
+/** The timeline's clip: its own box, with room on the left for a focused programme's growth */
+private val TimelineClip = object : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val bleed = with(density) { 8.dp.toPx() }
+        return androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(-bleed, 0f, size.width, size.height))
+    }
+}
