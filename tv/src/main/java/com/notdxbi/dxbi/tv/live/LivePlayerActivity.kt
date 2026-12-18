@@ -1023,14 +1023,34 @@ class LivePlayerActivity : AppCompatActivity() {
         val nextIdx = if (currentIdx < 0) 0 else (currentIdx + delta + list.size) % list.size
         val nextChannel = list[nextIdx]
         if (nextChannel.id == currentChannelFlow.value.id) return
+
+        // Remember where this channel was if it was playing a catch-up, so stepping back returns to that spot
+        val leaving = currentChannelFlow.value
+        val leavingProg = catchupProgrammeFlow.value
+        if (leavingProg != null) {
+            val epochMs = leavingProg.startMs + catchupStartOffsetFlow.value + exoEngine.positionMs.value
+            catchupResume[leaving.id] = CatchupResume(leavingProg, epochMs, System.currentTimeMillis())
+        } else {
+            catchupResume.remove(leaving.id)
+        }
+
         liveStore.recordRecent(nextChannel.id)
+        val now = System.currentTimeMillis()
+        val saved = catchupResume.remove(nextChannel.id)
+            ?.takeIf { now - it.savedAtMs < CATCHUP_RESUME_KEEP_MS && it.epochMs < now - 10_000L }
         startChannelTune(
             channel = nextChannel,
             preferredStreamId = null,
-            catchup = null,
+            catchup = saved?.programme,
+            catchupStartAtMs = saved?.epochMs,
             suppressOsd = showBannerOnly,
         )
     }
+
+    private class CatchupResume(val programme: EpgProgramme, val epochMs: Long, val savedAtMs: Long)
+
+    /** Per channel: the catch-up programme and wall-clock moment being watched when the viewer zapped away */
+    private val catchupResume = HashMap<String, CatchupResume>()
 
     private fun orderedZapChannels(liveStore: LiveTvStore): List<CanonicalChannel> {
         val byId = liveStore.channels.value.associateBy { it.id }
@@ -1504,12 +1524,17 @@ class LivePlayerActivity : AppCompatActivity() {
         if (!autoHide || scrubStateFlow.value.active) return
         osdHideJob = lifecycleScope.launch {
             delay(OSD_TIMEOUT_MS)
-            if (activePanelFlow.value == LiveOverlayPanel.NONE &&
-                !scrubStateFlow.value.active &&
-                !exoEngine.isPaused.value &&
-                playbackStateFlow.value is LivePlaybackState.Playing
-            ) {
-                osdVisibleFlow.value = false
+            // (if something holds the controls open at that moment, keep checking: they used to stay up for good)
+            while (isActive) {
+                if (activePanelFlow.value == LiveOverlayPanel.NONE &&
+                    !scrubStateFlow.value.active &&
+                    !exoEngine.isPaused.value &&
+                    playbackStateFlow.value is LivePlaybackState.Playing
+                ) {
+                    osdVisibleFlow.value = false
+                    break
+                }
+                delay(1_000L)
             }
         }
     }
@@ -1725,9 +1750,10 @@ class LivePlayerActivity : AppCompatActivity() {
         const val EXTRA_ZAP_CHANNEL_IDS = "zap_channel_ids"
         const val EXTRA_SKIP_CONFLICT_CHECK = "skip_conflict_check"
         private const val OSD_TIMEOUT_MS = 5_000L
+        private const val CATCHUP_RESUME_KEEP_MS = 60 * 60_000L
         private const val ZAP_BANNER_TIMEOUT_MS = 3_500L
         private const val PRESENCE_HEARTBEAT_MS = 45_000L
-        private const val SCRUB_GIVE_UP_MS = 60_000L
+        private const val SCRUB_GIVE_UP_MS = 20_000L
         private const val FAILOVER_BANNER_DELAY_MS = 350L
         /** How long a feed that took over from a buffering one must play steadily before it is kept for the channel */
         private const val STEADY_KEEP_MS = 120_000L
