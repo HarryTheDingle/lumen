@@ -12,6 +12,8 @@ struct TitleView: View {
     var ref: TitleRef
 
     @State private var choices: StreamChoices?
+    /** The versions its streams come in (Extended, Encore…), when more than one */
+    @State private var versions: [StreamVersion] = []
     /** This page, among the title pages showing (see Stremio.titlePages) */
     @State private var pageToken = UUID()
     /** Play was pressed for this video: Lumen's pick plays as soon as it's sure */
@@ -247,6 +249,7 @@ struct TitleView: View {
         .task(id: "\(details?.streamsKey ?? "")|\(live != nil)") {
             guard live?.videoId != nil else { return }  // (only the engine's own title: another page's streams would replace this one's)
             choices = await stremio.streams()
+            versions = await stremio.versions()
             // The pick checked (its server asked for the file) and its skip times fetched while the page is read, once the
             // addons have answered or it's a ready one: Play then has nothing left to wait for
             if let c = current, let pick = c.picked, c.settled || c.sameAsLastTime || pick.instant, !NetworkStatus.shared.saving {
@@ -520,6 +523,8 @@ struct TitleView: View {
                     // (in slowly over the trailer's start; back at once when it stops)
                         .animation(preview.playing ? .easeIn(duration: 0.9) : .easeOut(duration: 0.25), value: preview.playing)
                 }
+                // Christmas: snow over the art, but not over a trailer
+                if Festive.shared.snow && !preview.playing { SnowView(flakes: 36) }
             }
             .animation(.easeOut(duration: 0.3), value: backdrop)
                 .frame(width: width, height: artHeight)
@@ -548,6 +553,8 @@ struct TitleView: View {
         ) {
             // Rotten Tomatoes, the audience, Metacritic, IMDb: each its own mark and value (tap for the reviews)
             let order = ["tomatoes", "popcorn", "metacritic", "imdb"]
+            // (Christmas: a gold mark on a Christmas film)
+            if Festive.shared.marks && (Festive.looksFestive(title.name) || title.genres.contains { $0.caseInsensitiveCompare("Christmas") == .orderedSame }) { ChristmasMark() }
             let scores = (reviews?.scores ?? []).filter { order.contains($0.source) }.sorted { order.firstIndex(of: $0.source)! < order.firstIndex(of: $1.source)! }
             if !scores.isEmpty {
                 Button { reviewsOpen = true } label: {
@@ -696,6 +703,20 @@ struct TitleView: View {
                     Link(destination: url) { Label("Trailer", systemImage: "film") }
                 }
                 Button { reviewsOpen = true } label: { Label("Reviews", systemImage: "star") }
+                // (another cut of the film in the streams: Extended, Encore, a Director's Cut. The tick is the one Play plays)
+                if versions.count > 1 {
+                    Section("Version") {
+                        ForEach(versions) { v in
+                            Button {
+                                Task {
+                                    await stremio.chooseVersion(v.edition)
+                                    versions = await stremio.versions()
+                                    choices = await stremio.streams()
+                                }
+                            } label: { Label("\(v.edition ?? "As released") · \(v.label)", systemImage: v.chosen ? "checkmark" : "film.stack") }
+                        }
+                    }
+                }
                 if details?.videoId != nil {
                     Button { streamsOpen = true } label: { Label("Choose a Stream", systemImage: "list.bullet") }
                 }

@@ -31,6 +31,8 @@ class EditionTest {
         kotlin.test.assertEquals("Encore", edition("Avengers.Endgame.2019.Encore.1080p.WEB-DL"))
         kotlin.test.assertEquals("Extended", edition("The.Hobbit.2012.EXTENDED.2160p.UHD.BluRay"))
         kotlin.test.assertEquals("Director's Cut", edition("Blade.Runner.Directors.Cut.1080p"))
+        kotlin.test.assertEquals("Re-release", edition("Spider-Man.Brand.New.Day.2026.Re-Release.2160p.WEB-DL"))
+        kotlin.test.assertEquals("Alternate Cut", edition("Spider-Man.Brand.New.Day.2026.Alternate.Cut.1080p.WEB-DL"))
         kotlin.test.assertEquals(null, edition("Avengers.Endgame.2019.2160p.WEB-DL.DV"))
     }
 }

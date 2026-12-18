@@ -79,7 +79,7 @@ object Matching {
     }
 
     private val COUNTRY = setOf("us", "uk", "au", "nz", "ca")
-    private val EDITION = setOf("extended", "remastered", "imax", "directors", "uncut", "unrated", "theatrical", "proper", "repack", "hdr", "dv", "web", "bluray", "remux", "multi")
+    private val EDITION = setOf("encore", "expanded", "rerelease", "alternate", "special", "extended", "remastered", "imax", "directors", "uncut", "unrated", "theatrical", "proper", "repack", "hdr", "dv", "web", "bluray", "remux", "multi")
     private fun words(s: String): List<String> = s.lowercase()
         .replace("&", " and ").replace("'", "").replace(Regex("""\[[^\]]*\]"""), " ")
         .split(Regex("""[^a-z0-9]+""")).filter { it.isNotEmpty() }

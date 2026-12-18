@@ -151,6 +151,10 @@ object Describe {
         re("""\bfinal[ ._-]?cut\b""") to "Final Cut",
         re("""\bredux\b""") to "Redux",
         re("""\bunrated\b|\buncut\b""") to "Unrated",
+        re("""\bre[ ._-]?release\b""") to "Re-release",
+        re("""\balternate[ ._-]?(?:cut|version|edition|ending)\b""") to "Alternate Cut",
+        re("""\bspecial[ ._-]?(?:presentation|screening)\b""") to "Special Presentation",
+        re("""\bexpanded\b|\bextra[ ._-]?footage\b|\bbonus[ ._-]?(?:footage|scenes)\b""") to "Expanded",
         re("""\bblack[ ._-]?(?:and|&|n)[ ._-]?(?:white|chrome)\b|\bnoir[ ._-]?edition\b|\b(?:logan|batman)[ ._-]?noir\b""") to "Black & White",
     )
 

@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
@@ -270,9 +271,12 @@ fun TitlePage(
     LaunchedEffect(d?.videoId) { d?.videos?.firstOrNull { it.id == d.videoId }?.season?.let { season = it } }
     // Lumen's reading of the streams, again as more addons answer
     val streamsKey = mine?.videoId?.let { v -> v + mine.streams.joinToString("|") { "${it.addon}${it.state}${it.streams.size}" } }
+    // the versions its streams come in (Extended, Encore...), asked again as the streams come, as the TV's page does
+    var versions by remember { mutableStateOf<List<Stremio.Version>>(emptyList()) }
     LaunchedEffect(streamsKey) {
         if (streamsKey == null) return@LaunchedEffect
         choices = stremio.streams()
+        versions = runCatching { stremio.versions() }.getOrDefault(versions)
     }
 
     // Whether there's anything to play, as the TV's page knows it before Play shows: a film not out yet (not anywhere, or
@@ -344,6 +348,10 @@ fun TitlePage(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = covered * 0.9f }.background(Dx.Background))
         }
 
+        // Christmas: snow over the art (under the words), but not over a trailer
+        val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
+        if (festive.snow && !trailerPlaying) com.notdxbi.dxbi.tv.phone.Snowfall(Modifier.fillMaxWidth().height(artHeight))
+
         val bottomPad = bottomSpace + 40.dp
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = bottomPad)) {
             item(key = "header") {
@@ -383,6 +391,14 @@ fun TitlePage(
                                             fromStart = { start(d?.let { nextVideo(it)?.id }, fromStart = true) },
                                             shuffle = { start(d?.shuffled()?.id, shuffle = true) },
                                             chooseStream = { streamsOpen = true },
+                                            versions = versions,
+                                            chooseVersion = { v ->
+                                                scope.launch {
+                                                    stremio.chooseVersion(v.edition)
+                                                    versions = stremio.versions()
+                                                    choices = stremio.streams()
+                                                }
+                                            },
                                             download = { sizesOpen = true },
                                             reviews = { reviewsOpen = true },
                                             play = { o, t -> play(o, t) })
@@ -581,6 +597,13 @@ private fun Info(title: Title, ref: Title, d: Details?, choices: StreamChoices?,
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val facts = listOfNotNull(title.year, runtimeText(title.runtime)).joinToString(" · ")
             if (facts.isNotEmpty()) Text(facts, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+            // Christmas: a gold mark on a Christmas film
+            if (com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks && (lumos.engine.ChristmasLook.looksFestive(title.name) || title.genres.any { it.equals("Christmas", true) })) {
+                Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.AcUnit, contentDescription = null, tint = com.notdxbi.dxbi.tv.phone.FestiveGold, modifier = Modifier.size(15.dp))
+                    Text("Christmas", color = com.notdxbi.dxbi.tv.phone.FestiveGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
             formats.forEach { f ->
                 Text(
                     f, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
@@ -627,6 +650,7 @@ private fun Credits(d: Details?) {
 @Composable
 private fun MoreMenu(
     open: Boolean, close: () -> Unit, stremio: Stremio, ref: Title, d: Details?, ready: Boolean, title: Title, choices: StreamChoices?, hasReviews: Boolean,
+    versions: List<Stremio.Version>, chooseVersion: (Stremio.Version) -> Unit,
     fromStart: () -> Unit, shuffle: () -> Unit, chooseStream: () -> Unit, download: () -> Unit, reviews: () -> Unit, play: (StreamOption, Phone.Target) -> Unit,
 ) {
     val context = LocalContext.current
@@ -640,6 +664,14 @@ private fun MoreMenu(
             DropdownMenuItem(text = { Text("Trailer") }, onClick = { close(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt"))) })
         }
         DropdownMenuItem(text = { Text("Reviews") }, onClick = { close(); reviews() })
+        // (another cut of the film in the streams: Extended, Encore, a Director's Cut. The tick is the one Play plays)
+        if (versions.size > 1) versions.forEach { v ->
+            DropdownMenuItem(
+                text = { Text("${v.edition ?: "As released"} · ${v.label}") },
+                leadingIcon = if (v.chosen) ({ Icon(Icons.Filled.Check, contentDescription = "Playing this version") }) else null,
+                onClick = { close(); chooseVersion(v) },
+            )
+        }
         if (d?.videoId != null) DropdownMenuItem(text = { Text("Choose a Stream") }, onClick = { close(); chooseStream() })
         choices?.picked?.let { pick ->
             DropdownMenuItem(text = { Text("Play with External Player") }, onClick = { close(); play(pick, Phone.Target.External) })

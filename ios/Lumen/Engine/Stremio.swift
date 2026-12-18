@@ -526,6 +526,16 @@ final class Stremio {
 
     func removeFromContinue(_ id: String) { Task { await ask("dismiss", ["id": id]) } }
 
+    /** The open title's versions, when its streams come in more than one ([] otherwise) */
+    func versions() async -> [StreamVersion] {
+        ((await dx("phone.versions") as? [Any]) ?? []).compactMap { $0 as? JSON }.map {
+            StreamVersion(edition: ($0["edition"] as? String).flatMap { $0.isEmpty ? nil : $0 }, label: $0.string("label"), chosen: $0.bool("chosen"))
+        }
+    }
+
+    /** Play plays [edition] of the open title (nil: as released) */
+    func chooseVersion(_ edition: String?) async { _ = await dx("phone.chooseVersion", edition ?? "") }
+
     /** The open title's streams, described by Lumen, with Just press Play's pick */
     func streams() async -> StreamChoices? {
         (await dx("phone.streams") as? JSON).map(StreamChoices.init)

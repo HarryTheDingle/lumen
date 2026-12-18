@@ -375,6 +375,14 @@ struct TorBoxDownload: Hashable {
     }
 }
 
+/** A version of a title its streams come in (Extended, Encore…; nil edition: as released) */
+struct StreamVersion: Identifiable {
+    var edition: String?
+    var label: String
+    var chosen: Bool
+    var id: String { edition ?? "" }
+}
+
 struct StreamChoices {
     var justPlay: Bool
     var settled: Bool
