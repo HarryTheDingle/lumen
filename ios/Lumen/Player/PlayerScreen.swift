@@ -196,13 +196,18 @@ struct PlayerScreen: View {
             centre
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
-            VStack(spacing: 0) {
-                topBar
-                Spacer()
-                if playback.live == nil { bottomBar } else if playback.catchupFrom != nil { catchupBar } else { liveBar }
+            // (the top bar as far from the top as the bottom bar is from the bottom, which has the home indicator's room too:
+            // 14 against 35 left the centre buttons looking low, and the whole set off centre)
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    topBar
+                    Spacer()
+                    if playback.live == nil { bottomBar } else if playback.catchupFrom != nil { catchupBar } else { liveBar }
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 14 + g.safeAreaInsets.bottom)
+                .padding(.bottom, 14)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
         }
     }
 

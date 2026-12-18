@@ -1317,6 +1317,16 @@ final class Stremio {
         PlayerHost.show(playback, stremio: self)
     }
 
+    #if DEBUG
+    /** For looking at the player's controls without an account: `-testPlayer <video url>` opens it on that video */
+    func debugPlayer(_ url: String) {
+        let payload: JSON = ["url": url, "title": "Test film", "subtitle": "Looking at the controls", "startMs": 0]
+        let playback = Playback(payload: payload, stremio: self)
+        self.playback = playback
+        PlayerHost.show(playback, stremio: self)
+    }
+    #endif
+
     /** A download, from the phone */
     func play(download item: Downloads.Item) {
         guard let payload = Downloads.shared.playback(item) else { return }

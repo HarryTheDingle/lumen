@@ -165,6 +165,12 @@ struct RootView: View {
         // A new release: offered once when the app opens or comes back (every few hours at most)
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
+            #if DEBUG
+            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-testPlayer"), i + 1 < ProcessInfo.processInfo.arguments.count, stremio.playback == nil {
+                let url = ProcessInfo.processInfo.arguments[i + 1]
+                Task { try? await Task.sleep(for: .seconds(2)); stremio.debugPlayer(url) }
+            }
+            #endif
             Task { if let found = await Updates.check() { update = found } }
         }
         .alert("Lumen \(update?.version ?? "") is out", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { release in
