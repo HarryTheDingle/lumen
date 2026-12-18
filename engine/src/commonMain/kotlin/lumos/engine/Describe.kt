@@ -151,6 +151,8 @@ object Describe {
         re("""\bfinal[ ._-]?cut\b""") to "Final Cut",
         re("""\bredux\b""") to "Redux",
         re("""\bunrated\b|\buncut\b""") to "Unrated",
+        // (Spider-Man: Brand New Day's other version is named "(Brand New) Brand New Day")
+        re("""\bbrand[ ._-]?new\)?[ ._-]+brand[ ._-]?new[ ._-]?day\b""") to "Brand New",
         re("""\bre[ ._-]?release\b""") to "Re-release",
         re("""\balternate[ ._-]?(?:cut|version|edition|ending)\b""") to "Alternate Cut",
         re("""\bspecial[ ._-]?(?:presentation|screening)\b""") to "Special Presentation",
