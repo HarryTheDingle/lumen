@@ -130,6 +130,14 @@ class LiveTvStore(
     private val healthLock = Any()
     private val warmLoaded = AtomicBoolean(false)
 
+    init {
+        // Catch-up links are written in the provider's own clock: give the engine Android's full zone list
+        lumos.iptv.ServerClock.resolver = { zone, atMs ->
+            java.util.TimeZone.getTimeZone(zone).takeIf { it.id.equals(zone, ignoreCase = true) }
+                ?.getOffset(atMs)?.div(60_000)
+        }
+    }
+
     @Volatile
     private var repo: IptvRepository = engine.core.newIptvRepository()
     @Volatile

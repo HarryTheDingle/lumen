@@ -429,7 +429,10 @@ object ChannelNormalizer {
             )
             val logoUrl = ranked.firstNotNullOfOrNull { it.logoUrl?.takeIf(String::isNotBlank) }
             val streamTvgId = ranked.firstNotNullOfOrNull { it.tvgId?.takeIf(String::isNotBlank) }
-            val epgId = prefs.epgOverrides[acc.id] ?: acc.defaultEpgId ?: streamTvgId
+            // (a nation's own feed, e.g. "BBC Ireland", often carries England's guide id: don't take it)
+            val borrowedGuide = streamTvgId != null && UkChannelRegistry.nationMarker(acc.name) != null &&
+                UkChannelRegistry.matchByEpgId(streamTvgId)?.let { it.id != acc.id } == true
+            val epgId = prefs.epgOverrides[acc.id] ?: acc.defaultEpgId ?: streamTvgId.takeUnless { borrowedGuide }
             val maxCatchupDays = ranked.mapNotNull { it.catchup?.takeIf { c -> c.days > 0 }?.days }.maxOrNull() ?: 0
 
             CanonicalChannel(

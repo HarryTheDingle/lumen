@@ -820,6 +820,14 @@ object UkChannelRegistry {
     fun match(cleanedName: String, tvgId: String? = null, rawGroup: String? = null): UkChannelEntry? {
         val trimmedName = cleanedName.trim()
         val namePlusOne = hasPlusOneMarker(trimmedName)
+        val nameNation = nationMarker(trimmedName)
+
+        // A nation's own feed (BBC One NI, BBC Ireland, ...) must never be folded into the England channel
+        // just because it shares its name stem or guide id.
+        fun clashes(entry: UkChannelEntry): Boolean =
+            nameNation != null && entry.id.startsWith("uk.bbc.") &&
+                nationMarker(entry.name) != nameNation &&
+                entry.aliases.none { nationMarker(it) == nameNation }
 
         if (trimmedName.isNotEmpty()) {
             val key = normalizeNameKey(trimmedName)
@@ -827,7 +835,7 @@ object UkChannelRegistry {
 
             val regionKey = stripTrailingRegion(key)
             if (regionKey != key) {
-                pickCandidate(byNameKey[regionKey], tvgId, rawGroup)?.let { return it }
+                pickCandidate(byNameKey[regionKey], tvgId, rawGroup)?.takeIf { !clashes(it) }?.let { return it }
             }
         }
 
@@ -838,11 +846,33 @@ object UkChannelRegistry {
                 val ukCandidate = byEpgId["$stem.uk"] ?: byEpgId["$stem.ie"] ?: byEpgId["$stem.us"]
                 ukCandidate
             }
-            if (epgMatch != null && hasPlusOneMarker(epgMatch.name) == namePlusOne) {
+            if (epgMatch != null && hasPlusOneMarker(epgMatch.name) == namePlusOne && !clashes(epgMatch)) {
                 return epgMatch
             }
         }
         return null
+    }
+
+    private val NATION_REGEX = Regex(
+        """\b(northern ireland|n ireland|ni|ireland|irish|eire|scotland|scottish|wales|welsh|cymru)\b"""
+    )
+
+    /** The nation a channel name points at ("ni" for Northern Ireland, "ie", "scotland", "wales"), or null. */
+    internal fun nationMarker(name: String): String? {
+        val m = NATION_REGEX.find(normalizeNameKey(name)) ?: return null
+        return when (m.value) {
+            "northern ireland", "n ireland", "ni" -> "ni"
+            "ireland", "irish", "eire" -> "ie"
+            "scotland", "scottish" -> "scotland"
+            else -> "wales"
+        }
+    }
+
+    /** The registry channel owning guide id [tvgId] (also by its `.uk`/`.ie`/`.us` stem), or null. */
+    internal fun matchByEpgId(tvgId: String): UkChannelEntry? {
+        val t = tvgId.trim().lowercase().takeIf { it.isNotEmpty() } ?: return null
+        val stem = t.substringBefore('.')
+        return byEpgId[t] ?: byEpgId["$stem.uk"] ?: byEpgId["$stem.ie"] ?: byEpgId["$stem.us"]
     }
 
     fun findById(id: String): UkChannelEntry? = byId[id]

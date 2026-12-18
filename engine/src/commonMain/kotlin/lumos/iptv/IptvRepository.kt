@@ -353,7 +353,9 @@ class IptvRepository(
             tokenMutex.withLock { stalkerTokens[source.id] = refreshedToken }
             resolvedUrl
         } else {
-            CatchupUrlBuilder.buildM3uOrXtreamCatchupUrl(stream, source, startMs, endMs, nowMs) ?: return null
+            CatchupUrlBuilder.buildM3uOrXtreamCatchupUrl(
+                stream, source, startMs, endMs, nowMs, accountInfos[stream.sourceId]?.serverTimezone,
+            ) ?: return null
         }
 
         return ResolvedStream(

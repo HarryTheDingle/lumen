@@ -18,6 +18,7 @@ object CatchupUrlBuilder {
         startMs: Long,
         endMs: Long,
         nowMs: Long,
+        serverTimezone: String? = null,
     ): String? {
         val catchup = stream.catchup ?: return null
         if (catchup.mode == CatchupMode.STALKER) return null
@@ -32,14 +33,14 @@ object CatchupUrlBuilder {
         val offsetSec = ((nowMs - startMs) / 1000L).coerceAtLeast(0L)
 
         return when (catchup.mode) {
-            CatchupMode.XTREAM -> buildXtreamTimeshiftUrl(stream, source, catchup, startMs, durationMin)
+            CatchupMode.XTREAM -> buildXtreamTimeshiftUrl(stream, source, catchup, startMs, durationMin, serverTimezone)
             CatchupMode.XC -> {
                 val tpl = catchup.sourceTemplate?.takeIf { it.isNotBlank() }
                 if (tpl != null) {
                     val expanded = expandTemplate(tpl, startMs, endMs, nowMs, startSec, endSec, durationSec, offsetSec)
                     joinTemplate(stream.streamUrl, expanded)
                 } else {
-                    buildXtreamTimeshiftUrl(stream, source, catchup, startMs, durationMin)
+                    buildXtreamTimeshiftUrl(stream, source, catchup, startMs, durationMin, serverTimezone)
                 }
             }
             CatchupMode.DEFAULT -> {
@@ -84,9 +85,11 @@ object CatchupUrlBuilder {
         catchup: CatchupConfig,
         startMs: Long,
         durationMin: Long,
+        serverTimezone: String?,
     ): String? {
         val xtream = source as? IptvSource.Xtream
-        val timestamp = formatXtreamTimestamp(startMs)
+        // Xtream timeshift wants the start in the provider's own clock (server_info.timezone), not UTC.
+        val timestamp = formatXtreamTimestamp(startMs + ServerClock.offsetMinutes(serverTimezone, startMs) * 60_000L)
         if (xtream != null) {
             val base = xtream.serverUrl.trim().trimEnd('/')
             val user = urlEncode(xtream.username)
