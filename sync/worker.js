@@ -32,7 +32,7 @@ const STREMIO_API = "https://api.strem.io/api";
 
 // What can be kept. Per profile (":<viewer>"): progress (resume points), watched, myList, and Lumen's
 // own profile data (Home layout, hidden titles, taste, ratings…)
-const KEY = /^(viewers|kidsAllow|settings|addons|iptvSources|(homeLayout|hidden|cwDismissed|taste|ratings|progress|watched|myList|iptvPrefs):[\w-]{1,40})$/;
+const KEY = /^(viewers|kidsAllow|settings|addons|iptvSources|(launcher|homeLayout|hidden|cwDismissed|taste|ratings|progress|watched|myList|iptvPrefs):[\w-]{1,40})$/;
 const MAX_BODY = 1536 * 1024;
 const MAX_ENTRIES = 200;
 const MAX_VALUE = 200 * 1024;
