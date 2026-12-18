@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.11.2",
+          "buildVersion": "222",
+          "date": "2026-12-18T11:15:08Z",
+          "localizedDescription": "Player controls centred: the top bar now sits as far from the top as the bottom bar does from the bottom.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.2/Lumen.ipa",
+          "size": 26427359,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.11.1",
           "buildVersion": "220",
           "date": "2026-12-18T10:32:17Z",
@@ -123,11 +132,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.11.1",
-      "versionDate": "2026-12-18T10:32:17Z",
-      "versionDescription": "Versions: pick Extended, Encore, (Brand New) Brand New Day and other cuts from the \u22ef menu when a film has them. Check for updates in Settings.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.1/Lumen.ipa",
-      "size": 26426081
+      "version": "3.11.2",
+      "versionDate": "2026-12-18T11:15:08Z",
+      "versionDescription": "Player controls centred: the top bar now sits as far from the top as the bottom bar does from the bottom.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.2/Lumen.ipa",
+      "size": 26427359
     }
   ],
   "news": []
