@@ -20,6 +20,16 @@ data class Imported(val titles: Int, val addons: List<String>, val stremioKey: S
 /** One of the people watching (Lumen's viewers, synced) */
 data class Profile(val id: String, val name: String, val colour: String?, val kids: Boolean)
 
+/**
+ * A profile of someone else's Lumos account, shown beside this account's own (a guest on a family TV): its watching is
+ * kept on [account] (read and saved with [token]), never on the account the TV is signed in to. [id] is its id here;
+ * [remote] is its id on [account].
+ */
+data class LinkedProfile(val id: String, val name: String, val colour: String?, val remote: String, val token: String, val account: String)
+
+/** Another account signed in for a moment: its profiles to choose one from (see [Lumos.linkSignIn]) */
+class LinkOffer(val session: Session, val profiles: List<Profile>)
+
 /** Somewhere to carry on watching */
 data class Resume(
     val id: String,
@@ -38,7 +48,7 @@ data class Resume(
  * The whole app below the screens, as Swift (and Kotlin) sees it: simple calls that answer lists.
  * The app keeps [state] on disk between launches and gives it back with [restore].
  */
-class Lumos(syncServer: String) {
+class Lumos(private val syncServer: String) {
     internal val http = Engine.defaultHttp()
     internal var engine = Engine(emptyList(), null, http)
     val sync = Sync(syncServer, http)
@@ -73,13 +83,74 @@ class Lumos(syncServer: String) {
         viewer = "main"
         viewerChosen = false
         choices.clear()
+        linked.clear()
+        linkSince.clear()
         stremio = null
     }
 
     // ---- Profiles ----
 
-    fun profiles(): List<Profile> = values["viewers"]?.v?.obj()?.get("list").arr().mapNotNull { it.obj() }.mapNotNull { v ->
+    fun profiles(): List<Profile> = accountProfiles() + linked.map { Profile(it.id, it.name, it.colour, false) }
+
+    private fun accountProfiles(): List<Profile> = values["viewers"]?.v?.obj()?.get("list").arr().mapNotNull { it.obj() }.mapNotNull { v ->
         Profile(v.str("id") ?: return@mapNotNull null, v.str("name") ?: "Viewer", v.str("colour"), v.bool("kids") == true || v.int("kidsAge") != null)
+    }
+
+    // ---- Linked profiles: one profile of another account, kept on that account ----
+
+    private val linked = mutableListOf<LinkedProfile>()
+    private val linkSince = mutableMapOf<String, Long>()
+
+    fun linkedProfile(id: String): LinkedProfile? = linked.firstOrNull { it.id == id }
+    fun isLinked(id: String): Boolean = linked.any { it.id == id }
+
+    /** Signs in another account with its Stremio key (not this TV's own session) and lists its profiles */
+    @Throws(Exception::class)
+    suspend fun linkSignIn(stremioKey: String, deviceName: String): LinkOffer {
+        val other = Sync(syncServer, http)
+        val session = other.signInWithStremio(stremioKey, deviceName)
+        val entries = other.sync(0, emptyList()).second
+        val list = entries.firstOrNull { it.k == "viewers" }?.v?.obj()?.get("list").arr().mapNotNull { it.obj() }.mapNotNull { v ->
+            Profile(v.str("id") ?: return@mapNotNull null, v.str("name") ?: "Viewer", v.str("colour"), false)
+        }.ifEmpty { listOf(Profile("main", "Me", "#2f80ff", false)) }
+        return LinkOffer(session, list)
+    }
+
+    /** Brings one of [offer]'s profiles in; its id here */
+    fun addLinkedProfile(offer: LinkOffer, profile: Profile, now: Long): String {
+        linked.firstOrNull { it.account == offer.session.account && it.remote == profile.id }?.let { return it.id }
+        val id = "l" + now.toString(36)
+        linked += LinkedProfile(id, profile.name, profile.colour, profile.id, offer.session.token, offer.session.account)
+        return id
+    }
+
+    /** Takes a linked profile off this TV: its local copy goes; the other account is untouched */
+    fun removeLinkedProfile(id: String) {
+        if (!linked.removeAll { it.id == id }) return
+        linkSince.remove(id)
+        values.keys.filter { it.substringAfter(':', "") == id }.forEach { values.remove(it); dirty.remove(it) }
+        if (viewer == id) viewer = accountProfiles().firstOrNull()?.id ?: "main"
+    }
+
+    private fun linkSync(l: LinkedProfile) = Sync(syncServer, http, Session(l.token, l.account))
+
+    /** One round with each linked account: this profile's changes up under its id there, what changed there down */
+    private suspend fun syncLinked() {
+        for (l in linked.toList()) {
+            val mine = dirty.filter { it.substringAfter(':', "") == l.id }.mapNotNull { values[it] }
+            val out = mine.map { Entry(it.k.substringBefore(':') + ":" + l.remote, it.t, it.v) }
+            val (now, entries) = runCatching { linkSync(l).sync(linkSince[l.id] ?: 0, out) }.getOrNull() ?: continue
+            for (c in mine) if (values[c.k] === c) dirty.remove(c.k)
+            for (e in entries) {
+                if (e.k.substringAfter(':', "") != l.remote) continue
+                val key = e.k.substringBefore(':') + ":" + l.id
+                val had = values[key]
+                values[key] = if (e.k.substringBefore(':') in MERGED && had != null) {
+                    Entry(key, maxOf(e.t, had.t), mergeTitles(had.v.obj() ?: JsonObject(emptyMap()), e.v.obj() ?: JsonObject(emptyMap())))
+                } else if (had == null || e.t >= had.t) Entry(key, e.t, e.v) else had
+            }
+            linkSince[l.id] = now
+        }
     }
 
     fun chooseProfile(id: String) { viewer = id; viewerChosen = true }
@@ -109,15 +180,18 @@ class Lumos(syncServer: String) {
 
     fun renameProfile(id: String, name: String, now: Long) {
         if (name.isBlank()) return
+        if (isLinked(id)) { linked.replaceAll { if (it.id == id) it.copy(name = name.trim().take(20)) else it }; return }
         saveViewers(viewerList().map { if (it.str("id") == id) JsonObject(it + ("name" to JsonPrimitive(name.trim().take(20)))) else it }, removedViewers(), now)
     }
 
     fun recolourProfile(id: String, colour: String, now: Long) {
+        if (isLinked(id)) { linked.replaceAll { if (it.id == id) it.copy(colour = colour) else it }; return }
         saveViewers(viewerList().map { if (it.str("id") == id) JsonObject(it + ("colour" to JsonPrimitive(colour))) else it }, removedViewers(), now)
     }
 
     /** Takes a person off (never the last one); kept in "removed" so another device doesn't bring them back */
     fun removeProfile(id: String, now: Long) {
+        if (isLinked(id)) { removeLinkedProfile(id); return }
         val list = viewerList()
         if (list.size < 2 || list.none { it.str("id") == id }) return
         saveViewers(list.filter { it.str("id") != id }, removedViewers() + id, now)
@@ -157,11 +231,11 @@ class Lumos(syncServer: String) {
 
     /** Top Picks for a profile, from the sync server (see [Sync.picks]) */
     @Throws(Exception::class)
-    suspend fun picks(viewer: String): String = sync.picks(viewer)
+    suspend fun picks(viewer: String): String = linkedProfile(viewer)?.let { linkSync(it).picks(it.remote) } ?: sync.picks(viewer)
 
     /** AI search for a profile, from the sync server (see [Sync.ask]) */
     @Throws(Exception::class)
-    suspend fun ask(viewer: String, prompt: String): String = sync.ask(viewer, prompt)
+    suspend fun ask(viewer: String, prompt: String): String = linkedProfile(viewer)?.let { linkSync(it).ask(it.remote, prompt) } ?: sync.ask(viewer, prompt)
 
     /** A title's review scores, from the sync server (see [Sync.scores]) */
     @Throws(Exception::class)
@@ -281,7 +355,8 @@ class Lumos(syncServer: String) {
     private val syncLock = kotlinx.coroutines.sync.Mutex()
 
     private suspend fun syncOnce(): Boolean {
-        val changes = dirty.mapNotNull { values[it] }
+        // (a linked profile's keys go to its own account, never this one)
+        val changes = dirty.filter { k -> linked.none { it.id == k.substringAfter(':', "") } }.mapNotNull { values[it] }
         val (now, entries) = runCatching { sync.sync(since, changes) }.getOrElse { return false }
         // (only what went is clean: a key changed again while the answer was on its way stays to be sent, or that change
         // was never sent anywhere)
@@ -293,6 +368,7 @@ class Lumos(syncServer: String) {
             } else if (mine == null || e.t >= mine.t) e else mine
         }
         since = now
+        syncLinked()
         if (!viewerChosen) profiles().firstOrNull()?.let { if (profiles().none { p -> p.id == viewer }) viewer = it.id }
         return true
     }
@@ -385,6 +461,10 @@ class Lumos(syncServer: String) {
         // (choices kept since 2026-11-17 are ones made by hand; before, every stream played was kept, pinning titles)
         put("choicesByHand", true)
         put("dirty", kotlinx.serialization.json.JsonArray(dirty.map(::JsonPrimitive)))
+        put("linked", JsonArray(linked.map { l -> buildJsonObject {
+            put("id", l.id); put("name", l.name); l.colour?.let { put("colour", it) }; put("remote", l.remote)
+            put("token", l.token); put("account", l.account); put("since", linkSince[l.id] ?: 0)
+        } }))
         put("values", JsonObject(values.mapValues { (_, e) -> buildJsonObject { put("t", e.t); put("v", e.v) } }))
         put("networks", speed.state())
     }.toString()
@@ -396,6 +476,11 @@ class Lumos(syncServer: String) {
         viewerChosen = o.bool("viewerChosen") == true
         if (o.bool("choicesByHand") == true) o["choices"].obj()?.forEach { (k, v) -> (v as? JsonPrimitive)?.content?.let { choices[k] = it } }
         dirty += o.strings("dirty")
+        (o["linked"] as? JsonArray)?.mapNotNull { it.obj() }?.forEach { l ->
+            val id = l.str("id") ?: return@forEach
+            linked += LinkedProfile(id, l.str("name") ?: "Viewer", l.str("colour"), l.str("remote") ?: "main", l.str("token") ?: return@forEach, l.str("account") ?: "")
+            linkSince[id] = l.long("since") ?: 0
+        }
         o["values"].obj()?.forEach { (k, e) -> e.obj()?.let { values[k] = Entry(k, it.long("t") ?: 0, it["v"] ?: kotlinx.serialization.json.JsonNull) } }
         speed.restore(o["networks"].obj())
     }

@@ -4,6 +4,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -100,6 +102,49 @@ class SyncTest {
             assertEquals(600, got.single { it.k == "progress:main" }.v.obj()!!["tt0944947"].obj()!!.int("position"))
             assertEquals(2, ipad.devices().size)
             println("Signed the TV in with ${pending.code}; resume point synced")
+        }
+    }
+
+    /** A TV signed in to one account with a profile linked from another: its watching goes to that other account only */
+    @Test fun linkedProfileKeepsItsWatchingOnItsOwnAccount() {
+        val server = System.getProperty("sync")?.takeIf { it.startsWith("http") } ?: return
+        runBlocking {
+            val http = Engine.defaultHttp()
+            val dad = Sync(server, http); dad.createAccount("local-setup-phrase", "Dad's TV")
+            val harry = Sync(server, http); harry.createAccount("local-setup-phrase", "Harry's phone")
+            harry.sync(0, listOf(Entry("viewers", 1000, buildJsonObject {
+                put("current", "main")
+                putJsonArray("list") { add(buildJsonObject { put("id", "main"); put("name", "Harry"); put("colour", "#2f80ff") }) }
+            })))
+
+            val tv = Lumos(server)
+            tv.clock = { System.currentTimeMillis() }
+            tv.useSession(dad.session!!.token, dad.session!!.account)
+            tv.syncNow()
+            val offer = LinkOffer(harry.session!!, listOf(Profile("main", "Harry", "#2f80ff", false)))
+            val id = tv.addLinkedProfile(offer, offer.profiles[0], System.currentTimeMillis())
+            assertTrue(tv.profiles().any { it.id == id && it.name == "Harry" })
+            // (it survives the app closing)
+            val again = Lumos(server).apply { restore(tv.state()); useSession(dad.session!!.token, dad.session!!.account) }
+            assertTrue(again.isLinked(id))
+
+            again.chooseProfile(id)
+            again.saveProgress("tt0944947", "series", "tt0944947:1:2", "Thrones", null, 600.0, 3000.0, System.currentTimeMillis())
+            again.syncNow()
+            val onHarry = harry.sync(0, emptyList()).second
+            assertEquals(600, onHarry.single { it.k == "progress:main" }.v.obj()!!["tt0944947"].obj()!!.int("position"))
+            val onDad = dad.sync(0, emptyList()).second
+            assertTrue(onDad.none { it.k.startsWith("progress") }, "nothing of the linked profile on the TV's own account")
+            assertTrue(onDad.none { it.k == "viewers" && it.v.toString().contains("Harry") })
+
+            // what Harry watches elsewhere comes to the TV
+            harry.sync(0, listOf(Entry("progress:main", System.currentTimeMillis() + 10, buildJsonObject {
+                putJsonObject("tt1160419") { put("at", System.currentTimeMillis() + 10); put("video", "tt1160419"); put("type", "movie"); put("name", "Dune"); put("position", 900); put("duration", 9000) }
+            })))
+            again.syncNow()
+            assertNotNull(again.resumeOf("tt1160419"))
+            again.removeLinkedProfile(id)
+            assertTrue(again.profiles().none { it.id == id })
         }
     }
 }

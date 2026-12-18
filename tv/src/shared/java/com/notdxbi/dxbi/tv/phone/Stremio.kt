@@ -540,6 +540,14 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         dx("viewers.recolour", id, colour)
         refreshExtras()
     }
+    /** Whether a profile is one linked from another Lumen account (see [Engine.linkSignIn]) */
+    fun isLinked(id: String): Boolean = engine.isLinked(id)
+    suspend fun linkSignIn(key: String) = engine.linkSignIn(key)
+    fun addLinkedViewer(offer: lumos.engine.LinkOffer, profile: lumos.engine.Profile) = scope.launch {
+        profileAutoChosen = false
+        engine.addLinkedProfile(offer, profile)
+        refreshExtras()
+    }
     fun removeViewer(id: String) = scope.launch { dx("viewers.remove", id); refreshExtras() }
 
     // ---------------------------------------------------------------------------------------------

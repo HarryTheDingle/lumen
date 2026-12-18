@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import com.notdxbi.dxbi.tv.phone.santaHat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,9 @@ private fun profileColour(hex: String?): Color = runCatching { Color(android.gra
 fun ProfileAvatar(name: String, colour: String?, size: Dp = 36.dp) {
     val c = profileColour(colour)
     Box(
-        Modifier.size(size).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c.copy(alpha = 0.62f))), CircleShape),
+        Modifier.size(size).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c.copy(alpha = 0.62f))), CircleShape)
+            // (Christmas: a Santa hat, when that switch is on)
+            .santaHat(com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.hats),
         contentAlignment = Alignment.Center,
     ) {
         Text(name.trim().take(1).uppercase(), fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -93,6 +96,8 @@ fun ProfilePicker(stremio: Stremio, onDone: () -> Unit) {
         LumenClock(Modifier.align(Alignment.TopEnd))
         when (val s = screen) {
             is Viewer, NEW -> ProfileEditor(stremio, s as? Viewer, viewers.size) { screen = null }
+            ADD -> AddProfileChoice(onThisAccount = { screen = NEW }, onLink = { screen = LINK }, onClose = { screen = null })
+            LINK -> LinkProfile(stremio) { screen = null }
             else -> {
                 FocusOnOpen(first, viewers.size)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -107,11 +112,12 @@ fun ProfilePicker(stremio: Stremio, onDone: () -> Unit) {
                                     modifier = Modifier.then(if (i == 0 || v.id == current?.id) Modifier.focusRequester(first) else Modifier),
                                 ) { ProfileAvatar(v.name, v.colour, 112.dp) }
                                 Text(if (managing) "Edit" else v.name, fontSize = 15.sp, color = if (managing) Dx.Muted else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 128.dp))
+                                if (stremio.isLinked(v.id)) Text("Linked", fontSize = 12.sp, color = Dx.Faint)
                                 if (managing) Text(v.name, fontSize = 13.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 128.dp))
                             }
                         }
                         if (viewers.size < 8) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Circle(onClick = { screen = NEW }) {
+                            Circle(onClick = { screen = ADD }) {
                                 Box(Modifier.size(112.dp).background(Color.White.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Filled.Add, contentDescription = "Add profile", tint = Color.White, modifier = Modifier.size(44.dp))
                                 }
@@ -130,6 +136,85 @@ fun ProfilePicker(stremio: Stremio, onDone: () -> Unit) {
 }
 
 private val NEW = Any()
+private val ADD = Any()
+private val LINK = Any()
+
+/** Add a profile: on the account this TV is signed in to, or one from your own Lumen account (a guest here) */
+@Composable
+private fun AddProfileChoice(onThisAccount: () -> Unit, onLink: () -> Unit, onClose: () -> Unit) {
+    val first = remember { FocusRequester() }
+    FocusOnOpen(first)
+    Column(Modifier.width(480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Add a profile", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Where does this profile live?", fontSize = 15.sp, color = Dx.Muted)
+        Spacer(Modifier.height(8.dp))
+        Pill("On this account", selected = true, onClick = onThisAccount, modifier = Modifier.focusRequester(first))
+        Text("A new person on the account this TV is signed in to.", fontSize = 13.sp, color = Dx.Faint)
+        Pill("From my own Lumen account", selected = false, onClick = onLink)
+        Text("One profile of your own account. Its history and picks stay on your account; this account and its profiles aren't changed.", fontSize = 13.sp, color = Dx.Faint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Pill("Cancel", selected = false, onClick = onClose)
+    }
+}
+
+/** Sign in to your own account with Stremio's link code (as signing in does), then choose which one profile to bring */
+@Composable
+private fun LinkProfile(stremio: Stremio, onClose: () -> Unit) {
+    var link by remember { mutableStateOf<Stremio.LinkCode?>(null) }
+    var offer by remember { mutableStateOf<lumos.engine.LinkOffer?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    val first = remember { FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (offer == null) {
+            val made = stremio.linkCreate()
+            link = made
+            if (made == null) { status = "Can't connect to Stremio. Trying again…"; kotlinx.coroutines.delay(15_000); continue }
+            status = null
+            val until = System.currentTimeMillis() + 4 * 60_000
+            while (System.currentTimeMillis() < until) {
+                kotlinx.coroutines.delay(3_000)
+                val key = stremio.linkRead(made.code) ?: continue
+                status = "Signing in to your account…"
+                val result = runCatching { stremio.linkSignIn(key) }
+                result.onSuccess { offer = it; return@LaunchedEffect }
+                status = result.exceptionOrNull()?.message ?: "That didn't work. Try again."
+                break
+            }
+        }
+    }
+    val o = offer
+    if (o != null) {
+        FocusOnOpen(first, o.profiles.size)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text("Which profile is yours?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Only this one comes to this TV.", fontSize = 14.sp, color = Dx.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                o.profiles.forEachIndexed { i, p ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Circle(onClick = { stremio.addLinkedViewer(o, p); onClose() }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                            ProfileAvatar(p.name, p.colour, 112.dp)
+                        }
+                        Text(p.name, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 128.dp))
+                    }
+                }
+            }
+            Pill("Cancel", selected = false, onClick = onClose)
+        }
+    } else {
+        Column(Modifier.width(420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Sign in to your own account", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Box(Modifier.size(190.dp).background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(Dx.RPanel)).padding(12.dp)) {
+                link?.let { coil3.compose.AsyncImage(model = it.qrUrl, contentDescription = "QR code to sign in with Stremio", modifier = Modifier.fillMaxSize()) }
+            }
+            Text("Scan, or go to link.stremio.com and enter", fontSize = 13.sp, color = Dx.Muted)
+            Text(link?.code ?: "· · · ·", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 6.sp)
+            Text("Use your own Stremio login, not this TV's.", fontSize = 13.sp, color = Dx.Faint)
+            status?.let { Text(it, fontSize = 14.sp, color = Color.White) }
+            Pill("Cancel", selected = false, onClick = onClose, modifier = Modifier.focusRequester(first))
+        }
+        FocusOnOpen(first)
+    }
+}
 
 /** Name and colour of a profile; Delete for one that exists */
 @Composable

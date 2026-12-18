@@ -140,6 +140,7 @@ class Engine(context: Context) {
         core.preferImax = LumosSettings.on(prefs, "preferImax")
         core.preferredAddon = LumosSettings.text(prefs, "quickPlayAddon")
         core.fallbackAsk = LumosSettings.text(prefs, "quickPlayFallback") == "ask"
+        Festive.refresh(prefs)
     }
 
     /**
@@ -210,6 +211,23 @@ class Engine(context: Context) {
     /** Signs in with a Stremio email and password typed on the TV: the same as the link code from then on (the password isn't kept) */
     suspend fun signInWithStremio(email: String, password: String): Pair<Int, Int> =
         signInWithStremio(withContext(one) { core.stremioLogin(email.trim(), password) })
+
+    /**
+     * Link a profile from your own Lumen account (Stremio's link code, finished on a phone): signs that account in for a
+     * moment and answers its profiles. This TV stays signed in to its own account; nothing is written to it for the profile.
+     */
+    suspend fun linkSignIn(key: String): lumos.engine.LinkOffer =
+        withContext(one) { core.linkSignIn(key, "${Build.MANUFACTURER} ${Build.MODEL}".trim()) }
+
+    /** The one chosen profile of [offer] joins the people on this TV; its watching is read from and kept on its own account */
+    suspend fun addLinkedProfile(offer: lumos.engine.LinkOffer, profile: lumos.engine.Profile) {
+        withContext(one) { core.addLinkedProfile(offer, profile, now()) }
+        save()
+        tell("viewers", obj(core.phone.viewers()))
+        scope.launch { runCatching { core.syncNow() }; save(); tell("viewers", obj(core.phone.viewers())) }
+    }
+
+    fun isLinked(id: String): Boolean = core.isLinked(id)
 
     private fun checkAddons() { needsAddons.value = core.signedIn && addons.isEmpty() && !prefs.getBoolean("addonsSkipped", false) }
 
