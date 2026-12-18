@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.11.1",
+          "buildVersion": "220",
+          "date": "2026-12-18T10:32:17Z",
+          "localizedDescription": "Versions: pick Extended, Encore, (Brand New) Brand New Day and other cuts from the \u22ef menu when a film has them. Check for updates in Settings.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.1/Lumen.ipa",
+          "size": 26426081,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.10.0",
           "buildVersion": "200",
           "date": "2026-12-09T22:15:22Z",
@@ -114,11 +123,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.10.0",
-      "versionDate": "2026-12-09T22:15:22Z",
-      "versionDescription": "Add, switch off and remove Live TV providers on iPhone and iPad (they're shared with your TV). Mark Up to Here now ticks every earlier episode and season. Watching syncs with your other devices as often as the TV does.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.10.0/Lumen.ipa",
-      "size": 26360104
+      "version": "3.11.1",
+      "versionDate": "2026-12-18T10:32:17Z",
+      "versionDescription": "Versions: pick Extended, Encore, (Brand New) Brand New Day and other cuts from the \u22ef menu when a film has them. Check for updates in Settings.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.1/Lumen.ipa",
+      "size": 26426081
     }
   ],
   "news": []
