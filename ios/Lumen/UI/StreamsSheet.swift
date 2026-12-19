@@ -65,6 +65,10 @@ struct StreamsSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
+                    // (a version chosen in the ⋯ menu: the list is that version's streams only)
+                    if let version = choices?.version {
+                        Text("\(version) only · change it in the ⋯ menu").font(.footnote).foregroundStyle(Dx.muted)
+                    }
                     if NetworkStatus.shared.saving { savingNote }
                     if let best = choices?.picked { pick(best) }
                     if let why = choices?.loweredNote, !NetworkStatus.shared.saving {

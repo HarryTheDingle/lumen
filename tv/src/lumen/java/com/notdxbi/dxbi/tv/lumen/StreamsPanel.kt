@@ -116,6 +116,8 @@ fun StreamsPanel(
                         Column(Modifier.padding(bottom = 8.dp)) {
                             Text(heading, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             subheading?.let { Text(it, fontSize = 14.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            // (a version chosen in Versions: the list is that version's streams only)
+                            choices?.version?.let { Text("$it only · change it in Versions", fontSize = 14.sp, color = Dx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                     if (best != null) {

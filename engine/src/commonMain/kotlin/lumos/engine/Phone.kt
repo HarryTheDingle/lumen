@@ -412,7 +412,9 @@ class Phone(private val lumos: Lumos) {
     /** Lumen's stream list for the video being loaded (StreamChoices), with Just press Play's pick */
     fun streams(): String {
         val video = streamsVideo
-        val list = described()
+        // (a version chosen in Versions: only that version's streams, so choosing one by hand can't land on another cut)
+        val version = chosenVersion()
+        val list = inVersion(described(), version)
         // (the list as shown: the indexes Play, the player's Streams button and the checks before Play name are into this one)
         shown = list
         val choice = pick(list)
@@ -424,6 +426,7 @@ class Phone(private val lumos: Lumos) {
             put("pick", choice?.index ?: -1)
             put("how", choice?.how ?: "best")
             put("speed", round1(fitSpeed))
+            version?.let { put("version", it.ifEmpty { AS_RELEASED }) }
             choice?.lowered?.let { (from, to, why) -> putJsonObject("lowered") { put("from", from); put("to", to); put("why", why) } }
         }.toString()
         // (the items written once for each list, and the whole answer handed back as the same string while nothing's
@@ -437,6 +440,22 @@ class Phone(private val lumos: Lumos) {
         return answer
     }
     private var itemsMemo: Pair<List<Pair<Stream, Described>>, String>? = null
+
+    /** The version chosen by hand for what's open ("" as released), when its streams come in more than one; else null */
+    private fun chosenVersion(): String? {
+        if (!lumos.versionChosen(openId)) return null
+        return if (described().map { it.second.edition }.distinct().size < 2) null else lumos.versionFor(openId).orEmpty()
+    }
+
+    /** [list] kept to [version]'s streams (the same list each time, so [streams]'s answer is still handed back unmade) */
+    private fun inVersion(list: List<Pair<Stream, Described>>, version: String?): List<Pair<Stream, Described>> {
+        if (version == null) return list
+        versionMemo?.let { (l, v, kept) -> if (l === list && v == version) return kept }
+        val kept = list.filter { it.second.edition.orEmpty() == version }.ifEmpty { list }
+        versionMemo = Triple(list, version, kept)
+        return kept
+    }
+    private var versionMemo: Triple<List<Pair<Stream, Described>>, String, List<Pair<Stream, Described>>>? = null
     private var streamsMemo: Triple<String, String, String>? = null
 
     /** The stream at [index] of [streams], ready for the player: its link (TorBox's for a torrent), headers and label */
@@ -740,6 +759,9 @@ class Phone(private val lumos: Lumos) {
 
     private companion object {
         val HOURS = Regex("""(\d+)\s*h""")
+        val STATED_HM = Regex("""\b([1-9])\s?h(?:rs?|ours?)?\s?([0-5]?\d)\s?m(?:in(?:s|utes)?)?\b""", RegexOption.IGNORE_CASE)
+        val STATED_CLOCK = Regex("""⏱\uFE0F?\s*([1-9]):([0-5]\d)(?::[0-5]\d)?""")
+        val STATED_MIN = Regex("""\b(\d{2,3})\s?(?:min|mins|minutes)\b""", RegexOption.IGNORE_CASE)
         val MINS = Regex("""(\d+)\s*m""")
         val DIGITS = Regex("""\d+""")
         val INFO_HASH = Regex("""(?i)(?:^|[^0-9a-f])([0-9a-f]{40})(?:[^0-9a-f]|$)""")
@@ -840,6 +862,22 @@ class Phone(private val lumos: Lumos) {
         mapOf("Remux" to "Disc quality", "BluRay" to "Blu-ray", "WEB" to "Web", "HDTV" to "TV broadcast", "CAM" to "Cinema recording", "Other" to "Video")[d.source],
         d.edition,
     ).joinToString(" · ")
+    /** What a version's streams come in: "4K Dolby Vision, 1080p · Atmos · 12 streams · 18–62 GB" */
+    private fun comesIn(ds: List<Described>): String {
+        val pictures = ds.filter { it.res > 0 }.groupBy { it.res }.entries.sortedByDescending { it.key }.map { (r, g) ->
+            qualityName(r) + when { g.any { it.dv } -> " Dolby Vision"; g.any { it.hdr } -> " HDR"; else -> "" }
+        }
+        val sizes = ds.map { it.size / 1e9 }.filter { it > 0.05 }
+        fun gb(x: Double) = if (x >= 10) x.toInt().toString() else (kotlin.math.round(x * 10) / 10).toString()
+        return listOfNotNull(
+            pictures.joinToString(", "),
+            "IMAX".takeIf { ds.any { it.imax } },
+            "Atmos".takeIf { ds.any { it.atmos } },
+            if (ds.size == 1) "1 stream" else "${ds.size} streams",
+            sizes.takeIf { it.isNotEmpty() }?.let { if (it.min() == it.max()) "${gb(it.min())} GB" else "${gb(it.min())}–${gb(it.max())} GB" },
+        ).joinToString(" · ")
+    }
+
     private fun qualityName(r: Int) = when (r) { 2160 -> "4K"; 1440 -> "1440p"; 1080 -> "1080p"; 720 -> "720p"; 0 -> "Unknown"; else -> "SD" }
 
     private fun option(s: Stream, d: Described) = buildJsonObject {
@@ -877,6 +915,16 @@ class Phone(private val lumos: Lumos) {
         val m = MINS.find(r)?.groupValues?.get(1)?.toIntOrNull() ?: if (h == 0) DIGITS.find(r)?.value?.toIntOrNull() ?: 0 else 0
         return (h * 60 + m).also { minutesMemo = r to it }
     }
+    /** How long a version runs, when its streams' names say ("2h 58m", "178 min", "⏱ 2:58:00"): the most often said */
+    private fun statedMinutes(streams: List<Stream>): Int? = streams.mapNotNull { st ->
+        val text = listOfNotNull(st.name, st.title, st.filename).joinToString(" ")
+        STATED_HM.find(text)?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+            ?: STATED_CLOCK.find(text)?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+            ?: STATED_MIN.find(text)?.groupValues?.get(1)?.toInt()
+    }.filter { it in 40..600 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+    private fun hoursAndMinutes(m: Int) = if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
+
     /** (worked out once a title: the ranking asks for it for every stream) */
     private var minutesMemo: Pair<String, Int>? = null
 
@@ -987,6 +1035,12 @@ class Phone(private val lumos: Lumos) {
                     put("label", listOfNotNull(qualityName(d.res), if (d.dv) "Dolby Vision" else if (d.hdr) "HDR" else null, "IMAX".takeIf { d.imax }).joinToString(" · "))
                     put("streams", streams.size)
                     put("chosen", e == chosen)
+                    // (the info button: what this version is, and what it comes in)
+                    put("name", e ?: AS_RELEASED)
+                    put("about", Editions.about(e))
+                    put("comesIn", comesIn(streams.map { it.second }))
+                    // (as released: the title's own running time; another cut: only where its streams say how long it is)
+                    put("runtime", (if (e == null) minutes.takeIf { it > 0 } else statedMinutes(streams.map { it.first }))?.let(::hoursAndMinutes) ?: "Not listed")
                 })
             }
         }.toString()

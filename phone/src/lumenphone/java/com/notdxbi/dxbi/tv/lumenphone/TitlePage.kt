@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -655,6 +657,9 @@ private fun MoreMenu(
 ) {
     val context = LocalContext.current
     val hasPlace = d != null && d.resumeMs > 0 && (if (ref.type == "series") nextVideo(d)?.id == d.resumeVideoId else d.resumeVideoId == ref.id)
+    // (a version's ⓘ: what each version is, how long it runs and what it comes in)
+    var versionsInfo by remember { mutableStateOf(false) }
+    if (versionsInfo) VersionsInfoDialog(title.name, versions) { versionsInfo = false }
     DropdownMenu(expanded = open, onDismissRequest = close) {
         if (hasPlace) DropdownMenuItem(text = { Text("Start from the Beginning") }, onClick = { close(); fromStart() })
         if (ref.type == "series" && ready) DropdownMenuItem(text = { Text("Shuffle") }, onClick = { close(); shuffle() })
@@ -667,8 +672,14 @@ private fun MoreMenu(
         // (another cut of the film in the streams: Extended, Encore, a Director's Cut. The tick is the one Play plays)
         if (versions.size > 1) versions.forEach { v ->
             DropdownMenuItem(
-                text = { Text("${v.edition ?: "As released"} · ${v.label}") },
+                text = { Text("${v.name} · ${v.label}") },
                 leadingIcon = if (v.chosen) ({ Icon(Icons.Filled.Check, contentDescription = "Playing this version") }) else null,
+                trailingIcon = {
+                    androidx.compose.material3.IconButton(onClick = { close(); versionsInfo = true }) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Info, contentDescription = "What's different")
+                    }
+                },
+                // (Choose a Stream then lists this version's streams only)
                 onClick = { close(); chooseVersion(v) },
             )
         }
@@ -735,4 +746,27 @@ private fun About(title: Title, d: Details?, layout: AppLayout) {
             if (info.isNotEmpty()) Text(info.joinToString(" · "), color = Dx.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
         }
     }
+}
+
+/** A version's ⓘ: each version of the film, what it is, how long it runs and what its streams come in */
+@Composable
+private fun VersionsInfoDialog(name: String, versions: List<Stremio.Version>, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Done") } },
+        title = { Text("$name · Versions") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                versions.forEach { v ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(v.name + if (v.chosen) "  ✓" else "", fontWeight = FontWeight.SemiBold, color = Dx.Text)
+                        if (v.runtime.isNotEmpty()) Text("Runtime: ${v.runtime}", fontSize = 13.sp, color = Dx.Muted)
+                        if (v.comesIn.isNotEmpty()) Text(v.comesIn, fontSize = 13.sp, color = Dx.Muted)
+                        if (v.about.isNotEmpty()) Text(v.about, fontSize = 14.sp, color = Dx.Text)
+                    }
+                }
+                Text("Choosing a version plays it, and Choose a Stream then lists its streams only.", fontSize = 13.sp, color = Dx.Muted)
+            }
+        },
+    )
 }

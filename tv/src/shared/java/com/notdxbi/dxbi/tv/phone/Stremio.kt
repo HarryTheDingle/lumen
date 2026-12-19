@@ -123,6 +123,15 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
                 if (v != null) applyViewers(v)
             }
         }
+        // After every sync, as the TV always had it through Continue Watching: the ticks, My List and the Library grid
+        // read again, since another device's marks needn't change Continue Watching at all
+        scope.launch {
+            engine.state("synced").collect { s ->
+                if (s == null || !engine.ready.value) return@collect
+                refreshExtras()
+                libraryShown?.let { loadLibrary(it.ifEmpty { null }) }
+            }
+        }
         scope.launch {
             engine.state("picks").collect { answer ->
                 if (answer != null) applyPicks(answer)
@@ -324,11 +333,13 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     }
 
     /** A version of the open title its streams come in (Extended, Encore...; null: as released) */
-    data class Version(val edition: String?, val label: String, val chosen: Boolean)
+    /** [name]: the edition or "As released"; [about]: what the version is; [comesIn]: its qualities, streams and sizes (the info button) */
+    data class Version(val edition: String?, val label: String, val chosen: Boolean, val name: String = edition ?: "As released", val about: String = "", val comesIn: String = "", val runtime: String = "")
 
     /** The open title's versions, when its streams come in more than one ([] otherwise) */
     suspend fun versions(): List<Version> = (dx("phone.versions") as? JSONArray)?.objects()?.map {
-        Version(it.optString("edition").ifEmpty { null }, it.optString("label"), it.optBoolean("chosen"))
+        val edition = it.optString("edition").ifEmpty { null }
+        Version(edition, it.optString("label"), it.optBoolean("chosen"), it.optString("name").ifEmpty { edition ?: "As released" }, it.optString("about"), it.optString("comesIn"), it.optString("runtime"))
     }.orEmpty()
 
     /** Play plays [edition] of the open title (null: as released) */
@@ -577,7 +588,11 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     // ---------------------------------------------------------------------------------------------
     // Library (My List's See All)
 
+    /** The Library grid's type last loaded ("" for all), to load again after a sync; null before it's opened */
+    private var libraryShown: String? = null
+
     fun loadLibrary(type: String?) = scope.launch {
+        libraryShown = type.orEmpty()
         val request = JSONObject().put("type", type ?: JSONObject.NULL).put("sort", "lastwatched")
         ask("load", JSONObject().put("field", "library").put("model", "LibraryWithFilters").put("args", JSONObject().put("request", request)))
     }

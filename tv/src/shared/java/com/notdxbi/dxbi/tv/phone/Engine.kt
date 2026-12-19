@@ -303,6 +303,8 @@ class Engine(context: Context) {
             obj(core.phone.details())?.takeIf { it.optJSONObject("meta")?.optString("id") == open }?.let { details = it; tell("meta_details", it) }
         }
         picksAnswer()
+        // (what's watched and My List can change with nothing in Continue Watching changing: the apps read them again)
+        tell("synced", JSONObject().put("at", now()))
     }
 
     private fun tellInstalledAddons(list: List<String>) {
@@ -502,8 +504,14 @@ class Engine(context: Context) {
             }
             "videoWatched" -> {
                 // (up to here: the episode and all before it; the one marked alone otherwise)
-                if (args.optBoolean("upTo") && args.optBoolean("value")) runCatching { core.phone.markWatchedUpTo(args.optString("id"), now()) }
-                else {
+                if (args.optBoolean("upTo") && args.optBoolean("value")) {
+                    runCatching { core.phone.markWatchedUpTo(args.optString("id"), now()) }
+                    // (the show's page is the one to tick: on a phone the pages stack, and the title open in the engine
+                    // can be another one by now, which left the episodes before it unticked until the show was opened again)
+                    showOf(args.optString("id"))?.takeIf { it != details?.optJSONObject("meta")?.optString("id") }?.let { show ->
+                        details = obj(runCatching { core.phone.open("series", show) }.getOrDefault("{}"))
+                    }
+                } else {
                     core.setWatched(args.optString("id"), args.optBoolean("value"), now())
                     if (args.optBoolean("value")) core.phone.moveOn(setOf(args.optString("id")), now())
                 }
@@ -907,6 +915,13 @@ class Engine(context: Context) {
         }
         tell("continue_watching_preview", obj(core.phone.continueWatching()))
         scope.launch { runCatching { core.syncNow() }; save() }
+    }
+
+    /** A series episode's show ("tt1:2:5" → "tt1"), null for anything else */
+    private fun showOf(videoId: String): String? {
+        val parts = videoId.split(':')
+        if (parts.size < 3 || parts.takeLast(2).any { it.toIntOrNull() == null }) return null
+        return parts.dropLast(2).joinToString(":")
     }
 
     private fun obj(text: String?): JSONObject? = text?.let { runCatching { JSONTokener(it).nextValue() as? JSONObject }.getOrNull() }

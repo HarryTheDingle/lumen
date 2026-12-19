@@ -246,6 +246,8 @@ data class StreamChoices(
     val speed: Double = 0.0,
     /** Why a lighter stream than the best was picked: "cap" (the quality set for this network) or "speed", with both qualities */
     val lowered: Lowered? = null,
+    /** The version chosen in Versions ("Extended", "As released"...), when the list keeps to its streams (else null) */
+    val version: String? = null,
 ) {
     data class Lowered(val from: Int, val to: Int, val why: String) {
         private fun name(r: Int) = when (r) { 2160 -> "4K"; 1440 -> "1440p"; 1080 -> "1080p"; 720 -> "720p"; else -> "SD" }
@@ -284,6 +286,7 @@ data class StreamChoices(
             o.optJSONArray("items").objects().mapIndexed(StreamOption::from),
             o.optDouble("speed", 0.0),
             o.optJSONObject("lowered")?.let { Lowered(it.optInt("from"), it.optInt("to"), it.optString("why")) },
+            o.text("version"),
         )
     }
 }

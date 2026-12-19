@@ -25,14 +25,18 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Your Stats | ✓ | ✓ | ✓ | |
 | Downloads | – | ✓ | ✓ | |
 | Live TV, Guide | ✓ | ✓ | ✓ | |
+| Live TV hidden from the menu until a provider is added | ✓ | – | – | TV only (Harry's TV list, 2026-12-19). Added from Settings → Live TV → Add a TV provider. The phones' TV tab still shows, with its Add a Provider note |
 | Live TV providers: add, switch off, remove | ✓ | ✓ | ✓ | The account's list (`iptvSources`), synced. TV: QR to the phone page, Settings → Live TV. Phones: the TV tab's gear, paste the login message (engine ProviderForm.kt reads and checks it) |
 | Mark up to here as watched (earlier seasons too) | ✓ | ✓ | ✓ | Engine Phone.markWatchedUpTo; fetches the show if it isn't the open title |
 | Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |
 | Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
+| New version told | ✓ | ✓ | ✓ | Android: the in-app Update panel. iOS: reads the SideStore source (ios-source/source.json); an alert when open, a notification from iOS's background app refresh (Updates.swift) |
 | Adaptive / app icon | ✓ | ✓ | ✓ | TV launchers show banner.png |
 | Christmas look: Automatic (1 Dec – 6 Jan) / On / Off, each touch its own switch | ✓ | ✓ | ✓ | Settings and rules in the engine (SettingDefs.kt, ChristmasLook.kt). TV: Settings → Christmas; phones: Profile → Christmas. Android drawing shared in phone/FestiveDraw.kt; iOS UI/Festive.swift |
 | Christmas: snow, fairy lights, festive colours, countdown row, Santa hats | ✓ | ✓ | ✓ | Snow on Home, title pages, the Christmas page. Lights and tint on Home's billboard; the TV's guide gets the tint too (the phones' guide is a list, no backdrop) |
 | Christmas: gold marks | ✓ | ✓ | ✓ | Title pages and the guide's programmes. TV's guide also turns the now line gold |
 | Christmas page way in | ✓ | ✓ | ✓ | TV: Christmas under Home in the menu (gold star). Phones and iOS have no side menu: the switch shows Discover's Christmas card instead |
+| Versions: What's Different? (what each cut is, runtime, what it comes in) | ✓ | ✓ | ✓ | Engine Editions.kt + Phone.versions(). Another cut's runtime only where its streams state one, else "Not listed". TV: Versions → What's Different?; phones: the ⓘ by each version; iOS: Version → What's Different? |
+| Choose a Stream keeps to the chosen version | ✓ | ✓ | ✓ | Engine Phone.streams(), with an "Extended only" line over the list |

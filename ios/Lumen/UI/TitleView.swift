@@ -31,6 +31,8 @@ struct TitleView: View {
     @State private var seasons: [AnimeSeason] = []
     @State private var reviews: Reviews?
     @State private var reviewsOpen = false
+    /** Versions → What's Different? */
+    @State private var versionsInfo = false
     @State private var moreText = false
     @State private var autoPlayed = false
     /** Started from Shuffle: Next episode carries on with random ones */
@@ -177,6 +179,7 @@ struct TitleView: View {
             }
         }
         .sheet(isPresented: $reviewsOpen) { ReviewsView(title: title, reviews: reviews) }
+        .sheet(isPresented: $versionsInfo) { VersionsInfoSheet(name: title.name, versions: versions) }
         .sheet(isPresented: $ratingSheetOpen) {
             RatingSheet(titleName: title.name, userRating: $userRating) { score in
                 await stremio.setRating(score, for: ref.id, title: title)
@@ -713,8 +716,10 @@ struct TitleView: View {
                                     versions = await stremio.versions()
                                     choices = await stremio.streams()
                                 }
-                            } label: { Label("\(v.edition ?? "As released") · \(v.label)", systemImage: v.chosen ? "checkmark" : "film.stack") }
+                            } label: { Label("\(v.name) · \(v.label)", systemImage: v.chosen ? "checkmark" : "film.stack") }
                         }
+                        // (what each version is: Choose a Stream then lists the chosen one's streams only)
+                        Button { versionsInfo = true } label: { Label("What's Different?", systemImage: "info.circle") }
                     }
                 }
                 if details?.videoId != nil {
@@ -1136,5 +1141,40 @@ struct RatingSheet: View {
                 .foregroundStyle(isSelected ? Color.black : Color.white)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/** Versions → What's Different?: each version of the film, what it is, how long it runs and what its streams come in */
+struct VersionsInfoSheet: View {
+    let name: String
+    let versions: [StreamVersion]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(versions) { v in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(v.name).font(.headline)
+                                if v.chosen { Image(systemName: "checkmark").font(.subheadline.weight(.semibold)) }
+                            }
+                            if !v.runtime.isEmpty { Text("Runtime: \(v.runtime)").font(.footnote).foregroundStyle(Dx.muted) }
+                            if !v.comesIn.isEmpty { Text(v.comesIn).font(.footnote).foregroundStyle(Dx.muted) }
+                            if !v.about.isEmpty { Text(v.about).font(.subheadline).padding(.top, 2) }
+                        }
+                    }
+                    Text("Choosing a version plays it, and Choose a Stream then lists its streams only.")
+                        .font(.footnote).foregroundStyle(Dx.muted)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle("Versions")
+            .navigationSubtitle(name)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

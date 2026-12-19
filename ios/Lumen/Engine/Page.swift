@@ -155,6 +155,10 @@ final class Page: NSObject {
             details = now
             tell("meta_details", details)
         }
+        // (as the TV: the profiles, then the ticks, My List and the Library read again, since another device's marks
+        // needn't change Continue Watching at all)
+        tell("viewers", parse(core.phone.viewers()))
+        tell("synced", ["at": Self.now] as JSON)
     }
 
     /** A title's watched mark or My List change to Stremio too, while it's kept in step (in the background), as the TV */
@@ -289,6 +293,15 @@ final class Page: NSObject {
             let id = args.string("id"), on = args.bool("value")
             if args.bool("upTo") && on {
                 _ = try? await core.phone.markWatchedUpTo(videoId: id, now: Self.now)
+                // (the show's page is the one to tick: the pages stack, and the title open in the engine can be another
+                // one by now, which left the episodes before it unticked until the show was opened again)
+                let parts = id.split(separator: ":").map(String.init)
+                if parts.count >= 3, parts.suffix(2).allSatisfy({ Int($0) != nil }) {
+                    let show = parts.dropLast(2).joined(separator: ":")
+                    if details?.object("meta")?.text("id") != show {
+                        details = parse((try? await core.phone.open(type: "series", id: show)) ?? "{}")
+                    }
+                }
             } else {
                 core.setWatched(id: id, on: on, now: Self.now)
                 if on { core.phone.moveOn(videos: [id], now: Self.now) }

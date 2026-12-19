@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -226,6 +227,8 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     var versions by remember { mutableStateOf<List<Stremio.Version>>(emptyList()) }
     LaunchedEffect(ref.id) { myRating = stremio.rating(ref.id) }
     var menu by remember { mutableStateOf<Pair<String, List<Action>>?>(null) }
+    // Versions → What's Different?: each version, what it is and what it comes in
+    var versionsInfo by remember { mutableStateOf(false) }
     // In the Library: what was just chosen here, else what the title came with, what its own page says, or the Library's
     // own list (a title opened from a catalogue or Continue Watching doesn't carry it, and showed + for one that was in)
     val markedNow by stremio.listMarks.collectAsState()
@@ -566,19 +569,21 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                             onVersions = {
                                 menu = "${title.name} · Versions" to versions.map { v ->
                                     Action(
-                                        "${v.edition ?: "As released"} · ${v.label}",
+                                        "${v.name} · ${v.label}",
                                         if (v.chosen) Icons.Filled.Check else Icons.Outlined.VideoLibrary,
                                     ) {
                                         scope.launch {
+                                            // (Choose a Stream then lists this version's streams only)
                                             stremio.chooseVersion(v.edition)
                                             versions = stremio.versions()
+                                            choices = stremio.streams() ?: choices
                                             for (wait in listOf(16L, 48L, 100L)) {
                                                 delay(wait)
                                                 runCatching { playFocus.requestFocus() }
                                             }
                                         }
                                     }
-                                }
+                                } + Action("What's Different?", Icons.Outlined.Info) { versionsInfo = true }
                             },
                             onLookAgain = {
                                 looking = true
@@ -756,6 +761,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
             )
         }
         menu?.let { (heading, actions) -> ActionMenu(heading, actions, onDismiss = { menu = null }) }
+        if (versionsInfo && versions.isNotEmpty()) VersionsInfo(title.name, versions) { versionsInfo = false }
         if (scoresOpen) reviews?.let { r -> ScoresSheet(title.name, r) { scoresOpen = false } }
         if (rating) RatingSheet(title.name, myRating, onDismiss = { rating = false }) { score ->
             myRating = score
@@ -1555,6 +1561,42 @@ private fun TrailerCard(id: String, name: String, onClick: () -> Unit) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                     Text("Trailer", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
                 }
+            }
+        }
+    }
+}
+
+/** Versions → What's Different?: each version of the film, what it is, and what its streams come in */
+@Composable
+private fun VersionsInfo(name: String, versions: List<com.notdxbi.dxbi.tv.phone.Stremio.Version>, onDismiss: () -> Unit) {
+    val done = remember { FocusRequester() }
+    PopoverWindow(anchor = Anchors.focused, width = 560.dp, onDismiss = onDismiss) { close ->
+        FocusOnOpen(done)
+        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("$name · Versions", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            versions.forEach { v ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(v.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        if (v.chosen) {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Filled.Check, contentDescription = "Chosen", modifier = Modifier.size(16.dp), tint = Color.White)
+                        }
+                    }
+                    if (v.runtime.isNotEmpty()) Text("Runtime: ${v.runtime}", fontSize = 13.sp, color = Dx.Muted)
+                    if (v.comesIn.isNotEmpty()) Text(v.comesIn, fontSize = 13.sp, color = Dx.Muted)
+                    if (v.about.isNotEmpty()) Text(v.about, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f), lineHeight = 19.sp)
+                }
+            }
+            Text("Choosing a version plays it, and Choose a Stream then lists its streams only.", fontSize = 13.sp, color = Dx.Muted, lineHeight = 17.sp)
+            Surface(
+                onClick = close,
+                modifier = Modifier.focusRequester(done),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
+            ) {
+                Text("Done", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
             }
         }
     }

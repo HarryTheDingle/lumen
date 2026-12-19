@@ -380,6 +380,11 @@ struct StreamVersion: Identifiable {
     var edition: String?
     var label: String
     var chosen: Bool
+    /** The info sheet: the edition or "As released", what it is, how long it runs, what its streams come in */
+    var name: String = ""
+    var about: String = ""
+    var runtime: String = ""
+    var comesIn: String = ""
     var id: String { edition ?? "" }
 }
 
@@ -394,6 +399,8 @@ struct StreamChoices {
     var items: [StreamOption]
     /** Why a lighter stream than the best was picked, in words (the quality cap or the connection's speed), else nil */
     var loweredNote: String?
+    /** The version chosen in Versions ("Extended", "As released"…), when the list keeps to its streams */
+    var version: String?
     var picked: StreamOption? { items.indices.contains(pick) ? items[pick] : nil }
 
     init(_ o: JSON) {
@@ -403,6 +410,7 @@ struct StreamChoices {
         videoId = o.text("videoId")
         pick = o.int("pick", -1)
         sameAsLastTime = o.string("how") == "same"
+        version = o.text("version")
         items = o.objects("items").enumerated().map { StreamOption($0.offset, $0.element) }
         if let l = o.object("lowered") {
             func name(_ r: Int) -> String { r == 2160 ? "4K" : r == 1440 ? "1440p" : r == 1080 ? "1080p" : r == 720 ? "720p" : "SD" }

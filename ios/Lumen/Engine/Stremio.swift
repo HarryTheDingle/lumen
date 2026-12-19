@@ -210,6 +210,10 @@ final class Stremio {
             let sig = Json.encode(data)
             if lastContinue != nil, sig != lastContinue, ready { refreshExtras() }
             lastContinue = sig
+        case "synced":
+            // after every sync: the ticks, My List and the Library grid read again (Continue Watching needn't have changed)
+            if ready { refreshExtras() }
+            if let type = libraryShown { loadLibrary(type.isEmpty ? nil : type) }
         case "meta_details": details = Details(data)
         case "search": search = Row.list(data)
         case "discover": discover = Discover(data)
@@ -529,7 +533,10 @@ final class Stremio {
     /** The open title's versions, when its streams come in more than one ([] otherwise) */
     func versions() async -> [StreamVersion] {
         ((await dx("phone.versions") as? [Any]) ?? []).compactMap { $0 as? JSON }.map {
-            StreamVersion(edition: ($0["edition"] as? String).flatMap { $0.isEmpty ? nil : $0 }, label: $0.string("label"), chosen: $0.bool("chosen"))
+            let edition = ($0["edition"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            return StreamVersion(edition: edition, label: $0.string("label"), chosen: $0.bool("chosen"),
+                                 name: $0.text("name") ?? edition ?? "As released", about: $0.string("about"),
+                                 runtime: $0.string("runtime"), comesIn: $0.string("comesIn"))
         }
     }
 
@@ -955,7 +962,11 @@ final class Stremio {
         else { discover(base: Page.cinemeta, type: "movie", catalog: "top") }
     }
 
+    /** The Library grid's type last loaded ("" for all), to load again after a sync; nil before it's opened */
+    private var libraryShown: String?
+
     func loadLibrary(_ type: String? = nil) {
+        libraryShown = type ?? ""
         Task { await ask("load", ["field": "library", "model": "LibraryWithFilters", "args": ["request": ["type": type ?? NSNull(), "sort": "lastwatched"] as JSON]]) }
     }
 

@@ -180,12 +180,12 @@ class Lumos(private val syncServer: String) {
 
     fun renameProfile(id: String, name: String, now: Long) {
         if (name.isBlank()) return
-        if (isLinked(id)) { linked.replaceAll { if (it.id == id) it.copy(name = name.trim().take(20)) else it }; return }
+        if (isLinked(id)) { for (i in linked.indices) if (linked[i].id == id) linked[i] = linked[i].copy(name = name.trim().take(20)); return }
         saveViewers(viewerList().map { if (it.str("id") == id) JsonObject(it + ("name" to JsonPrimitive(name.trim().take(20)))) else it }, removedViewers(), now)
     }
 
     fun recolourProfile(id: String, colour: String, now: Long) {
-        if (isLinked(id)) { linked.replaceAll { if (it.id == id) it.copy(colour = colour) else it }; return }
+        if (isLinked(id)) { for (i in linked.indices) if (linked[i].id == id) linked[i] = linked[i].copy(colour = colour); return }
         saveViewers(viewerList().map { if (it.str("id") == id) JsonObject(it + ("colour" to JsonPrimitive(colour))) else it }, removedViewers(), now)
     }
 
@@ -449,6 +449,8 @@ class Lumos(private val syncServer: String) {
      */
     private val versions = mutableMapOf<String, String>()
     fun versionFor(metaId: String): String? = versions[metaId]?.ifEmpty { null }
+    /** A version was chosen for [metaId] in Versions (as released counts): its streams list keeps to it */
+    fun versionChosen(metaId: String): Boolean = metaId in versions
     fun chooseVersion(metaId: String, edition: String?) { versions[metaId] = edition.orEmpty() }
 
     // ---- Kept between launches ----

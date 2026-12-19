@@ -114,6 +114,8 @@ fun StreamsSheet(
             Column {
                 Text(heading, style = MaterialTheme.typography.titleLarge, color = Dx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 subheading?.let { Text(it, color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // (a version chosen in the ⋯ menu: the list is that version's streams only)
+                choices?.version?.let { Text("$it only · change it in the ⋯ menu", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         // (the best this phone can show: a Dolby Vision-only stream has no decoder on a Pixel, see PlayerCaps)
