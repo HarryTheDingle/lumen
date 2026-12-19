@@ -781,6 +781,7 @@ class Engine(context: Context) {
             .put("autoSkip", LumosSettings.text(prefs, "autoSkip"))
             .put("upNext", LumosSettings.text(prefs, "upNext"))
             .put("audioLanguage", "")
+            .put("language", meta?.optString("language").orEmpty())
             // (Lumen TV starts subtitles off; "On, in English" starts them)
             .put("subtitleLanguage", LumosSettings.text(prefs, "subtitlesStart").takeIf { it != "off" } ?: "")
             .put("subtitlesOn", LumosSettings.text(prefs, "subtitlesStart") != "off")

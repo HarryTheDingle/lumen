@@ -364,6 +364,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
                     is Page.Genius -> GeniusPage(nav, feed, stremio, page.mood)
                     is Page.Chain -> ChainPage(nav, stremio, page.name, page.titles)
                     is Page.Franchise -> FranchisePage(stremio, nav, page.id, page.name)
+                    is Page.Studio -> StudioPage(stremio, nav, page)
                     Page.Profiles -> PageWindow(onBack = { nav.back() }) { ProfilePicker(stremio) { nav.back() } }
                 }
             }

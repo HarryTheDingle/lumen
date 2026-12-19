@@ -28,6 +28,26 @@ object Languages {
         return l
     }
 
+    /** The language a title made in [country] is in ("United States" → English); the first named counts; null when not known */
+    fun ofCountry(country: String?): String? {
+        val first = country?.split(',')?.firstOrNull()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return COUNTRY_LANGUAGE[first]
+    }
+
+    private val COUNTRY_LANGUAGE = mapOf(
+        "united states" to "English", "usa" to "English", "united kingdom" to "English", "uk" to "English", "canada" to "English",
+        "australia" to "English", "ireland" to "English", "new zealand" to "English", "south africa" to "English",
+        "france" to "French", "belgium" to "French", "germany" to "German", "west germany" to "German", "austria" to "German",
+        "italy" to "Italian", "spain" to "Spanish", "mexico" to "Spanish", "argentina" to "Spanish", "colombia" to "Spanish",
+        "chile" to "Spanish", "brazil" to "Portuguese", "portugal" to "Portuguese", "japan" to "Japanese",
+        "south korea" to "Korean", "korea" to "Korean", "china" to "Chinese", "hong kong" to "Chinese", "taiwan" to "Chinese",
+        "india" to "Hindi", "russia" to "Russian", "soviet union" to "Russian", "ukraine" to "Ukrainian", "denmark" to "Danish",
+        "sweden" to "Swedish", "norway" to "Norwegian", "finland" to "Finnish", "netherlands" to "Dutch", "poland" to "Polish",
+        "turkey" to "Turkish", "iran" to "Persian", "israel" to "Hebrew", "thailand" to "Thai", "indonesia" to "Indonesian",
+        "greece" to "Greek", "czech republic" to "Czech", "czechia" to "Czech", "hungary" to "Hungarian", "romania" to "Romanian",
+        "iceland" to "Icelandic", "vietnam" to "Vietnamese",
+    )
+
     fun same(a: String, b: String): Boolean = name(a).lowercase() == name(b).lowercase()
 
     fun name(code: String): String = NAMES[norm(code)] ?: code.ifEmpty { "Unknown" }

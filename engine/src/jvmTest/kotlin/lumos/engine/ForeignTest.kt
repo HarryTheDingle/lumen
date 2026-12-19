@@ -23,6 +23,38 @@ class ForeignTest {
     }
 }
 
+/** Foreign dubs are dropped by the title's own language (Describe.keepLanguage, Languages.ofCountry) */
+class DubsTest {
+    private fun keep(language: String?, vararg names: String) =
+        Describe.keepLanguage(names.map { it to Describe.stream("Torrentio", it) }, language).map { it.first }
+
+    private val english = "Movie 2026 1080p WEB-DL"
+    private val russian = "Movie 2026 1080p WEB-DL 🇷🇺"
+    private val korean = "Movie 2026 1080p WEB-DL Korean"
+    private val french = "Movie 2026 1080p WEB-DL truefrench"
+
+    @Test fun countriesTellTheLanguage() {
+        kotlin.test.assertEquals("English", Languages.ofCountry("United States, United Kingdom"))
+        kotlin.test.assertEquals("Korean", Languages.ofCountry("South Korea"))
+        kotlin.test.assertEquals(null, Languages.ofCountry(null))
+        kotlin.test.assertEquals(null, Languages.ofCountry("Narnia"))
+    }
+
+    @Test fun anEnglishFilmHasNoDubs() {
+        kotlin.test.assertEquals(listOf(english), keep("English", english, russian, french))
+        kotlin.test.assertEquals(emptyList(), keep("English", russian))
+    }
+
+    @Test fun aForeignFilmKeepsItsOwnLanguage() {
+        kotlin.test.assertEquals(listOf(english, korean), keep("Korean", english, korean, french, russian))
+    }
+
+    @Test fun notKnownKeepsTheOldRule() {
+        kotlin.test.assertEquals(listOf(english), keep(null, english, russian))
+        kotlin.test.assertEquals(listOf(russian), keep(null, russian))
+    }
+}
+
 /** Versions other than the released one are named (Describe.edition) */
 class EditionTest {
     private fun edition(text: String) = Describe.stream("Torrentio", text).edition

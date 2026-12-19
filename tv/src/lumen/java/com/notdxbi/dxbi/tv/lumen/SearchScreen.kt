@@ -120,6 +120,14 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
         if (previewing != null) return@LaunchedEffect
         suggestions = if (text.trim().length < 2) emptyList() else top.map { it.name.lowercase() }.distinct().take(8)
     }
+    // studios and people by that name (TMDB), beside the suggestions: Marvel Studios opens its page, Tom Hanks his
+    var more by remember { mutableStateOf<Pair<List<Tmdb.StudioHit>, List<Tmdb.PersonHit>>>(emptyList<Tmdb.StudioHit>() to emptyList()) }
+    LaunchedEffect(text) {
+        val q = text.trim()
+        if (q.length < 3) { more = emptyList<Tmdb.StudioHit>() to emptyList(); return@LaunchedEffect }
+        delay(500)
+        more = Tmdb.searchMore(q)
+    }
     var tab by remember { mutableStateOf(0) }
     val tabs = listOfNotNull("Top Results", "TV Shows".takeIf { shows.isNotEmpty() }, "Films".takeIf { films.isNotEmpty() })
     val shown = when (tabs.getOrNull(tab)) { "TV Shows" -> shows; "Films" -> films; else -> top }
@@ -234,6 +242,9 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
                             onPreview = { previewing = it }, onChoose = { previewing = null; text = it },
                             tabs = tabs, tab = tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)), onTab = { tab = it },
                             titles = shown, loading = loading, onOpen = { nav.open(it) }, firstResult = firstResult,
+                            studios = more.first, people = more.second,
+                            onStudio = { nav.push(Page.Studio(it.id, it.name, it.logo)) },
+                            onPerson = { nav.push(Page.Person(it.id.toString(), it.name, it.photo)) },
                         )
                     }
                 }
@@ -346,11 +357,15 @@ private fun Found(
     loading: Boolean,
     onOpen: (Title) -> Unit,
     firstResult: FocusRequester = remember { FocusRequester() },
+    studios: List<Tmdb.StudioHit> = emptyList(),
+    people: List<Tmdb.PersonHit> = emptyList(),
+    onStudio: (Tmdb.StudioHit) -> Unit = {},
+    onPerson: (Tmdb.PersonHit) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides RowScrolling) {
             // suggestions: resting on one shows its results; moving off them goes back to what was typed
-            if (suggestions.isNotEmpty()) {
+            if (suggestions.isNotEmpty() || studios.isNotEmpty() || people.isNotEmpty()) {
                 // (up into them: the first, what was typed, not whichever sits above; its results don't change under the remote)
                 val firstSuggestion = remember { FocusRequester() }
                 var firstAttached by remember { mutableStateOf(false) }
@@ -367,6 +382,13 @@ private fun Found(
                             }
                         }
                         Suggestion(s, typed, onFocus = { onPreview(s) }, onClick = { onChoose(s) }, modifier = if (i == 0) Modifier.focusRequester(firstSuggestion) else Modifier)
+                    }
+                    // (then the people and studios of that name: the results stay as typed while the remote's on them)
+                    items(people, key = { "p${it.id}" }) { p ->
+                        MoreChip(p.name, if (p.known == "Directing") "Director" else if (p.known == "Acting" || p.known == null) "Actor" else p.known, p.photo, round = true, onFocus = { onPreview(null) }) { onPerson(p) }
+                    }
+                    items(studios, key = { "s${it.id}" }) { s ->
+                        MoreChip(s.name, "Studio", s.logo, round = false, onFocus = { onPreview(null) }) { onStudio(s) }
                     }
                 }
             }
@@ -425,6 +447,30 @@ private fun Suggestion(text: String, typed: String, onFocus: () -> Unit, onClick
                 },
                 fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** A person or studio a search found: a frosted pill with their photo (or the studio's logo), the name and what they are */
+@Composable
+private fun MoreChip(name: String, kind: String, image: String?, round: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.onFocusChanged { if (it.isFocused) onFocus() },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Glass.Fill, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+        border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(BorderStroke(1.dp, Glass.Edge), shape = shape)),
+        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
+    ) {
+        Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (round) Art(image, Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape))
+            else Box(Modifier.size(24.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape).padding(3.dp)) {
+                Art(image, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
+            Spacer(Modifier.width(7.dp))
+            Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(" · $kind", fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp), color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
         }
     }
 }

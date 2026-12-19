@@ -134,6 +134,9 @@ class PlayerActivity : AppCompatActivity() {
     private var scrubber: Scrubber? = null
     private var tracks: TrackMemory? = null
     private var audioChecked = false
+    /** The language the title was made in ("English", "Korean"; null: not known): an English one's other-language dubs aren't offered */
+    var filmLanguage: String? = null
+        private set
 
     /**
      * The track to start on when the one chosen is a commentary (or isn't English while the file has English): the English
@@ -207,6 +210,13 @@ class PlayerActivity : AppCompatActivity() {
     private var showing: Segment? = null
     private var showingSince = 0L
     private lateinit var skipButton: TextView
+    /** The connection slowed: a lighter stream offered (see [offerLighter]) */
+    private lateinit var lighterButton: TextView
+    private var lighterAlt: StreamAlt? = null
+    /** When each real stall ended lately, and when a lighter stream was last offered */
+    private val recentStalls = ArrayList<Long>()
+    private var lighterOfferedAt = 0L
+    private val hideLighterSoon = Runnable { hideLighter() }
     private val updateClock = object : Runnable {
         override fun run() {
             val exo = player
@@ -248,8 +258,12 @@ class PlayerActivity : AppCompatActivity() {
         skipButton = findViewById(R.id.skip_button)
         skipButton.background = GlassBg.states(resources.displayMetrics.density)
         skipButton.setOnClickListener { doSkip() }
+        lighterButton = findViewById(R.id.lighter_button)
+        lighterButton.background = GlassBg.states(resources.displayMetrics.density)
+        lighterButton.setOnClickListener { takeLighter() }
 
         val stream = JSONObject(intent.getStringExtra(EXTRA_STREAM) ?: "{}")
+        filmLanguage = stream.optString("language").ifEmpty { null }
         extras = Phone.player(host, stream)
         segments = stream.optJSONArray("skips")?.let { list ->
             (0 until list.length()).mapNotNull { i ->
@@ -424,6 +438,12 @@ class PlayerActivity : AppCompatActivity() {
                     if (!afterSeek && took >= 1500 && stallsReported < 3 && line > 0) {
                         stallsReported++
                         Phone.pageCall("phone.lighter", org.json.JSONArray().put(line).put(streamMbps(exo))) {}
+                    }
+                    // (two real stalls in three minutes, or one long one: the connection's slowed, a lighter stream is offered)
+                    if (!afterSeek && took >= 1500) {
+                        recentStalls += now
+                        recentStalls.removeAll { now - it > 180_000 }
+                        if (recentStalls.size >= 2 || took >= 6000) offerLighter(line, streamMbps(exo))
                     }
                 }
             }
@@ -643,14 +663,20 @@ class PlayerActivity : AppCompatActivity() {
                     scrubber?.cancel()
                     return
                 }
-                // (Skip is up and the controls aren't: Back puts it away, rather than leaving the film)
-                showing?.let { if (!controls.visible && backCover?.showing != true) {
+                // (Skip is up: Back puts it away (and the controls, if they're up too), rather than leaving the film)
+                showing?.let { if (backCover?.showing != true && !controls.panelOpen) {
                     handled += it
                     showing = null
                     skipButton.visibility = View.GONE
+                    if (controls.visible) controls.hide()
                     playerView.requestFocus()
                     return
                 } }
+                // (the slower-connection offer is up: Back puts it away)
+                if (lighterButton.visibility == View.VISIBLE) {
+                    hideLighter()
+                    return
+                }
                 // (Back's overlay is up: the Related row closes first, then Back leaves)
                 backCover?.takeIf { it.showing }?.let { if (it.back()) return else { finishWith(keep = true); return } }
                 if (controls.closePanel()) return
@@ -702,6 +728,11 @@ class PlayerActivity : AppCompatActivity() {
                     }
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (scrub.active) scrub.cancel()
                 }
+            }
+            // OK takes the lighter stream while it's offered (and Skip and the controls aren't up)
+            if (lighterButton.visibility == View.VISIBLE && showing == null && !controls.visible && (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
+                takeLighter()
+                return true
             }
             // OK presses Skip while it's up (and the controls aren't)
             if (showing != null && !controls.visible && (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
@@ -818,12 +849,55 @@ class PlayerActivity : AppCompatActivity() {
         }
         currentUrl = url
         currentHeaders = headers
+        // (the new file's own first sound may be a dub: it's checked again, as at the start, so the film's own plays)
+        audioChecked = false
         playKey = key
         playIndex = index
         exo.setMediaItem(mediaItem(url), positionMs)
         exo.prepare()
         exo.playWhenReady = true
         if (!label.isNullOrEmpty()) flashText("Playing $label")
+    }
+
+    /**
+     * The connection's slowed (TV only): the best stream of this video that needs well under what's coming in (or under
+     * the one playing, when the line's speed isn't known) is offered in a pill, as Skip is. OK plays it from here; Back,
+     * or 15 seconds, puts it away. Offered once in ten minutes at most.
+     */
+    private fun offerLighter(lineMbps: Double, playingMbps: Double) {
+        if (!Phone.ownsKeys() || closed || lighterButton.visibility == View.VISIBLE) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lighterOfferedAt > 0 && now - lighterOfferedAt < 600_000) return
+        lighterOfferedAt = now
+        loadStreams { list ->
+            if (closed || list == null) return@loadStreams
+            val current = list.firstOrNull { it.playing }?.mbps?.takeIf { it > 0 } ?: playingMbps
+            if (current <= 0) return@loadStreams
+            val under = if (lineMbps > 0) minOf(lineMbps * 0.8, current * 0.8) else current * 0.6
+            val pick = list.filter { !it.playing && (!it.torrent || it.instant) && it.mbps > 0 && it.mbps <= under }.maxByOrNull { it.mbps }
+            android.util.Log.i("lumen-play", "connection slowed: line %.1f Mbps, playing %.1f Mbps, offering ${pick?.title ?: "nothing lighter"}".format(lineMbps, current))
+            pick ?: return@loadStreams
+            lighterAlt = pick
+            lighterButton.text = "Connection slowed · Play ${pick.label.ifEmpty { "a lighter stream" }} (%.0f Mbps)".format(pick.mbps)
+            lighterButton.visibility = View.VISIBLE
+            if (!controls.visible && showing == null && backCover?.showing != true) lighterButton.requestFocus()
+            handler.removeCallbacks(hideLighterSoon)
+            handler.postDelayed(hideLighterSoon, 15_000)
+        }
+    }
+
+    private fun takeLighter() {
+        val alt = lighterAlt ?: return
+        hideLighter()
+        recentStalls.clear()
+        switchStream(alt)
+    }
+
+    private fun hideLighter() {
+        handler.removeCallbacks(hideLighterSoon)
+        lighterAlt = null
+        if (lighterButton.isFocused) playerView.requestFocus()
+        lighterButton.visibility = View.GONE
     }
 
     private fun segmentEnd(s: Segment, durationMs: Long): Long =

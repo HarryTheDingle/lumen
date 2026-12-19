@@ -111,6 +111,8 @@ sealed interface Page {
     /** Genius Browse's page for a mood, and the AI search's results: both an endless "More like" chain */
     data class Genius(val mood: String) : Page
     data class Chain(val name: String, val titles: List<Title>) : Page
+    /** A studio's page (Search's studios): its films and series, from TMDB */
+    data class Studio(val id: Int, val name: String, val logo: String?) : Page
     /** A franchise's page (Discover's Franchises row) */
     data class Franchise(val id: String, val name: String) : Page
 }

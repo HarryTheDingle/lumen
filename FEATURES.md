@@ -26,6 +26,10 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Downloads | – | ✓ | ✓ | |
 | Live TV, Guide | ✓ | ✓ | ✓ | |
 | Live TV hidden from the menu until a provider is added | ✓ | – | – | TV only (Harry's TV list, 2026-12-19). Added from Settings → Live TV → Add a TV provider. The phones' TV tab still shows, with its Add a Provider note |
+| Back puts Skip Intro away | ✓ | – | – | TV only (Harry's TV list, 2026-12-19); with the controls up too. Phones close Skip by touch |
+| Changing stream keeps the film's own sound | ✓ | ✓ | ✗ | The Android player checks the new file's sound again (a dub it starts on is moved off). iOS not checked |
+| No foreign dubs | ✓ | ✓ | ✓ | Engine: a title made in English lists no foreign-language streams; one made in another language keeps English and its own. Language from Cinemeta's country. TV's audio menu also hides other languages' dubs for an English film |
+| Connection slowed: offer a lighter stream | ✓ | ✗ | ✗ | TV only (Harry's TV list). Two stalls in 3 minutes, or one of 6 s, offers the best stream under the line's speed; OK plays it, Back puts it away |
 | Live TV providers: add, switch off, remove | ✓ | ✓ | ✓ | The account's list (`iptvSources`), synced. TV: QR to the phone page, Settings → Live TV. Phones: the TV tab's gear, paste the login message (engine ProviderForm.kt reads and checks it) |
 | Mark up to here as watched (earlier seasons too) | ✓ | ✓ | ✓ | Engine Phone.markWatchedUpTo; fetches the show if it isn't the open title |
 | Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |

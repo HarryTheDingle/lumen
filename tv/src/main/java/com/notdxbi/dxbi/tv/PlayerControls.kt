@@ -476,6 +476,8 @@ class PlayerControls(
             val format = group.getTrackFormat(i)
             // (Lumen: English subtitles only, and a file's own tracks that don't say)
             if (type == C.TRACK_TYPE_TEXT && com.notdxbi.dxbi.tv.Phone.ownsKeys() && !englishOrUnsaid(format.language)) continue
+            // (no foreign dubs for a film made in English: only its own sound, and commentaries; the one playing stays listed)
+            if (type == C.TRACK_TYPE_AUDIO && activity.filmLanguage == "English" && !group.isTrackSelected(i) && (isDub(format) || !englishOrUnsaid(format.language))) continue
             number++
             val name = format.label ?: format.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotEmpty() } ?: "Track $number"
             val channels = if (type == C.TRACK_TYPE_AUDIO && format.channelCount > 0) " · ${channelName(format.channelCount)}" else ""

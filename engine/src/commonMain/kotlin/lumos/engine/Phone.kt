@@ -228,6 +228,8 @@ class Phone(private val lumos: Lumos) {
             if (meta != null) put("meta", buildJsonObject {
                 titleFields(meta.preview)
                 meta.runtime?.let { put("runtime", it) }
+                // (the language it was made in: the player hides other languages' dubbed sound for an English one)
+                meta.language?.let { put("language", it) }
                 put("cast", JsonArray(meta.cast.map(::JsonPrimitive)))
                 put("directors", JsonArray(meta.director.map(::JsonPrimitive)))
                 meta.trailers.firstOrNull()?.let { put("trailer", it) }
@@ -509,8 +511,10 @@ class Phone(private val lumos: Lumos) {
             .map { s -> s to Describe.stream(listOfNotNull(s.source, s.name).joinToString("\n"), s.text) }
         // (never cinema recordings; low-res rips only when nothing in HD is there, as for an old show that was only on DVD)
         val keep = all.filter { (_, d) -> !d.sample && d.source != "CAM" }.let { l -> l.filter { !it.second.upscaled }.ifEmpty { l } }
-            // (English ones only, while there are any: Harry's call, a dubbed or foreign-named release isn't what's wanted)
-            .let { l -> l.filter { !it.second.foreign }.ifEmpty { l } }
+            // (no foreign dubs, Harry's call: an English-language title's are never listed; one made in another language
+            // keeps its own language's, and English, but not a third language's dub. Its language not known: English
+            // ones only, while there are any)
+            .let { l -> Describe.keepLanguage(l, openMeta?.language) }
             .let { l -> if (l.any { it.second.res >= 720 }) l.filter { it.second.res == 0 || it.second.res >= 720 } else l }
         return ranked(keep)
     }

@@ -88,6 +88,7 @@ class Addon(url: String, private val http: HttpClient) {
             runtime = m.str("runtime"),
             cast = m.strings("cast"),
             director = m.strings("director"),
+            country = m.str("country"),
             trailers = m["trailerStreams"].arr().mapNotNull { it.obj()?.str("ytId") } + m["trailers"].arr().mapNotNull { it.obj()?.str("source") },
             videos = m["videos"].arr().mapNotNull { it.obj() }.mapNotNull { v ->
                 Video(

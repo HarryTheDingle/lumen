@@ -160,6 +160,17 @@ object Describe {
         re("""\bblack[ ._-]?(?:and|&|n)[ ._-]?(?:white|chrome)\b|\bnoir[ ._-]?edition\b|\b(?:logan|batman)[ ._-]?noir\b""") to "Black & White",
     )
 
+    /**
+     * [list] without other languages' dubs, for a title made in [language]: an English one keeps no foreign stream at all;
+     * one made in another language keeps English, its own language and ones that don't say; not known: the English
+     * ones while there are any (as before)
+     */
+    fun <T> keepLanguage(list: List<Pair<T, Described>>, language: String?): List<Pair<T, Described>> = when (language) {
+        null -> list.filter { !it.second.foreign }.ifEmpty { list }
+        "English" -> list.filter { !it.second.foreign }
+        else -> list.filter { (_, d) -> !d.foreign || d.langs.any { it == language || it.startsWith("$language (") } || d.langs.all { it == NOT_LISTED } }
+    }
+
     private val ENGLISH_ENOUGH = setOf("English", "Multi audio", "Dual audio", NOT_LISTED)
 
     private fun foreignIn(langs: Set<String>, text: String): Boolean {

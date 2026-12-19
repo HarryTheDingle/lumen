@@ -33,7 +33,12 @@ data class Meta(
     val director: List<String>,
     val trailers: List<String>,
     val videos: List<Video>,
-)
+    /** Where it was made, as Cinemeta says ("United States", "South Korea, United States"): the first tells its own language */
+    val country: String? = null,
+) {
+    /** The language it was made in, from its country ("English", "Korean"); null when it isn't known */
+    val language: String? get() = Languages.ofCountry(country)
+}
 
 /**
  * Something that can be played. Exactly one of [url] (ready to play), [infoHash] (a torrent, to go
