@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.13.0",
+          "buildVersion": "237",
+          "date": "2026-12-19T22:27:59Z",
+          "localizedDescription": "Search finds studios and people; no foreign dubs for English films; changing stream keeps the film's own sound",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.0/Lumen.ipa",
+          "size": 26530710,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.11.3",
           "buildVersion": "231",
           "date": "2026-12-19T19:23:11Z",
@@ -141,11 +150,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.11.3",
-      "versionDate": "2026-12-19T19:23:11Z",
-      "versionDescription": "Versions: What's Different? shows what each cut is, its runtime and what it comes in, and Choose a Stream keeps to the version you chose. Mark Up to Here ticks every episode before it straight away. Sync refreshes ticks and My List like the TV. Lumen now tells you when an update is waiting in SideStore.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.11.3/Lumen.ipa",
-      "size": 26472417
+      "version": "3.13.0",
+      "versionDate": "2026-12-19T22:27:59Z",
+      "versionDescription": "Search finds studios and people; no foreign dubs for English films; changing stream keeps the film's own sound",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.0/Lumen.ipa",
+      "size": 26530710
     }
   ],
   "news": []
