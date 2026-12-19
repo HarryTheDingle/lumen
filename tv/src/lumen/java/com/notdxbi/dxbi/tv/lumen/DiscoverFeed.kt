@@ -93,6 +93,9 @@ class DiscoverFeed(cacheDir: File) {
         /** The finished Christmas page for this session (the feed may be made again; the page needn't be) */
         @Volatile private var christmasMemory: Pair<Long, List<ListRow>>? = null
 
+        /** Whether a title is on Christmas at Home (once the page has been loaded): the gold marks */
+        fun isChristmasTitle(id: String): Boolean = christmasMemory?.second?.any { row -> row.items.any { it.id == id } } == true
+
         /** A TMDB-made row: [filter] (given this year) narrows the Christmas-keyword films, [sort] orders them */
         private class TmdbRow(val name: String, val sort: String, val filter: (Int) -> String)
 

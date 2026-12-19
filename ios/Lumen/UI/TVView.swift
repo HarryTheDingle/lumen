@@ -370,8 +370,12 @@ private struct TVGuide: View {
             HStack(spacing: 14) {
                 ChannelLogo(url: row.logo, name: row.name)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p?.title ?? "No information").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        .foregroundStyle(p == nil ? Dx.muted : .white)
+                    HStack(spacing: 5) {
+                        // (Christmas: a gold mark on a Christmas programme)
+                        if Festive.shared.marks && Festive.looksFestive(p?.title) { Image(systemName: "snowflake").font(.caption.weight(.semibold)).foregroundStyle(Festive.gold) }
+                        Text(p?.title ?? "No information").font(.subheadline.weight(.semibold)).lineLimit(1)
+                            .foregroundStyle(p == nil ? Dx.muted : .white)
+                    }
                     if let p {
                         HStack(spacing: 8) {
                             Text(p.times).font(.caption).foregroundStyle(Dx.muted)

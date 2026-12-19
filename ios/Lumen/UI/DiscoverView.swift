@@ -34,7 +34,7 @@ struct DiscoverView: View {
                     ContentUnavailableView("Nothing to show", systemImage: "wifi.exclamationmark", description: Text("Couldn't reach the catalogs. Pull down to try again."))
                 }
                 // (in the season, For You opens with a festive card)
-                if selected.isEmpty && ChristmasSeason.inSeason && loadedFor != nil { FestiveCard() }
+                if selected.isEmpty && Festive.shared.page && loadedFor != nil { FestiveCard() }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
                     shelf(row)
                     // (Genres after the first couple of rows: tiles, as Apple TV's Search has)

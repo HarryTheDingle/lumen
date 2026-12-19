@@ -1,5 +1,8 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import com.notdxbi.dxbi.tv.phone.Snowfall
+import com.notdxbi.dxbi.tv.phone.FairyLights
+import com.notdxbi.dxbi.tv.phone.festiveTint
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -129,6 +132,18 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     val ready by stremio.ready.collectAsState()
     val account by stremio.account.collectAsState()
     val listMarks by stremio.listMarks.collectAsState()
+    // Christmas (Settings → Christmas): which touches are on today, and the countdown row's films
+    val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
+    val christmasFeed = LocalDiscoverFeed.current
+    var classics by remember { mutableStateOf<List<Title>>(emptyList()) }
+    LaunchedEffect(festive.countdown, christmasFeed) {
+        if (festive.countdown && christmasFeed != null) runCatching {
+            christmasFeed.christmasRows { c ->
+                // (the classics first, then Christmas at Home's other rows, so there's a film for every day)
+                classics = c.rows.sortedBy { it.name != "Christmas Classics" }.flatMap { it.items }.distinctBy { it.id }
+            }
+        }
+    }
     // a Continue Watching card held down: its menu
     var held by remember { mutableStateOf<Title?>(null) }
     // the card the remote goes to once a removed one has gone, and each card's requester
@@ -384,6 +399,9 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                     } else {
                         Spacer(Modifier.height(96.dp))
                     }
+                    // (Christmas: the wash over the billboard's picture, and the lights along its top, which scroll away with it)
+                    if (festive.colours && billboard.isNotEmpty()) Box(Modifier.matchParentSize().festiveTint(true))
+                    if (festive.lights) FairyLights()
                     ScreenTag(nav)
                 }
             }
@@ -403,6 +421,12 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                         }
                     }
                 }
+            }
+            // Christmas: the countdown row, one film opening each day of Advent (today's first)
+            if (festive.countdown) {
+                val (m, d) = com.notdxbi.dxbi.tv.phone.Festive.today()
+                val days = lumos.engine.ChristmasLook.countdown(classics, m, d)
+                if (days.isNotEmpty()) item(key = "christmas-countdown") { TitleShelf(lumos.engine.ChristmasLook.countdownName(m, d), days, onOpen) }
             }
             listRows(topLists, anyNumbered, onOpen)
             run {
@@ -441,7 +465,8 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                 }
             }
         }
-
+        // Christmas: snow over Home (Home has no moving picture: trailers play on title pages only)
+        if (festive.snow) Snowfall(Modifier.fillMaxSize())
     }
 }
 

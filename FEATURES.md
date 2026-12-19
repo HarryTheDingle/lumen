@@ -32,3 +32,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
 | Adaptive / app icon | ✓ | ✓ | ✓ | TV launchers show banner.png |
+| Christmas look: Automatic (1 Dec – 6 Jan) / On / Off, each touch its own switch | ✓ | ✓ | ✓ | Settings and rules in the engine (SettingDefs.kt, ChristmasLook.kt). TV: Settings → Christmas; phones: Profile → Christmas. Android drawing shared in phone/FestiveDraw.kt; iOS UI/Festive.swift |
+| Christmas: snow, fairy lights, festive colours, countdown row, Santa hats | ✓ | ✓ | ✓ | Snow on Home, title pages, the Christmas page. Lights and tint on Home's billboard; the TV's guide gets the tint too (the phones' guide is a list, no backdrop) |
+| Christmas: gold marks | ✓ | ✓ | ✓ | Title pages and the guide's programmes. TV's guide also turns the now line gold |
+| Christmas page way in | ✓ | ✓ | ✓ | TV: Christmas under Home in the menu (gold star). Phones and iOS have no side menu: the switch shows Discover's Christmas card instead |

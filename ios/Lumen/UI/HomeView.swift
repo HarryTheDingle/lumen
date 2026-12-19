@@ -8,6 +8,9 @@ struct HomeView: View {
     @Environment(Stremio.self) private var stremio
     @State private var account = false
     @State private var pastBillboard = false
+    /** Christmas: which touches are on, and the countdown row's films */
+    private var festive: Festive { Festive.shared }
+    @State private var christmasTitles: [Title] = []
 
     var body: some View {
         GeometryReader { g in
@@ -20,6 +23,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 30) {
                     if !billboardTitles.isEmpty {
                         Billboard(titles: billboardTitles, playLabels: playLabels, height: billboardHeight)
+                            // (Christmas: the wash over the billboard, and the lights hanging from under the status bar)
+                            .overlay { if festive.colours { FestiveTint() } }
+                            .overlay(alignment: .top) { if festive.lights { FairyLights().padding(.top, max(g.safeAreaInsets.top - 14, 0)) } }
                     } else {
                         Color.clear.frame(height: 90)
                     }
@@ -31,6 +37,11 @@ struct HomeView: View {
                                 ContinueTile(item: item, width: min(max(width * 0.68, 260), 360))
                             }
                         }
+                    }
+                    // Christmas: the countdown row, one film opening each day of Advent (today's first)
+                    if festive.countdown {
+                        let days = Festive.countdown(christmasTitles)
+                        if !days.isEmpty { titleRow(Festive.countdownName, days) }
                     }
                     listRows(topLists)
                     ForEach(Array(stremio.myList.enumerated()), id: \.offset) { _, row in
@@ -75,6 +86,14 @@ struct HomeView: View {
             }
             .scrollEdgeEffectHidden(!pastBillboard, for: .top)
             .ignoresSafeArea(edges: .top)
+        }
+        // Christmas: snow over Home (touches go through it)
+        .overlay { if festive.snow { SnowView(flakes: 46).ignoresSafeArea() } }
+        .task(id: festive.countdown) {
+            guard festive.countdown, christmasTitles.isEmpty, let c = await stremio.christmas() else { return }
+            // (the classics first, then the other rows, so there's a film for every day)
+            var seen = Set<String>()
+            christmasTitles = (c.rows.filter { $0.name == "Christmas Classics" } + c.rows.filter { $0.name != "Christmas Classics" }).flatMap(\.items).filter { seen.insert($0.id).inserted }
         }
         .screenBackground()
         .navigationTitle("Home")

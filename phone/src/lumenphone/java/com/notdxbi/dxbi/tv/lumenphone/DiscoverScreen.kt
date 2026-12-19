@@ -122,7 +122,8 @@ fun DiscoverScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen:
                         }
                     }
                     // (in the season, For You opens with a festive card)
-                    if (selected.isEmpty() && ChristmasSeason.inSeason && loadedFor != null) item(key = "festive") {
+                    // (Profile → Christmas → Christmas page: the phones' way in to it, as the TV's menu has)
+                    if (selected.isEmpty() && com.notdxbi.dxbi.tv.phone.Festive.touches.value.page && loadedFor != null) item(key = "festive") {
                         FestiveCard(layout) { page = BrowsePage.Christmas.encode() }
                     }
                     rows.forEachIndexed { i, row ->

@@ -1,5 +1,8 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
+import com.notdxbi.dxbi.tv.phone.FairyLights
+import com.notdxbi.dxbi.tv.phone.Snowfall
+import com.notdxbi.dxbi.tv.phone.festiveTint
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.derivedStateOf
@@ -104,6 +107,15 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
     val described by stremio.described.collectAsState()
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    // Christmas (Profile → Christmas): which touches are on today, and the countdown row's films
+    val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
+    var christmasTitles by remember { mutableStateOf<List<Title>>(emptyList()) }
+    LaunchedEffect(festive.countdown) {
+        if (festive.countdown) runCatching { stremio.christmas() }.getOrNull()?.let { c ->
+            // (the classics first, then the other rows, so there's a film for every day)
+            christmasTitles = c.rows.sortedBy { it.name != "Christmas Classics" }.flatMap { it.items }.distinctBy { it.id }
+        }
+    }
 
     // What they're watching, taking turns with suggestions (Top Picks for You, then what's popular) that they aren't
     // watching and haven't put in their Library: four of each at most (iOS: billboardTitles)
@@ -140,8 +152,13 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                 item(key = "billboard") {
                     // The title and the profile button sit over the billboard and scroll away with it (iOS keeps its bar's
                     // background hidden and fades the rows out under it; here they're simply part of the first screen)
-                    if (slides.isNotEmpty()) Billboard(stremio, slides, playLabels, hero, layout, onOpen)
-                    else Box(Modifier.fillMaxWidth().height(hero * 0.3f))
+                    Box {
+                        if (slides.isNotEmpty()) Billboard(stremio, slides, playLabels, hero, layout, onOpen)
+                        else Box(Modifier.fillMaxWidth().height(hero * 0.3f))
+                        // (Christmas: the wash over the billboard, and the lights hanging from under the status bar)
+                        if (festive.colours && slides.isNotEmpty()) Box(Modifier.matchParentSize().festiveTint(true))
+                        if (festive.lights) FairyLights(Modifier.padding(top = (statusBarTop() - 16.dp).coerceAtLeast(0.dp)))
+                    }
                 }
                 if (resuming.isNotEmpty()) item(key = "continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -151,6 +168,12 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                             items(resuming, key = { "${it.title.id}:${it.videoId}" }) { ContinueCard(it.copy(title = stremio.filledIn(it.title)), layout.wideCard, onClick = { onOpen(it.title) }) }
                         }
                     }
+                }
+                // Christmas: the countdown row, one film opening each day of Advent (today's first)
+                if (festive.countdown) {
+                    val (m, d) = com.notdxbi.dxbi.tv.phone.Festive.today()
+                    val days = lumos.engine.ChristmasLook.countdown(christmasTitles, m, d)
+                    if (days.isNotEmpty()) item(key = "christmas-countdown") { PosterShelf(lumos.engine.ChristmasLook.countdownName(m, d), days, layout, onOpen) }
                 }
                 // The iPhone's Home, row for row: Continue Watching, Top 10, My List, Top Picks, New Episodes This Week, what's
                 // new and trending, Genius Browse, Because you watched, then the rest of Lumen's lists (films and shows only)
@@ -198,6 +221,8 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
                 }
             }
         }
+        // Christmas: snow over Home (touches go through it)
+        if (festive.snow) Snowfall(Modifier.fillMaxSize())
         // "Home" and the picture stay at the top, as the iPhone's bar does: over the billboard with nothing behind them,
         // and once it's scrolled away the rows fade out under them instead of running into the title
         val heroPx = with(LocalDensity.current) { (hero - 140.dp).toPx() }

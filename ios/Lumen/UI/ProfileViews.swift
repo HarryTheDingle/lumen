@@ -16,6 +16,7 @@ struct ProfileAvatar: View {
             .frame(width: size, height: size)
             .background(LinearGradient(colors: [Color.profile(colour), Color.profile(colour).opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
             .overlay(Circle().strokeBorder(.white.opacity(0.2), lineWidth: 1))
+            .santaHat(size: size)
     }
 }
 

@@ -44,6 +44,8 @@ enum LumenSettings {
         var copy = saved
         copy[key] = value ?? NSNull()
         UserDefaults.standard.set(copy.filter { !($0.value is NSNull) }, forKey: "lumenSettings")
+        // (Christmas: the touches change at once)
+        if key.hasPrefix("christmas") { Festive.shared.refresh() }
     }
 
     /** As Lumen's page listed them; [addons]: the stream addons' names, for Preferred addon */

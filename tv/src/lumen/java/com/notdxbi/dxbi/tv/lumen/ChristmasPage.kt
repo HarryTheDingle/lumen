@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.notdxbi.dxbi.tv.lumen
 
+import com.notdxbi.dxbi.tv.phone.Snowfall
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +35,8 @@ import com.notdxbi.dxbi.tv.phone.Christmas
 
 /**
  * Christmas at Home: a red wash fading to black (a little green at the foot), the days to go, then the
- * curated rows as they come (the first ask can take several seconds, so the header shows at once). No snow:
- * this TV is slow.
+ * curated rows as they come (the first ask can take several seconds, so the header shows at once). Snow only when
+ * Settings' Christmas switch has it on (it ticks 30 times a second, not every frame, for the slow boxes).
  */
 @Composable
 fun ChristmasPage(feed: DiscoverFeed, nav: Nav) {
@@ -46,6 +48,7 @@ fun ChristmasPage(feed: DiscoverFeed, nav: Nav) {
         done = true
     }
     val first = remember { FocusRequester() }
+    val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
     LaunchedEffect(data != null) {
         if (data != null) {
             kotlinx.coroutines.delay(120)
@@ -94,6 +97,7 @@ fun ChristmasPage(feed: DiscoverFeed, nav: Nav) {
                     }
                 }
             }
+            if (festive.snow) Snowfall(Modifier.fillMaxSize())
         }
     }
 }

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
  * with its keys, wording, defaults and choices. Each app keeps the values itself (Android's LumosSettings, iOS's
  * LumenSettings) and only reads the list from here, so a new setting or a reworded one is changed once.
  *
- * [page]: the Profile page it's on (Playback, Audio & Subtitles, Player & Episodes), beside that page's own rows;
+ * [page]: the Profile page it's on (Playback, Audio & Subtitles, Player & Episodes, Christmas), beside that page's own rows;
  * [group]: its heading there.
  * [platforms]: where a setting means something, when not everywhere (null): "android" (the TV and phones), "ios".
  */
@@ -28,6 +28,7 @@ class SettingDef(
     val page: String get() = when (group) {
         LumenSettingDefs.PLAYBACK -> LumenSettingDefs.PAGE_PLAYBACK
         LumenSettingDefs.SUBTITLES -> LumenSettingDefs.PAGE_SUBTITLES
+        LumenSettingDefs.CHRISTMAS -> LumenSettingDefs.PAGE_CHRISTMAS
         else -> LumenSettingDefs.PAGE_PLAYER
     }
 }
@@ -40,11 +41,13 @@ object LumenSettingDefs {
     const val SUBTITLES = "Subtitles"
     const val EPISODES = "Episodes"
     const val PLAYER = "Player"
+    const val CHRISTMAS = "Christmas"
 
     /** The pages in Profile the settings are shared out to (no "Lumen Settings": it's all Lumen's) */
     const val PAGE_PLAYBACK = "Playback"
     const val PAGE_SUBTITLES = "Audio & Subtitles"
     const val PAGE_PLAYER = "Player & Episodes"
+    const val PAGE_CHRISTMAS = "Christmas"
 
     private fun opts(vararg o: Pair<String, String>) = o.map { (v, l) -> JsonPrimitive(v) to l }
     private fun on(b: Boolean) = JsonPrimitive(b)
@@ -82,6 +85,17 @@ object LumenSettingDefs {
         SettingDef("seekPreviews", "toggle", PLAYER, "Seek bar previews", "Pictures above the seek bar as you move along it, from the lightest stream of what's playing.", on(true),
             platforms = setOf(ANDROID)),
         SettingDef("playTrailers", "toggle", PLAYER, "Play trailers", "A title's page fades its trailer in over the picture after a moment. Off: the picture stays.", on(true)),
+
+        // Christmas: small touches over the usual look, each on its own (ChristmasLook has the dates and rules)
+        SettingDef(ChristmasLook.MODE, "select", CHRISTMAS, "Christmas look", "Automatic turns the touches below on from 1 December to 6 January. Nothing else about Lumen changes.", s("auto"),
+            opts("auto" to "Automatic", "on" to "On", "off" to "Off")),
+        SettingDef(ChristmasLook.SNOW, "toggle", CHRISTMAS, "Snow", "Slow snow falling over Home, title pages and the Christmas page. Never over a playing picture.", on(true)),
+        SettingDef(ChristmasLook.LIGHTS, "toggle", CHRISTMAS, "Fairy lights", "A string of twinkling lights along the top of Home.", on(true)),
+        SettingDef(ChristmasLook.COLOURS, "toggle", CHRISTMAS, "Festive colours", "A soft red and green tint at the top of Home (and the TV's guide).", on(true)),
+        SettingDef(ChristmasLook.MARKS, "toggle", CHRISTMAS, "Gold marks", "A gold snowflake by Christmas films and programmes.", on(true)),
+        SettingDef(ChristmasLook.PAGE, "toggle", CHRISTMAS, "Christmas page", "A way in to Christmas at Home: in the TV's menu with a gold star, and a card on Discover.", on(true)),
+        SettingDef(ChristmasLook.COUNTDOWN, "toggle", CHRISTMAS, "Countdown row", "A row on Home until the 25th: a Christmas film opens each day.", on(true)),
+        SettingDef(ChristmasLook.HATS, "toggle", CHRISTMAS, "Santa hats", "A Santa hat on everyone's profile picture.", on(false)),
     )
 
     /**

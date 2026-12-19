@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.notdxbi.dxbi.tv.lumen
 
+import com.notdxbi.dxbi.tv.phone.Snowfall
+import com.notdxbi.dxbi.tv.phone.FestiveGold
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -459,6 +461,7 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
     androidx.compose.runtime.SideEffect { ClockFade.alpha = uiAlpha }
     DisposableEffect(Unit) { onDispose { ClockFade.alpha = 1f } }
 
+    val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
     PageWindow(onBack = { nav.back() }, home = playFocus, solid = true) {
         BoxWithConstraints(
             Modifier
@@ -708,6 +711,8 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
             }
         }
 
+        // Christmas: snow over the page, but not over a trailer
+        if (festive.snow && !trailerShowing && watching == null) Snowfall(Modifier.fillMaxSize())
         watching?.let { yt ->
             var started by remember(yt) { mutableStateOf(false) }
             var trailerFailed by remember(yt) { mutableStateOf(false) }
@@ -963,6 +968,14 @@ fun Facts(title: Title, reviews: Reviews?, badges: List<String> = emptyList(), n
     ) {
         val when_ = listOfNotNull(title.year, runtimeText(title.runtime)).joinToString(" · ")
         if (when_.isNotEmpty()) Text(when_, fontSize = 14.sp, color = Color.White)
+        // Christmas: a gold mark on a Christmas film
+        val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
+        if (festive.marks && (lumos.engine.ChristmasLook.looksFestive(title.name) || DiscoverFeed.isChristmasTitle(title.id))) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                GoldMark(14.dp)
+                Text("Christmas", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = FestiveGold)
+            }
+        }
         rating?.let { FormatBadge(it) }
         // (a film that isn't on digital yet, whatever cinema copies are about: said plainly)
         notice?.let {
