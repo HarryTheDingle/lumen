@@ -641,7 +641,11 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                 } }
                 Spacer(Modifier.height(8.dp))
                 val festivePage = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.page
-                Tab.entries.forEach { t ->
+                // Live TV only once a TV provider is set up (Settings → Live TV → Add a TV provider); kept while it's open
+                // (a sports link from outside can land there)
+                val liveSources = com.notdxbi.dxbi.tv.live.LiveTvRuntime.currentStore()?.sources?.collectAsState()?.value.orEmpty()
+                val hasLive = liveSources.any { it.enabled } || nav.tab == Tab.LiveTV
+                Tab.entries.filter { it != Tab.LiveTV || hasLive }.forEach { t ->
                     val on = nav.tab == t
                     val shape = RoundedCornerShape(50)
                     var rowFocused by remember { mutableStateOf(false) }
