@@ -32,10 +32,10 @@ import com.notdxbi.dxbi.tv.phone.Title
 @Composable
 fun StudioPage(stremio: Stremio, nav: Nav, page: Page.Studio) {
     val watched by stremio.watchedIds.collectAsState()
-    var rows by remember(page.id) { mutableStateOf<Map<String, List<Title>>?>(null) }
-    LaunchedEffect(page.id) { rows = Tmdb.studio(page.id) }
+    var rows by remember(page.id) { mutableStateOf<List<Pair<String, List<Title>>>?>(null) }
+    LaunchedEffect(page.id) { rows = stremio.studio(page.id) }
     val first = remember { FocusRequester() }
-    val shown = rows?.filterValues { it.isNotEmpty() }.orEmpty()
+    val shown = rows?.filter { it.second.isNotEmpty() }.orEmpty()
     LaunchedEffect(shown.isNotEmpty()) {
         if (shown.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.delay(150)
@@ -58,7 +58,7 @@ fun StudioPage(stremio: Stremio, nav: Nav, page: Page.Studio) {
                 }
                 if (rows == null) item(key = "loading") { Text("Loading…", fontSize = 16.sp, color = Dx.Muted, modifier = Modifier.padding(horizontal = Dx.Gutter)) }
                 else if (shown.isEmpty()) item(key = "empty") { Text("Nothing listed for ${page.name}.", fontSize = 16.sp, color = Dx.Muted, modifier = Modifier.padding(horizontal = Dx.Gutter)) }
-                shown.entries.forEachIndexed { i, (name, titles) ->
+                shown.forEachIndexed { i, (name, titles) ->
                     item(key = name) {
                         Shelf(name, if (i == 0) Modifier.focusRequester(first) else Modifier) {
                             items(titles, key = { it.id }) { t -> PreviewPosterCard(t.copy(watched = t.id in watched), onClick = { nav.open(t) }) }

@@ -722,6 +722,9 @@ class Engine(context: Context) {
             "phone.alternatives" -> obj(core.phone.alternatives(num(0) ?: 0.0))
             "phone.lighter" -> JSONArray(core.phone.lighter(num(0) ?: 0.0, num(1) ?: 0.0))
             "phone.previewSource" -> core.phone.previewSource(args.optString(0))?.let(::obj)
+            // (studios and people in search, and a studio's page: the engine's, the same as the phones and iOS)
+            "phone.searchMore" -> obj(runCatching { core.phone.searchMore(args.optString(0), com.notdxbi.dxbi.tv.BuildConfig.TMDB_KEY) }.getOrDefault("{}"))
+            "phone.studio" -> obj(runCatching { core.phone.studio(num(0)?.toInt() ?: 0, com.notdxbi.dxbi.tv.BuildConfig.TMDB_KEY) }.getOrDefault("{}"))
             "phone.versions" -> runCatching { JSONArray(core.phone.versions()) }.getOrDefault(JSONArray())
             "phone.chooseVersion" -> { core.phone.chooseVersion(args.optString(0).ifEmpty { null }); true }
             "phone.probe" -> num(0)?.toInt()?.let { core.phone.probe(it) }?.let(::obj)

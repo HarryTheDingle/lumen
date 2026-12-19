@@ -42,6 +42,7 @@ struct SearchView: View {
     @State private var askOpen = false
 
     private var recent: [String] { recentText.split(separator: "\n").map(String.init) }
+    @State private var more = SearchMore()
 
     var body: some View {
         ScrollView {
@@ -69,6 +70,22 @@ struct SearchView: View {
                 GenresSection().padding(.top, recent.isEmpty ? 14 : 24).padding(.bottom, 20)
             } else {
                 LazyVStack(alignment: .leading, spacing: 28) {
+                    // the people and studios of that name (the engine's TMDB search, as on the TV and the phones)
+                    if !more.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(more.people) { p in
+                                    NavigationLink(value: Route.person(id: String(p.id), name: p.name, photo: p.photo)) { MoreChip(name: p.name, kind: p.known, image: p.photo, round: true) }
+                                        .buttonStyle(.plain)
+                                }
+                                ForEach(more.studios) { s in
+                                    NavigationLink(value: Route.studio(id: s.id, name: s.name)) { MoreChip(name: s.name, kind: "Studio", image: s.logo, round: false) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, Dx.gutter)
+                        }
+                    }
                     let rows = stremio.search.filter { !$0.items.isEmpty }
                     ForEach(rows) { row in
                         let heading = heading(row, among: rows)
@@ -117,6 +134,9 @@ struct SearchView: View {
             run()
         }
         .onChange(of: query) { _, q in if q.isEmpty { searched = "" } }
+        .task(id: searched) {
+            more = searched.count < 3 ? SearchMore() : await stremio.searchMore(searched)
+        }
         .task(id: query) {
             // as they type, after a moment's pause
             let q = query.trimmingCharacters(in: .whitespaces)
@@ -276,5 +296,65 @@ struct LibraryView: View {
         }
         .onAppear { stremio.loadLibrary(type) }
         .onChange(of: type) { _, t in stremio.loadLibrary(t) }
+    }
+}
+
+/** A person or studio a search found: a grey pill with their photo (or the studio's logo on white), the name and what they are */
+private struct MoreChip: View {
+    var name: String
+    var kind: String
+    var image: String?
+    var round: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            AsyncImage(url: image.flatMap(URL.init(string:))) { img in
+                img.resizable().aspectRatio(contentMode: round ? .fill : .fit)
+            } placeholder: { Color.white.opacity(0.15) }
+            .frame(width: round ? 28 : 20, height: round ? 28 : 20)
+            .padding(round ? 0 : 4)
+            .background(round ? Color.clear : Color.white)
+            .clipShape(Circle())
+            Text(name).font(.subheadline.weight(.medium)).lineLimit(1)
+            Text("· \(kind)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
+        .background(Color.white.opacity(0.1), in: Capsule())
+    }
+}
+
+/** A studio's page, from Search: its name, then rows of its popular, newest and best loved films and its series (the engine's, as on the TV and the phones) */
+struct StudioView: View {
+    @Environment(Stremio.self) private var stremio
+    var id: Int
+    var name: String
+    @State private var rows: [(name: String, titles: [Title])]?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                if let rows {
+                    if rows.isEmpty {
+                        ContentUnavailableView("Nothing to show", systemImage: "film.stack", description: Text("Couldn't find the films of \(name) right now."))
+                    }
+                    ForEach(rows, id: \.name) { row in
+                        Shelf(title: row.name) {
+                            ForEach(row.titles) { t in
+                                NavigationLink(value: Route.title(t.ref)) { PosterCard(title: t, width: Dx.poster).zoomSource(t.id) }
+                                    .buttonStyle(.plain)
+                                    .titleMenu(t)
+                            }
+                        }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(40)
+                }
+            }
+            .padding(.top, 8)
+        }
+        .contentMargins(.bottom, 30, for: .scrollContent)
+        .screenBackground()
+        .navigationTitle(name)
+        .task(id: id) { rows = await stremio.studio(id) }
     }
 }

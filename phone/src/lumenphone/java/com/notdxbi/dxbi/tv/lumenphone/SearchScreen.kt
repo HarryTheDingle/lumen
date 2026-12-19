@@ -66,7 +66,7 @@ import kotlinx.coroutines.delay
  * the foot so the last row can be reached.
  */
 @Composable
-fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (Title) -> Unit) {
+fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (Title) -> Unit, onPerson: (Stremio.Person) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("lumen.search", 0) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -101,6 +101,11 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
         if (q.length < 3) return@LaunchedEffect
         delay(600)
         if (q != searched) { searched = q; stremio.search(q) }
+    }
+    // the studios and people of that name (the engine's TMDB search, as on the TV and iOS)
+    var more by remember { mutableStateOf(Stremio.SearchMore()) }
+    LaunchedEffect(searched) {
+        more = if (searched.length < 3) Stremio.SearchMore() else stremio.searchMore(searched)
     }
     // Scrolling the results puts the keyboard away
     LaunchedEffect(listState) {
@@ -176,6 +181,15 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
                         GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() }, onChristmas = { page = BrowsePage.Christmas.encode() })
                     }
                 } else {
+                    if (more.people.isNotEmpty() || more.studios.isNotEmpty()) item(key = "more") {
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = layout.gutter),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(more.people.size) { i -> val p = more.people[i]; MoreChip(p.name, p.known ?: "Actor", p.photo, round = true) { onPerson(p) } }
+                            items(more.studios.size) { i -> val s = more.studios[i]; MoreChip(s.name, "Studio", s.logo, round = false) { page = BrowsePage.Studio(s.id, s.name).encode() } }
+                        }
+                    }
                     rows.forEach { row ->
                         item(key = "row:${row.key}:${row.index}") {
                             // (iOS: what the row holds, "Films" or "TV Shows", and whose it is when two addons found the same kind)
@@ -230,5 +244,22 @@ private fun AiMessage(line: String, onRetry: () -> Unit) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(line, color = Dx.Text, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text("Retry", color = Dx.Muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).clickable(onClick = onRetry).padding(horizontal = 18.dp, vertical = 8.dp))
+    }
+}
+
+/** A person or studio a search found: a grey pill with their photo (or the studio's logo on white), the name and what they are */
+@Composable
+private fun MoreChip(name: String, kind: String, image: String?, round: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.1f)).clickable(onClick = onClick)
+            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (round) Art(image, Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape))
+        else Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White).padding(4.dp)) {
+            Art(image, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+        Text(name, color = Dx.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+        Text(" · $kind", color = Dx.Muted, fontSize = 13.sp, maxLines = 1)
     }
 }

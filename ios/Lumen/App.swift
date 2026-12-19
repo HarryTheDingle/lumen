@@ -77,6 +77,8 @@ enum Route: Hashable {
     case franchise(id: String, name: String)
     /** A director's or writer's page: as a person's, with what they directed and wrote ([id] can be empty: found by name) */
     case filmmaker(id: String, name: String, photo: String?)
+    /** A studio's page, from Search: TMDB's company id and its name */
+    case studio(id: Int, name: String)
 }
 
 struct RootView: View {
@@ -297,6 +299,8 @@ struct Stack<Content: View>: View {
                             FranchiseView(id: id, name: name)
                         case .filmmaker(let id, let name, let photo):
                             PersonView(id: id, name: name, photo: photo, crew: true)
+                        case .studio(let id, let name):
+                            StudioView(id: id, name: name)
                         }
                     }
                 }

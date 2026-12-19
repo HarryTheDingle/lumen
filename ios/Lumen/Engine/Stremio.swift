@@ -540,6 +540,22 @@ final class Stremio {
         }
     }
 
+    /** Search's studios and people for [query] (the engine's TMDB search, the same in every app) */
+    func searchMore(_ query: String) async -> SearchMore {
+        let o = (await dx("phone.searchMore", query) as? JSON) ?? JSON()
+        let studios = ((o["studios"] as? [Any]) ?? []).compactMap { $0 as? JSON }.map { SearchMore.Studio(id: ($0["id"] as? NSNumber)?.intValue ?? 0, name: $0.string("name"), logo: $0.text("logo")) }
+        let people = ((o["people"] as? [Any]) ?? []).compactMap { $0 as? JSON }.map { SearchMore.Person(id: ($0["id"] as? NSNumber)?.intValue ?? 0, name: $0.string("name"), photo: $0.text("photo"), known: $0.text("known") ?? "Actor") }
+        return SearchMore(studios: studios, people: people)
+    }
+
+    /** A studio's page: its rows of titles (Popular, Newest, Best Loved, Series) */
+    func studio(_ id: Int) async -> [(name: String, titles: [Title])] {
+        let o = (await dx("phone.studio", id) as? JSON) ?? JSON()
+        return ((o["rows"] as? [Any]) ?? []).compactMap { $0 as? JSON }.map { r in
+            (name: r.string("name"), titles: ((r["items"] as? [Any]) ?? []).compactMap { $0 as? JSON }.map { Title($0) })
+        }
+    }
+
     /** Play plays [edition] of the open title (nil: as released) */
     func chooseVersion(_ edition: String?) async { _ = await dx("phone.chooseVersion", edition ?? "") }
 

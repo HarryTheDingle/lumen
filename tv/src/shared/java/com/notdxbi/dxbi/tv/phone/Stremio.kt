@@ -337,6 +337,28 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     data class Version(val edition: String?, val label: String, val chosen: Boolean, val name: String = edition ?: "As released", val about: String = "", val comesIn: String = "", val runtime: String = "")
 
     /** The open title's versions, when its streams come in more than one ([] otherwise) */
+    /** Search's studios and people (the engine's TMDB search, the same in every app) */
+    suspend fun searchMore(query: String): SearchMore {
+        val o = dx("phone.searchMore", query) as? JSONObject ?: return SearchMore()
+        return SearchMore(
+            o.optJSONArray("studios")?.objects()?.map { Studio(it.optInt("id"), it.optString("name"), it.text("logo")) }.orEmpty(),
+            o.optJSONArray("people")?.objects()?.map { Person(it.optInt("id"), it.optString("name"), it.text("photo"), it.text("known")) }.orEmpty(),
+        )
+    }
+
+    /** A studio's page: its rows of titles, by name (Popular, Newest, Best Loved, Series) */
+    suspend fun studio(id: Int): List<Pair<String, List<Title>>> =
+        (dx("phone.studio", id) as? JSONObject)?.optJSONArray("rows")?.objects()?.map { r ->
+            r.optString("name") to r.optJSONArray("items")?.objects()?.map { t ->
+                Title(id = t.optString("id"), type = t.optString("type"), name = t.optString("name"), poster = t.text("poster"), year = t.text("year"),
+                    genres = t.optJSONArray("genres")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
+            }.orEmpty()
+        }.orEmpty()
+
+    class Studio(val id: Int, val name: String, val logo: String?)
+    class Person(val id: Int, val name: String, val photo: String?, val known: String?)
+    class SearchMore(val studios: List<Studio> = emptyList(), val people: List<Person> = emptyList())
+
     suspend fun versions(): List<Version> = (dx("phone.versions") as? JSONArray)?.objects()?.map {
         val edition = it.optString("edition").ifEmpty { null }
         Version(edition, it.optString("label"), it.optBoolean("chosen"), it.optString("name").ifEmpty { edition ?: "As released" }, it.optString("about"), it.optString("comesIn"), it.optString("runtime"))

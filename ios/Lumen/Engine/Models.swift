@@ -3,6 +3,15 @@ import Foundation
 // What the screens show, read from the JSON dxbi-engine.js sends (see its views). The same shapes
 // as the Android app's Models.kt.
 
+/** Search's studios and people (the engine's TMDB search) */
+struct SearchMore {
+    struct Studio: Identifiable, Hashable { var id: Int; var name: String; var logo: String? }
+    struct Person: Identifiable, Hashable { var id: Int; var name: String; var photo: String?; var known: String }
+    var studios: [Studio] = []
+    var people: [Person] = []
+    var isEmpty: Bool { studios.isEmpty && people.isEmpty }
+}
+
 struct Title: Identifiable, Hashable {
     var id: String
     var type: String

@@ -138,6 +138,16 @@ class Phone(private val lumos: Lumos) {
         return buildJsonObject { put("catalogs", JsonArray(found)) }.toString()
     }
 
+    private val studios by lazy { Studios(lumos.http) }
+
+    /** Search's studios and people for [query] (see [Studios.search]), with the app's TMDB key: the same in every app */
+    @Throws(Exception::class)
+    suspend fun searchMore(query: String, tmdbKey: String): String = studios.search(query, tmdbKey)
+
+    /** A studio's page rows (see [Studios.studio]) */
+    @Throws(Exception::class)
+    suspend fun studio(id: Int, tmdbKey: String): String = studios.studio(id, tmdbKey)
+
     // ---- A title (Stremio's meta_details) ----
 
     private var openMeta: Meta? = null

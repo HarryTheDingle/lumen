@@ -63,6 +63,8 @@ sealed interface BrowsePage {
     data object Catalogs : BrowsePage
     data class All(val link: String, val name: String) : BrowsePage
     data class Franchise(val id: String, val name: String) : BrowsePage
+    /** A studio's page, from Search (the engine's TMDB search) */
+    data class Studio(val id: Int, val name: String) : BrowsePage
 
     fun encode(): String = when (this) {
         is Genre -> "genre|$name"
@@ -70,6 +72,7 @@ sealed interface BrowsePage {
         Catalogs -> "catalogs"
         is All -> "all|$name|$link"
         is Franchise -> "franchise|$id|$name"
+        is Studio -> "studio|$id|$name"
     }
 
     companion object {
@@ -81,6 +84,7 @@ sealed interface BrowsePage {
                 "catalogs" -> Catalogs
                 "all" -> All(link = p.getOrElse(2) { "" }, name = p.getOrElse(1) { "" })
                 "franchise" -> Franchise(id = p.getOrElse(1) { "" }, name = p.getOrElse(2) { "" })
+                "studio" -> Studio(id = p.getOrElse(1) { "0" }.toIntOrNull() ?: 0, name = p.getOrElse(2) { "" })
                 else -> null
             }
         }
@@ -118,6 +122,7 @@ fun BrowseHost(
                     BrowsePage.Catalogs -> BrowseCatalogsPage(stremio, layout, bottomSpace, back, onOpen)
                     is BrowsePage.All -> BrowseAllPage(stremio, p, layout, bottomSpace, back, onOpen)
                     is BrowsePage.Franchise -> FranchisePage(stremio, p.id, p.name, layout, bottomSpace, back, onOpen)
+                    is BrowsePage.Studio -> StudioPage(stremio, p.id, p.name, layout, bottomSpace, back, onOpen)
                     null -> Unit
                 }
             }

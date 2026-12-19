@@ -121,12 +121,12 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
         suggestions = if (text.trim().length < 2) emptyList() else top.map { it.name.lowercase() }.distinct().take(8)
     }
     // studios and people by that name (TMDB), beside the suggestions: Marvel Studios opens its page, Tom Hanks his
-    var more by remember { mutableStateOf<Pair<List<Tmdb.StudioHit>, List<Tmdb.PersonHit>>>(emptyList<Tmdb.StudioHit>() to emptyList()) }
+    var more by remember { mutableStateOf(com.notdxbi.dxbi.tv.phone.Stremio.SearchMore()) }
     LaunchedEffect(text) {
         val q = text.trim()
-        if (q.length < 3) { more = emptyList<Tmdb.StudioHit>() to emptyList(); return@LaunchedEffect }
+        if (q.length < 3) { more = com.notdxbi.dxbi.tv.phone.Stremio.SearchMore(); return@LaunchedEffect }
         delay(500)
-        more = Tmdb.searchMore(q)
+        more = stremio.searchMore(q)
     }
     var tab by remember { mutableStateOf(0) }
     val tabs = listOfNotNull("Top Results", "TV Shows".takeIf { shows.isNotEmpty() }, "Films".takeIf { films.isNotEmpty() })
@@ -242,7 +242,7 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
                             onPreview = { previewing = it }, onChoose = { previewing = null; text = it },
                             tabs = tabs, tab = tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)), onTab = { tab = it },
                             titles = shown, loading = loading, onOpen = { nav.open(it) }, firstResult = firstResult,
-                            studios = more.first, people = more.second,
+                            studios = more.studios, people = more.people,
                             onStudio = { nav.push(Page.Studio(it.id, it.name, it.logo)) },
                             onPerson = { nav.push(Page.Person(it.id.toString(), it.name, it.photo)) },
                         )
@@ -357,10 +357,10 @@ private fun Found(
     loading: Boolean,
     onOpen: (Title) -> Unit,
     firstResult: FocusRequester = remember { FocusRequester() },
-    studios: List<Tmdb.StudioHit> = emptyList(),
-    people: List<Tmdb.PersonHit> = emptyList(),
-    onStudio: (Tmdb.StudioHit) -> Unit = {},
-    onPerson: (Tmdb.PersonHit) -> Unit = {},
+    studios: List<com.notdxbi.dxbi.tv.phone.Stremio.Studio> = emptyList(),
+    people: List<com.notdxbi.dxbi.tv.phone.Stremio.Person> = emptyList(),
+    onStudio: (com.notdxbi.dxbi.tv.phone.Stremio.Studio) -> Unit = {},
+    onPerson: (com.notdxbi.dxbi.tv.phone.Stremio.Person) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides RowScrolling) {
@@ -385,7 +385,7 @@ private fun Found(
                     }
                     // (then the people and studios of that name: the results stay as typed while the remote's on them)
                     items(people, key = { "p${it.id}" }) { p ->
-                        MoreChip(p.name, if (p.known == "Directing") "Director" else if (p.known == "Acting" || p.known == null) "Actor" else p.known, p.photo, round = true, onFocus = { onPreview(null) }) { onPerson(p) }
+                        MoreChip(p.name, p.known ?: "Actor", p.photo, round = true, onFocus = { onPreview(null) }) { onPerson(p) }
                     }
                     items(studios, key = { "s${it.id}" }) { s ->
                         MoreChip(s.name, "Studio", s.logo, round = false, onFocus = { onPreview(null) }) { onStudio(s) }

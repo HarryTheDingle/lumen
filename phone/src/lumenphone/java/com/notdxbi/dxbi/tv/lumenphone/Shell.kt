@@ -121,7 +121,7 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                     Tab.Discover -> DiscoverScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
                                     Tab.Library -> LibraryScreen(stremio, layout, bottomSpace, onCalendar = { nav.push(Page.Calendar) }, onOpen = { nav.open(it) })
                                     Tab.Live -> com.notdxbi.dxbi.tv.lumenphone.live.LiveTab(stremio, layout, bottomSpace)
-                                    Tab.Search -> SearchScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) })
+                                    Tab.Search -> SearchScreen(stremio, layout, bottomSpace, onOpen = { nav.open(it) }, onPerson = { nav.push(Page.Person(it.id.toString(), it.name, it.photo)) })
                                 }
                             },
                             page = { entry, active ->
