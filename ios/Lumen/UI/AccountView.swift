@@ -170,11 +170,11 @@ struct AccountView: View {
                 }
             }
             .fullScreenCover(isPresented: $picking) { ProfilePicker { picking = false } }
-            .alert("Lumen \(updateFound?.version ?? "") is out", isPresented: Binding(get: { updateFound != nil }, set: { if !$0 { updateFound = nil } }), presenting: updateFound) { release in
-                Button("Open the Release") { UIApplication.shared.open(release.page) }
+            .alert("Lumen \(updateFound?.version ?? "") is ready", isPresented: Binding(get: { updateFound != nil }, set: { if !$0 { updateFound = nil } }), presenting: updateFound) { release in
+                Button("Open SideStore") { Updates.open(release) }
                 Button("Not Now", role: .cancel) {}
-            } message: { _ in
-                Text("You have \(Page.version). The release page has the new app: install it over this one with SideStore, AltStore or Sideloadly.")
+            } message: { release in
+                Text((release.notes.isEmpty ? "" : release.notes + "\n\n") + "You have \(Page.version). Tap Update on Lumen in SideStore: your sign-in, settings and downloads stay.")
             }
             .alert("Check for Updates", isPresented: Binding(get: { updateNote != nil }, set: { if !$0 { updateNote = nil } })) {
                 Button("OK", role: .cancel) {}

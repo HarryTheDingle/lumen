@@ -11,6 +11,8 @@ struct DxbiApp: App {
         // Posters and backdrops: kept so rows scroll and the app opens without fetching them again
         URLCache.shared = URLCache(memoryCapacity: 80 << 20, diskCapacity: 600 << 20)
         Casting.shared.setUp()
+        // (a new version in SideStore: looked for in the background too, and told with a notification)
+        Updates.registerBackgroundCheck()
         let stremio = Stremio()
         LiveTV.shared.attach(stremio)
         _stremio = State(initialValue: stremio)
@@ -173,12 +175,18 @@ struct RootView: View {
             #endif
             Task { if let found = await Updates.check() { update = found } }
         }
-        .alert("Lumen \(update?.version ?? "") is out", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { release in
-            Button("Open the Release") { UIApplication.shared.open(release.page) }
+        .onChange(of: scenePhase) { _, phase in
+            // (going away: the next background look for an update is booked; the first time, notifications are asked for)
+            guard phase == .background else { return }
+            Updates.scheduleBackgroundCheck()
+        }
+        .task { Updates.askToNotify() }
+        .alert("Lumen \(update?.version ?? "") is ready", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { release in
+            Button("Open SideStore") { Updates.open(release) }
             Button("Skip This Version") { Updates.skip(release) }
             Button("Not Now", role: .cancel) {}
-        } message: { _ in
-            Text("You have \(Page.version). The release page has the new app: install it over this one with SideStore, AltStore or Sideloadly, and your sign-in, settings and downloads stay.")
+        } message: { release in
+            Text((release.notes.isEmpty ? "" : release.notes + "\n\n") + "You have \(Page.version). Tap Update on Lumen in SideStore: your sign-in, settings and downloads stay.")
         }
     }
 

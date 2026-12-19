@@ -43,7 +43,7 @@ targets:
         CFBundleDisplayName: Lumen
         # Lumen's TMDB key (cast photos, person pages): deploy.sh passes it from Lumen's tv/keystore.properties
         LumenTmdbKey: $(LUMEN_TMDB_KEY)
-        DxbiUpdateRepo: ""
+        DxbiUpdateRepo: HarryTheDingle/lumen
         UIAppFonts:
           - bebas_neue.ttf
         NSSpeechRecognitionUsageDescription: Lumen turns your voice into text so you can describe what you want to watch.
@@ -59,6 +59,7 @@ targets:
           - vlc
           - outplayer
           - senplayer
+          - sidestore
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -77,6 +78,10 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes:
           - audio
+          - fetch
+        # (Updates.swift: a new version in SideStore looked for in the background, and told with a notification)
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.harrythedingle.lumen.update-check
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
