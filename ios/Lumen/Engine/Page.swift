@@ -135,7 +135,13 @@ final class Page: NSObject {
         core.useStremio(authKey: key)
     }
 
+    /** What a sync can change that the app shows beyond Continue Watching: this profile's watched marks and My List */
+    private func marksNow() -> [String] {
+        Array(core.watchedIds()).sorted() + ["|"] + myListTitles().map { $0.string("id") }
+    }
+
     func syncNow() async {
+        let before = marksNow()
         if core.keepsStremio, let key = Keychain.get("stremio") {
             _ = try? await core.pullFromStremio(now: Self.now, key: key)
         }
@@ -158,7 +164,8 @@ final class Page: NSObject {
         // (as the TV: the profiles, then the ticks, My List and the Library read again, since another device's marks
         // needn't change Continue Watching at all)
         tell("viewers", parse(core.phone.viewers()))
-        tell("synced", ["at": Self.now] as JSON)
+        // (only when the marks or My List changed: a quiet sync asks the sync server for nothing more)
+        if marksNow() != before { tell("synced", ["at": Self.now] as JSON) }
     }
 
     /** A title's watched mark or My List change to Stremio too, while it's kept in step (in the background), as the TV */

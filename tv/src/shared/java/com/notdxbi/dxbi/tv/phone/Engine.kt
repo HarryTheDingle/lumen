@@ -277,7 +277,12 @@ class Engine(context: Context) {
         tell("ctx", ctx())
     }
 
+    /** What a sync can change that the apps show beyond Continue Watching: this profile's watched marks and My List */
+    private fun marksNow(): Pair<Set<String>, List<String>> =
+        core.watchedIds() to myListTitles().let { l -> (0 until l.length()).map { l.optJSONObject(it).optString("id") } }
+
     private suspend fun syncNow() {
+        val before = marksNow()
         if (core.keepsStremio) prefs.getString("stremio", null)?.let {
             val pulled = runCatching { core.pullFromStremio(now(), it) }
             pulled.exceptionOrNull()?.let { e -> android.util.Log.w("lumos-sync", "Stremio's history didn't come: ${e.javaClass.simpleName}") }
@@ -303,8 +308,9 @@ class Engine(context: Context) {
             obj(core.phone.details())?.takeIf { it.optJSONObject("meta")?.optString("id") == open }?.let { details = it; tell("meta_details", it) }
         }
         picksAnswer()
-        // (what's watched and My List can change with nothing in Continue Watching changing: the apps read them again)
-        tell("synced", JSONObject().put("at", now()))
+        // (what's watched and My List can change with nothing in Continue Watching changing: the apps read them again,
+        // only when they did change, so a quiet sync every 10 minutes asks the sync server for nothing more)
+        if (marksNow() != before) tell("synced", JSONObject().put("at", now()))
     }
 
     private fun tellInstalledAddons(list: List<String>) {
