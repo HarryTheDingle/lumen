@@ -445,7 +445,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      * Plays one of [streams] (dx.bi keeps the next best ready in case it won't play) in dx.bi's player
      */
     fun play(option: StreamOption) = scope.launch {
-        val link = dx("phone.play", option.index, onMeteredNetwork()) as? String ?: option.play
+        val link = dx("phone.play", option.index, onMeteredNetwork(), option.ownPick) as? String ?: option.play
         // (for Play or Resume on this film or episode again: straight back to this stream, PlayedLinks)
         com.notdxbi.dxbi.tv.PlayedLinks.put(app, link)
         ask("play", JSONObject().put("link", link))

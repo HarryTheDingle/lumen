@@ -163,12 +163,12 @@ object Phone {
     }
 
     /** A stream that can't be swapped in at once: once the player has closed, the engine plays it */
-    fun playOther(index: Int) {
+    fun playOther(index: Int, own: Boolean = false) {
         val engine = engine ?: return
         CoroutineScope(Dispatchers.Main).launch {
             delay(1300)
             val link = try {
-                engine.call("dx", JSONObject().put("method", "phone.play").put("args", JSONArray().put(index)), 8_000) as? String
+                engine.call("dx", JSONObject().put("method", "phone.play").put("args", JSONArray().put(index).put(false).put(own)), 8_000) as? String
             } catch (e: Exception) { null } ?: return@launch
             try { engine.call("play", JSONObject().put("link", link), 8_000) } catch (_: Exception) {}
         }

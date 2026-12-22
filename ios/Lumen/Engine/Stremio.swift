@@ -632,20 +632,20 @@ final class Stremio {
     }
 
     /** From the player to another stream of the same video: it closes (keeping its place) and the other opens there */
-    func switchStream(to option: StreamOption) {
+    func switchStream(to option: StreamOption, own: Bool = false) {
         // A web stream (debrid's) opens in the same player, at the same second: nothing closes
         if let p = playback {
             Task {
-                if let source = await dx("phone.source", option.index) as? JSON, let url = source.text("url") {
+                if let source = await dx("phone.source", option.index, own) as? JSON, let url = source.text("url") {
                     let headers = (source.object("headers") ?? [:]).compactMapValues { $0 as? String }
                     p.switchTo(url: url, headers: headers, label: source.string("label"))
                 } else {
-                    reopen(option)
+                    reopen(option, own: own)
                 }
             }
             return
         }
-        play(option)
+        play(option, own: own)
     }
 
     /** What's playing, as a title for the loading screen (the open title's own when it's that one: it has the logo) */
@@ -674,7 +674,7 @@ final class Stremio {
     }
 
     /** A torrent: the player closes and the other stream opens through Stremio's, where this one was */
-    private func reopen(_ option: StreamOption) {
+    private func reopen(_ option: StreamOption, own: Bool) {
         // (Stremio's own saved place lags behind, and was sometimes the start: the player hands it over)
         if let p = playback {
             switching = (p.payload.string("videoId"), p.position, Date())
@@ -794,7 +794,7 @@ final class Stremio {
     }
 
     /** Plays one of [streams] (Lumen keeps the next best ready in case it won't play) */
-    func play(_ option: StreamOption, in target: Target = .player) {
+    func play(_ option: StreamOption, in target: Target = .player, own: Bool = false) {
         nextTarget = target == .player && otherApp != nil ? .otherApp : target
         Task {
             var chosen = option
@@ -821,7 +821,7 @@ final class Stremio {
                     return
                 }
             }
-            let link = await dx("phone.play", chosen.index, NetworkStatus.shared.saving) as? String ?? chosen.play
+            let link = await dx("phone.play", chosen.index, NetworkStatus.shared.saving, own) as? String ?? chosen.play
             // (for Play or Resume on this film or episode again: straight back to this stream, PlayedLinks)
             if target == .player { PlayedLinks.put(link) }
             await ask("play", ["link": link])

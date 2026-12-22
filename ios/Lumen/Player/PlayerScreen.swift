@@ -526,7 +526,7 @@ struct PlayerScreen: View {
                 ForEach(slow.options) { option in
                     Button {
                         playback.slow = nil
-                        stremio.switchStream(to: option)
+                        stremio.switchStream(to: option, own: true)
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {

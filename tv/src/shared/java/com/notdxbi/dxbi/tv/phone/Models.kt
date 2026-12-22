@@ -205,6 +205,8 @@ data class StreamOption(
     val claimed: Int = 0,
     /** Dolby Vision with no HDR10 under it: wrong colours on a TV without Dolby Vision */
     val dvOnly: Boolean = false,
+    /** Put in the engine's pick's place by the app, for what the device can decode: playing it isn't a choice by hand */
+    val ownPick: Boolean = false,
 ) {
     val bitrateText: String? get() = if (mbps > 0) "%.0f Mbps".format(mbps) else null
     val claimNote: String? get() = if (claimed > res && res > 0) "Named ${qualityOf(claimed)}, plays ${qualityOf(res)}" else null
@@ -264,7 +266,7 @@ data class StreamChoices(
         if (!p.dvOnly || decoderPresent) return this
         val next = items.filter { it.index != p.index && !it.dvOnly && !it.pending && it.source != "CAM" && !it.lesser && (speed <= 0 || it.mbps <= 0 || it.mbps <= speed * 0.8) }
             .sortedWith(compareByDescending<StreamOption> { it.instant }.thenComparing(StreamOption.BEST)).firstOrNull() ?: return this
-        return copy(pick = items.indexOf(next))
+        return copy(pick = items.indexOf(next), items = items.map { if (it === next) it.copy(ownPick = true) else it })
     }
 
     /**
@@ -277,7 +279,7 @@ data class StreamChoices(
         if (canDecode(p)) return this
         val next = items.filter { it.index != p.index && canDecode(it) && !it.pending && it.source != "CAM" && !it.lesser && (speed <= 0 || it.mbps <= 0 || it.mbps <= speed * 0.8) }
             .sortedWith(compareByDescending<StreamOption> { it.instant }.thenComparing(StreamOption.BEST)).firstOrNull() ?: return this
-        return copy(pick = items.indexOf(next))
+        return copy(pick = items.indexOf(next), items = items.map { if (it === next) it.copy(ownPick = true) else it })
     }
 
     companion object {

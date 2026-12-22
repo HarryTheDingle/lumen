@@ -133,13 +133,13 @@ object Phone {
     }
 
     /** A stream that can't be swapped in at once (a torrent): once the player has closed, the page plays it, as from the title's page */
-    fun playOther(index: Int) {
+    fun playOther(index: Int, own: Boolean = false) {
         val engine = engine ?: return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
             // (the page goes back from the player first)
             kotlinx.coroutines.delay(1300)
             val link = try {
-                engine.call("dx", JSONObject().put("method", "phone.play").put("args", org.json.JSONArray().put(index)), 8_000) as? String
+                engine.call("dx", JSONObject().put("method", "phone.play").put("args", org.json.JSONArray().put(index).put(false).put(own)), 8_000) as? String
             } catch (e: Exception) { null } ?: return@launch
             try { engine.call("play", JSONObject().put("link", link), 8_000) } catch (_: Exception) {}
         }

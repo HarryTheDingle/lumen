@@ -472,7 +472,7 @@ class Phone(private val lumos: Lumos) {
 
     /** The stream at [index] of [streams], ready for the player: its link (TorBox's for a torrent), headers and label */
     @Throws(Exception::class)
-    suspend fun source(index: Int): String? {
+    suspend fun source(index: Int, own: Boolean = false): String? {
         val (s, d) = shown.getOrNull(index) ?: return null
         val video = streamsVideo ?: return null
         val parts = video.split(":")
@@ -480,8 +480,12 @@ class Phone(private val lumos: Lumos) {
         val episode = if (parts.size >= 3) parts.last().toIntOrNull() else null
         val season = if (parts.size >= 3 && !video.startsWith("kitsu:")) parts[parts.size - 2].toIntOrNull() else null
         val url = s.url ?: lumos.engine.torBox?.resolve(s, season, episode) ?: return null
-        // (one chosen from the list, not Lumos's own pick: remembered for this title; Lumen's way)
-        if (index != lastPick) lumos.rememberChoice(openId, memory(s, d))
+        // (one chosen from the list, not Lumos's own pick: remembered for this title; Lumen's way. [own]: a stream an app
+        // put in its place (the lighter one offered, one the device can decode), which isn't the person's choice)
+        if (!own && index != lastPick) {
+            undo = openId to lumos.rememberedChoice(openId)
+            lumos.rememberChoice(openId, memory(s, d))
+        }
         playing = s
         return buildJsonObject {
             put("url", url)
@@ -694,7 +698,18 @@ class Phone(private val lumos: Lumos) {
 
     fun hasActiveDownloads(): Boolean = downloads.isNotEmpty()
 
-    private fun memory(s: Stream, d: Described) = listOf(s.source, d.res.toString(), s.bingeGroup ?: "").joinToString("|")
+    /** The title and what was remembered for it before the last choice by hand */
+    private var undo: Pair<String, String?>? = null
+
+    /** The stream chosen wouldn't play and the player's gone back to [index]: the choice is taken back */
+    fun back(index: Int) {
+        undo?.let { (id, was) -> if (was == null) lumos.forgetChoice(id) else lumos.rememberChoice(id, was) }
+        undo = null
+        shown.getOrNull(index)?.let { playing = it.first }
+    }
+
+    /** "!source|res|group"; without the "!" it was saved before 2026-12-22, when Lumen's own switches were kept too */
+    private fun memory(s: Stream, d: Described) = "!" + listOf(s.source, d.res.toString(), s.bingeGroup ?: "").joinToString("|")
 
     /** The index Just press Play picked in the list last shown */
     private var lastPick = -1
@@ -829,13 +844,15 @@ class Phone(private val lumos: Lumos) {
         // (the version chosen on the page, else the film as released; any there is when that's not among them)
         val wanted = lumos.versionFor(openId)
         val usable = usableAll.filter { it.value.second.edition == wanted }.ifEmpty { usableAll }
-        lumos.rememberedChoice(openId)?.let { m ->
-            val (source, res, group) = (m.split("|") + listOf("", "", "")).take(3)
-            if (group.isNotEmpty()) usable.firstOrNull { it.value.first.bingeGroup == group }?.let { return Pick(it.index, "same", null) }
-            usable.firstOrNull { it.value.first.source == source && it.value.second.res.toString() == res }?.let { return Pick(it.index, "same", null) }
-            // (the one chosen by hand is gone: "Show me the list" leaves it to them)
-            if (lumos.fallbackAsk) return null
+        val memory = lumos.rememberedChoice(openId)
+        val remembered = memory?.let { m ->
+            val (source, res, group) = (m.removePrefix("!").split("|", limit = 3) + listOf("", "", "")).take(3)
+            usable.firstOrNull { group.isNotEmpty() && it.value.first.bingeGroup == group }
+                ?: usable.firstOrNull { it.value.first.source == source && it.value.second.res.toString() == res }
         }
+        if (remembered != null && (memory.startsWith("!") || remembered.value.second.res >= 2160 || fitSpeed <= 0)) return Pick(remembered.index, "same", null)
+        // (the one chosen by hand is gone: "Show me the list" leaves it to them)
+        if (memory != null && remembered == null && lumos.fallbackAsk) return null
         val rate = { x: IndexedValue<Pair<Stream, Described>> -> mbps(x.value.first, x.value.second) }
         var fit = usable
         if (fitSpeed > 0) {
@@ -854,6 +871,9 @@ class Phone(private val lumos: Lumos) {
         val pool = allowed.ifEmpty { fit.filter { it.value.second.res == lowest } }
         val chosen = best(pool, 1).first()
         val top = best(usable, 1).first()
+        // (an old memory below 4K, maybe never chosen by hand: kept only when there's no 4K the connection easily plays)
+        if (remembered != null && !(chosen.value.second.res >= 2160 && rate(chosen) * Speed.PEAK_4K <= fitSpeed * Speed.HEADROOM))
+            return Pick(remembered.index, "same", null)
         val lowered = if (chosen.value.second.res < top.value.second.res)
             Triple(top.value.second.res, chosen.value.second.res, if (limit < top.value.second.res) "cap" else "speed") else null
         return Pick(chosen.index, "best", lowered)

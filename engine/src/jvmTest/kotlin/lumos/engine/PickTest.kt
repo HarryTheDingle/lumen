@@ -124,6 +124,30 @@ class PickTest {
         assertEquals("Comet", list[pick.index].first.source)
     }
 
+    @Test fun oldMemoryBelow4KGivesWayWhenTheLineEasilyPlays4K() {
+        val (fast, list) = lumosWith(baseStreams, speed = 84.0) { rememberChoice("tt1160419", "Torz|1080|torz|1080") }
+        assertEquals(2160, list[fast.phone.pick(list)!!.index].second.res)
+        val (slow, slowList) = lumosWith(baseStreams, speed = 30.0) { rememberChoice("tt1160419", "Torz|1080|torz|1080") }
+        assertEquals("same", slow.phone.pick(slowList)!!.how)
+    }
+
+    @Test fun choiceByHandBelow4KSticks() {
+        val (lumos, list) = lumosWith(baseStreams, speed = 84.0) { rememberChoice("tt1160419", "!Torz|1080|torz|1080") }
+        assertEquals("torz|1080", list[lumos.phone.pick(list)!!.index].first.bingeGroup)
+    }
+
+    @Test fun onlyAChoiceByHandIsRemembered() = kotlinx.coroutines.test.runTest {
+        val (lumos, list) = lumosWith(baseStreams)
+        lumos.phone.streams()
+        val other = list.indexOfFirst { it.first.bingeGroup == "torz|1080" }
+        lumos.phone.source(other, own = true)
+        assertNull(lumos.rememberedChoice("tt1160419"))
+        lumos.phone.source(other)
+        assertEquals("!Torz|1080|torz|1080", lumos.rememberedChoice("tt1160419"))
+        lumos.phone.back(0)
+        assertNull(lumos.rememberedChoice("tt1160419"))
+    }
+
     @Test fun remembersBingeGroupAndAddon() {
         val (lumos1, list1) = lumosWith(baseStreams) { rememberChoice("tt1160419", "Torz|1080|torz|1080") }
         val pick1 = lumos1.phone.pick(list1)!!

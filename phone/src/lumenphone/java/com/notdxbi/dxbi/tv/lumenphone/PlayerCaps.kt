@@ -70,6 +70,6 @@ object PlayerCaps {
         }
         val next = fine.sortedWith(compareByDescending<StreamOption> { it.instant }.thenComparing(StreamOption.BEST)).firstOrNull() ?: return picked
         android.util.Log.i("lumen-phone", "pick ${picked.index} (${picked.quality}) is ${problem(picked)}; playing ${next.index} (${next.quality}) instead")
-        return next
+        return next.copy(ownPick = true)
     }
 }

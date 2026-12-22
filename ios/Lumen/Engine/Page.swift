@@ -537,10 +537,10 @@ final class Page: NSObject {
         case "phone.streams": return parse(core.phone.streams())
         case "phone.play":
             guard let index = args.first as? Int ?? (args.first as? NSNumber)?.intValue else { return nil }
-            return await link(index)
+            return await link(index, own: args.count > 2 && (args[2] as? Bool) == true)
         case "phone.source":
             guard let index = number(args, 0).map(Int.init),
-                  let s = try? await core.phone.source(index: Int32(index)) else { return nil }
+                  let s = try? await core.phone.source(index: Int32(index), own: args.count > 1 && (args[1] as? Bool) == true) else { return nil }
             return parse(s)
         case "phone.alternatives":
             return parse(core.phone.alternatives(nowMbps: number(args, 0) ?? 0))
@@ -640,8 +640,8 @@ final class Page: NSObject {
     static let subtitleLanguage = "eng"
 
     /** A link that carries the stream itself (Lumen's PlayedLinks keeps it to play the same stream again) */
-    private func link(_ index: Int) async -> String? {
-        guard let s = try? await core.phone.source(index: Int32(index)), var source = parse(s) else {
+    private func link(_ index: Int, own: Bool) async -> String? {
+        guard let s = try? await core.phone.source(index: Int32(index), own: own), var source = parse(s) else {
             onToast?("This stream couldn't play: TorBox doesn't have it ready.")
             return nil
         }

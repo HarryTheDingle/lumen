@@ -723,8 +723,9 @@ class Engine(context: Context) {
                     if (line != lastPickLog) { lastPickLog = line; android.util.Log.i("lumos-streams", line) }
                 }
             }
-            "phone.play" -> num(0)?.toInt()?.let { link(it) }
-            "phone.source" -> num(0)?.toInt()?.let { i -> runCatching { core.phone.source(i) }.getOrNull()?.let(::obj) }
+            "phone.play" -> num(0)?.toInt()?.let { link(it, args.optBoolean(2)) }
+            "phone.source" -> num(0)?.toInt()?.let { i -> runCatching { core.phone.source(i, args.optBoolean(1)) }.getOrNull()?.let(::obj) }
+            "phone.back" -> num(0)?.toInt()?.let { core.phone.back(it) }
             "phone.alternatives" -> obj(core.phone.alternatives(num(0) ?: 0.0))
             "phone.lighter" -> JSONArray(core.phone.lighter(num(0) ?: 0.0, num(1) ?: 0.0))
             "phone.previewSource" -> core.phone.previewSource(args.optString(0))?.let(::obj)
@@ -743,8 +744,8 @@ class Engine(context: Context) {
     // ---- Playing ----
 
     /** A link that carries the stream itself (Lumen's PlayedLinks keeps it to play the same stream again) */
-    private suspend fun link(index: Int): String? {
-        val source = runCatching { core.phone.source(index) }.getOrNull()?.let(::obj) ?: return null
+    private suspend fun link(index: Int, own: Boolean): String? {
+        val source = runCatching { core.phone.source(index, own) }.getOrNull()?.let(::obj) ?: return null
         val meta = details?.optJSONObject("meta")
         source.put("videoId", details?.optJSONObject("selected")?.optJSONObject("streamPath")?.text("id") ?: meta?.text("id") ?: "")
         source.put("metaId", meta?.text("id") ?: "")

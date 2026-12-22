@@ -576,7 +576,7 @@ class PlayerActivity : AppCompatActivity() {
                             returnTo = null
                             putStream(back.url, back.headers, back.key, back.index, exo.currentPosition, null)
                             flashText("That stream has no playable audio")
-                            if (back.index >= 0) Phone.pageCall("phone.source", org.json.JSONArray().put(back.index)) {}
+                            if (back.index >= 0) Phone.pageCall("phone.back", org.json.JSONArray().put(back.index)) {}
                             return
                         }
                         lastError = "No playable audio"
@@ -605,7 +605,7 @@ class PlayerActivity : AppCompatActivity() {
                     android.util.Log.w("dxbi-player", "chosen stream failed: ${describe(error)} (${error.errorCodeName}) file=${Uri.parse(currentUrl).lastPathSegment}")
                     putStream(back.url, back.headers, back.key, back.index, exo.currentPosition, null)
                     flashText("That stream didn't play")
-                    if (back.index >= 0) Phone.pageCall("phone.source", org.json.JSONArray().put(back.index)) {}
+                    if (back.index >= 0) Phone.pageCall("phone.back", org.json.JSONArray().put(back.index)) {}
                     return
                 }
                 lastError = describe(error)
@@ -817,17 +817,17 @@ class PlayerActivity : AppCompatActivity() {
      * page's phone.source notes it as the one playing); a torrent, or any that can't be, closes this player and
      * the page opens it, with the loading screen up as when a stream is retried
      */
-    fun switchStream(alt: StreamAlt) {
+    fun switchStream(alt: StreamAlt, own: Boolean = false) {
         if (alt.playing || closed) return
         controls.hide()
-        Phone.pageCall("phone.source", org.json.JSONArray().put(alt.index)) { answer ->
+        Phone.pageCall("phone.source", org.json.JSONArray().put(alt.index).put(own)) { answer ->
             if (closed) return@pageCall
             val source = answer as? JSONObject
             val url = source?.optString("url").orEmpty()
             if (url.isEmpty()) {
                 loading?.switching()
                 switchingAway = true
-                Phone.playOther(alt.index)
+                Phone.playOther(alt.index, own)
                 finishWith()
                 return@pageCall
             }
@@ -890,7 +890,8 @@ class PlayerActivity : AppCompatActivity() {
         val alt = lighterAlt ?: return
         hideLighter()
         recentStalls.clear()
-        switchStream(alt)
+        // (offered by Lumen: not remembered as a choice for the title)
+        switchStream(alt, own = true)
     }
 
     private fun hideLighter() {
