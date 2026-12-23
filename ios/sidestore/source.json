@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.13.1",
+          "buildVersion": "241",
+          "date": "2026-12-23T23:45:19Z",
+          "localizedDescription": "Titles whose name Cinemeta has wrong (Guarding Stars) show their streams again",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.1/Lumen.ipa",
+          "size": 26535409,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.13.0",
           "buildVersion": "237",
           "date": "2026-12-19T22:27:59Z",
@@ -150,11 +159,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.13.0",
-      "versionDate": "2026-12-19T22:27:59Z",
-      "versionDescription": "Search finds studios and people; no foreign dubs for English films; changing stream keeps the film's own sound",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.0/Lumen.ipa",
-      "size": 26530710
+      "version": "3.13.1",
+      "versionDate": "2026-12-23T23:45:19Z",
+      "versionDescription": "Titles whose name Cinemeta has wrong (Guarding Stars) show their streams again",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.1/Lumen.ipa",
+      "size": 26535409
     }
   ],
   "news": []
