@@ -58,6 +58,19 @@ object Matching {
         return true
     }
 
+    /**
+     * [streams] named as the title ([named]), and whether its [title] was wrong. When not one of the addons that find by
+     * id (Torz, Torrentio: asked for this IMDb id, so theirs are this film whatever they call it) names it so, Cinemeta has
+     * the name wrong, not them: an old working title (Guarding Stars (2026) is still "The Bodyguard" in its details), a
+     * renamed series. Theirs are kept then; an addon that finds by name (Easynews) is always held to the name.
+     */
+    fun byName(streams: List<Stream>, title: String?, year: Int?): Pair<List<Stream>, Boolean> {
+        if (title == null) return streams to false
+        val byId = streams.filter { !searchBased(it.source) }
+        val wrong = byId.isNotEmpty() && byId.none { named(it, title, year) }
+        return streams.filter { named(it, title, year) || (wrong && !searchBased(it.source)) } to wrong
+    }
+
     private val TAIL = Regex("""(?i)(\b(480|576|720|1080|2160)[pi]\b|\b4k\b|\b(web|webrip|bluray|bdrip|brrip|hdtv|dvdrip|remux|amzn|nf|atvp|dsnp|hmax|dv|hdr|hdr10|x26[45]|h26[45]|hevc|avc|aac|ac3|eac3|dd|ddp|dts|atmos|multi|repack|proper)\b)""")
     private val STOP = setOf("the", "a", "an", "of", "and", "to", "in", "on", "is", "it", "s")
 

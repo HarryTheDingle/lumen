@@ -719,7 +719,7 @@ class Engine(context: Context) {
             "phone.streams" -> streamsAnswer(core.phone.streams())?.also { c ->
                 if (c.optBoolean("settled")) {
                     val p = c.optJSONArray("items")?.optJSONObject(c.optInt("pick", -1))
-                    val line = "pick ${p?.optString("label")} ${p?.optDouble("mbps")} Mbps from ${p?.optString("addon")} (${c.optString("how")}), speed ${c.optDouble("speed")} Mbps, lowered ${c.optJSONObject("lowered")}"
+                    val line = "pick ${p?.optString("label")} ${p?.optDouble("mbps")} Mbps from ${p?.optString("addon")} (${c.optString("how")}), speed ${c.optDouble("speed")} Mbps, lowered ${c.optJSONObject("lowered")}" + (c.optString("misnamed").takeIf { it.isNotEmpty() }?.let { "; Cinemeta's name \"$it\" matched none of its streams, kept those found by id" } ?: "")
                     if (line != lastPickLog) { lastPickLog = line; android.util.Log.i("lumos-streams", line) }
                 }
             }

@@ -57,4 +57,19 @@ class MatchingTest {
         assertTrue(Matching.episodeTitled(s("Dark Matter S02E07 1080p"), t))
         assertTrue(Matching.episodeTitled(s("Dark Matter. s02e07. She's One of Them Now.mkv"), null))
     }
+
+    @Test fun aWrongNameFromCinemetaKeepsTheIdStreams() {
+        fun from(source: String, name: String) = Stream(source = source, name = "$source 2160p", title = name, url = "https://x/$name")
+        val torz = from("Torz", "Guarding.Stars.2026.2160p.NF.WEB-DL")
+        val easy = from("Easynews+", "Guarding.Stars.2026.1080p.WEB")
+        val (kept, wrong) = Matching.byName(listOf(torz, easy), "The Bodyguard", 2026)
+        assertTrue(wrong)
+        kotlin.test.assertEquals(listOf(torz), kept)
+        // (one id stream with the name: the name is right, the others go, as for Dark Matter 2015 against 2024)
+        val right = from("Torz", "Dark.Matter.2024.S01E01.1080p")
+        val other = from("Torz", "Dark.Matter.Season.1.2015.1080p")
+        val (k2, w2) = Matching.byName(listOf(right, from("Easynews+", "Dark.Matter.2015.S01E01.720p"), other), "Dark Matter", 2024)
+        assertFalse(w2)
+        assertTrue(right in k2)
+    }
 }

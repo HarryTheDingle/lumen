@@ -439,6 +439,7 @@ class Phone(private val lumos: Lumos) {
             put("how", choice?.how ?: "best")
             put("speed", round1(fitSpeed))
             version?.let { put("version", it.ifEmpty { AS_RELEASED }) }
+            if (misnamed) put("misnamed", openMeta?.preview?.name.orEmpty())
             choice?.lowered?.let { (from, to, why) -> putJsonObject("lowered") { put("from", from); put("to", to); put("why", why) } }
         }.toString()
         // (the items written once for each list, and the whole answer handed back as the same string while nothing's
@@ -511,16 +512,19 @@ class Phone(private val lumos: Lumos) {
         override fun hashCode() = found.size * 31 + (video?.hashCode() ?: 0)
     }
     private var describedMemo: Pair<DescribedKey, List<Pair<Stream, Described>>>? = null
+    /** Cinemeta's name for the open title matched none of its id-found streams (see [Matching.byName]): told in the streams' head, for the log */
+    private var misnamed = false
 
     private fun describe(): List<Pair<Stream, Described>> {
         val video = streamsVideo
         val year = openMeta?.preview?.releaseInfo?.let { Regex("""\d{4}""").find(it)?.value?.toIntOrNull() }
         val name = openMeta?.preview?.name
         val epTitle = openMeta?.videos?.firstOrNull { it.id == video }?.title
-        val all = found.filter { video != null && Matching.fits(it, video, year) }
-            // (every addon's must be named as this title, and an episode's titled as this one: another show of the
-            // same name has the same numbers; Easynews, and StremThru Torz too, have listed Dark Matter 2015's)
-            .filter { name == null || Matching.named(it, name, year) }
+        // (every addon's must be named as this title (see Matching.byName), and an episode's titled as this one: another
+        // show of the same name has the same numbers; Easynews, and StremThru Torz too, have listed Dark Matter 2015's)
+        val (named, wrongName) = Matching.byName(found.filter { video != null && Matching.fits(it, video, year) }, name, year)
+        misnamed = wrongName
+        val all = named
             .filter { Matching.episodeTitled(it, epTitle) }
             .map { s -> s to Describe.stream(listOfNotNull(s.source, s.name).joinToString("\n"), s.text) }
         // (never cinema recordings; low-res rips only when nothing in HD is there, as for an old show that was only on DVD)
