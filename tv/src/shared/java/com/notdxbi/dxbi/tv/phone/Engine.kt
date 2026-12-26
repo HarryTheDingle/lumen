@@ -147,8 +147,8 @@ class Engine(context: Context) {
      * A problem report: the last 30 minutes of this TV's log (secrets out) to the sync server, for Harry. Its reference,
      * or an exception (not signed in, offline)
      */
-    suspend fun sendReport(context: Context, note: String?, crash: Boolean): String = withContext(Dispatchers.IO) {
-        val gz = com.notdxbi.dxbi.tv.LogKeeper.report(context)
+    suspend fun sendReport(context: Context, note: String?, crash: Boolean, extra: String? = null): String = withContext(Dispatchers.IO) {
+        val gz = com.notdxbi.dxbi.tv.LogKeeper.report(context, extra = extra)
         core.sendLogs(gz, "${Build.MANUFACTURER} ${Build.MODEL}", com.notdxbi.dxbi.tv.BuildConfigVersion.name(context), note, crash)
     }
 

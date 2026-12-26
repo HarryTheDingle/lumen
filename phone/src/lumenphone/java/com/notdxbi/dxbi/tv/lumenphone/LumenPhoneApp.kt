@@ -45,6 +45,8 @@ fun LumenPhoneApp(engine: Engine) {
         LaunchedEffect(accountId, viewerNow?.id) { taste.load(accountId, viewerNow?.id) }
         val inApp = !swapping && !(a == null && !ready) && !(a != null && !a.signedIn && !guest)
         val picking = inApp && viewers.size > 1 && !chosen
+        // (stuck here, the next start reports it)
+        LaunchedEffect(picking) { com.notdxbi.dxbi.tv.FreezeReports.picking(context, picking) }
         // Asked once, on a profile with nothing watched and no taste yet (iOS's offerTuning); Skip is remembered
         LaunchedEffect(noHistory, taste.loadedFor, taste.current, inApp, picking) {
             if (inApp && !picking && noHistory && taste.current == null && taste.loadedFor != null) taste.tuning = true

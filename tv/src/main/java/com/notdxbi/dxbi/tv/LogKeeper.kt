@@ -92,7 +92,7 @@ object LogKeeper {
      * The last [minutes] of the log, secrets out, with a heading saying what it's from; gzipped then base64 for the sync
      * server (cut from the oldest end to stay under its limit)
      */
-    fun report(context: Context, minutes: Int = 30): String {
+    fun report(context: Context, minutes: Int = 30, extra: String? = null): String {
         val cutoff = format.format(Date(System.currentTimeMillis() - minutes * 60_000L))
         val lines = (previous(context).takeIf { it.exists() }?.readLines().orEmpty() + current(context).takeIf { it.exists() }?.readLines().orEmpty())
         // (a line without its own time, the rest of a stack trace, goes with the one before it)
@@ -104,7 +104,9 @@ object LogKeeper {
             if (keep) kept += clean(l)
         }
         val head = "${BuildConfig.APP_NAME} ${BuildConfigVersion.name(context)} on ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}), " +
-            "the last $minutes minutes to ${format.format(Date())}\n\n"
+            "the last $minutes minutes to ${format.format(Date())}\n\n" +
+            // (what a freeze report found, which may be older than the minutes kept)
+            extra?.lineSequence()?.joinToString("") { clean(it) + "\n" }.orEmpty()
         var body: List<String> = kept
         while (true) {
             val gz = gzip(head + body.joinToString("\n"))
