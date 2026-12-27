@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -464,23 +465,27 @@ private fun CornerMiniPlayerCard(
             focusedScale = Dx.FocusRow,
         ) { focused, _ ->
             Box(Modifier.fillMaxSize()) {
-                AndroidView(
-                    factory = { ctx ->
-                        (LayoutInflater.from(ctx).inflate(R.layout.live_mini_player_view, null, false) as PlayerView).also { pv ->
+                // (made again each time the full-screen player hands the picture back: this screen can sit unchanged behind
+                // it, and the full screen takes the picture off the old view, which was then left black)
+                key(session.handOver) {
+                    AndroidView(
+                        factory = { ctx ->
+                            (LayoutInflater.from(ctx).inflate(R.layout.live_mini_player_view, null, false) as PlayerView).also { pv ->
+                                playerViewRef = pv
+                                session.engine.attachPlayerView(pv, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
+                            }
+                        },
+                        update = { pv ->
                             playerViewRef = pv
                             session.engine.attachPlayerView(pv, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-                        }
-                    },
-                    update = { pv ->
-                        playerViewRef = pv
-                        session.engine.attachPlayerView(pv, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-                    },
-                    onRelease = { pv ->
-                        session.engine.detachPlayerView(pv)
-                        if (playerViewRef === pv) playerViewRef = null
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                        },
+                        onRelease = { pv ->
+                            session.engine.detachPlayerView(pv)
+                            if (playerViewRef === pv) playerViewRef = null
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 // Subtle bottom scrim for channel label and OK hint
                 Box(

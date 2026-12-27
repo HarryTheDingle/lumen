@@ -29,6 +29,8 @@ object LiveMiniPlayer {
         val activeStream: StreamSource?,
         val catchupProgramme: EpgProgramme?,
         val zapChannelIds: List<String>,
+        /** Which hand-over from the full-screen player this is: the corner picture is made again for each (see CornerMiniPlayerCard) */
+        val handOver: Long = SystemClock.elapsedRealtime(),
     )
 
     private const val HEARTBEAT_INTERVAL_MS = 45_000L
