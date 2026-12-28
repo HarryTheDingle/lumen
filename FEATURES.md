@@ -46,3 +46,4 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Versions: What's Different? (what each cut is, runtime, what it comes in) | ✓ | ✓ | ✓ | Engine Editions.kt + Phone.versions(). Another cut's runtime only where its streams state one, else "Not listed". TV: Versions → What's Different?; phones: the ⓘ by each version; iOS: Version → What's Different? |
 | Choose a Stream keeps to the chosen version | ✓ | ✓ | ✓ | Engine Phone.streams(), with an "Extended only" line over the list |
 | Problem reports: freezes and crashes | ✓ | ✓ | ✗ | TV: offered after a crash, and from Settings → About. Android phones and tablets: sent by themselves after a freeze, a crash, or a run closed on Who's watching? (FreezeReports.kt). iOS not done. Read with sync/logs.mjs |
+| Notice when the TV app is opened on a touchscreen | ✓ | — | — | TV only by nature: it points phones and tablets to lumen-phone.apk (TouchNotice.kt) |

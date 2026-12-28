@@ -26,6 +26,11 @@ class MainActivity : AppCompatActivity() {
         // (the app's own log, kept for a problem report)
         LogKeeper.start(this)
         leaveLumen2Behind()
+        // (the TV app on a phone or tablet: said, rather than screens that taps don't work)
+        if (TouchNotice.wanted(this)) {
+            setContentView(TouchNotice.view(this))
+            return
+        }
         if (BuildConfig.IMMERSIVE) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
         LowSpace.relieve(this)
