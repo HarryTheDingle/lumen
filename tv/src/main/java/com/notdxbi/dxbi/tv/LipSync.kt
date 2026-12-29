@@ -15,7 +15,8 @@ object LipSync {
     private const val PREFS = "lip_sync"
     private const val KEY = "ms"
     const val STEP_MS = 40L
-    const val MAX_MS = 500L
+    // (a whole number of steps, so Left and Right always pass through "In time")
+    const val MAX_MS = 480L
 
     /** Sound delay in ms: above 0 the sound comes later, below 0 sooner */
     @Volatile var ms: Long = 0L
@@ -26,7 +27,7 @@ object LipSync {
     fun load(context: Context) {
         if (loaded) return
         loaded = true
-        ms = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY, 0L)
+        ms = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY, 0L).coerceIn(-MAX_MS, MAX_MS) / STEP_MS * STEP_MS
     }
 
     /** Moves the sound [byMs] later (or sooner, below 0), kept for next time; returns the new delay */
