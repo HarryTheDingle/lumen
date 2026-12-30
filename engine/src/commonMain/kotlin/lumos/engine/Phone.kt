@@ -845,9 +845,12 @@ class Phone(private val lumos: Lumos) {
             settled || failed >= LAST_RESORT_AFTER -> candidates
             else -> return null
         }
+        // (Dolby Vision only, on an iPhone or iPad: left out while there's anything else, unless chosen by hand)
+        val hand = lumos.rememberedChoice(openId)?.startsWith("!") == true
+        val playable = if (!lumos.avoidDolbyVisionOnly || hand) usableAll else usableAll.filter { !it.value.second.dvOnly }.ifEmpty { usableAll }
         // (the version chosen on the page, else the film as released; any there is when that's not among them)
         val wanted = lumos.versionFor(openId)
-        val usable = usableAll.filter { it.value.second.edition == wanted }.ifEmpty { usableAll }
+        val usable = playable.filter { it.value.second.edition == wanted }.ifEmpty { playable }
         val memory = lumos.rememberedChoice(openId)
         val remembered = memory?.let { m ->
             val (source, res, group) = (m.removePrefix("!").split("|", limit = 3) + listOf("", "", "")).take(3)
@@ -984,7 +987,7 @@ class Phone(private val lumos: Lumos) {
         val imax = if (d.imax && lumos.preferImax) 20 else 0
         // (another version (Extended, Encore...) only where the film as released isn't there at the same quality)
         val edition = if (d.edition != null) 7 else 0
-        return (if (ready(s, d)) 1e5 else 0.0) + d.res * 10 + range + source + rate + imax - edition - (if (d.lesser) 15000 else 0)
+        return (if (ready(s, d)) 1e5 else 0.0) + d.res * 10 + range + source + rate + imax - edition - (if (d.lesser || (d.dvOnly && lumos.avoidDolbyVisionOnly)) 15000 else 0)
     }
 
     private fun best(list: List<IndexedValue<Pair<Stream, Described>>>, n: Int): List<IndexedValue<Pair<Stream, Described>>> {

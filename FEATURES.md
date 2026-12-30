@@ -8,6 +8,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 |---|---|---|---|---|
 | Settings: Playback, Audio & Subtitles, Player & Episodes | ✓ | ✓ | ✓ | One list in the engine (SettingDefs.kt) |
 | Subtitle style and size | ✓ | ✓ | ✓ | The six looks come from the engine (LumenSettingDefs.subtitleLook) |
+| Skips Dolby Vision only streams (no HDR named) when picking; lists them last | – | – | ✓ | iPhone and iPad only: their player shows Profile 5 green and purple. TV and phones play them properly. One chosen by hand still plays |
 | Clock in the player | ✓ | ✓ | – | iOS always shows the time |
 | Seek bar previews | ✓ | ✓ | – | iOS always shows them |
 | Lumen login: email and password, create an account, wait to be approved | ✓ | ✓ | ✓ | Server: sync/accounts.js. New accounts wait until the owner approves them, once. Old Stremio details open the account they always did. TV: one QR code to the server's /signin page, or typed with the remote |

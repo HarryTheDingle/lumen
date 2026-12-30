@@ -436,6 +436,11 @@ class Lumos(private val syncServer: String) {
     /** If a stream chosen by hand for a title is gone: false, play the next best; true, show the list */
     var fallbackAsk = false
     var qualityCap = 0
+    /**
+     * Set by an app whose player shows Dolby Vision Profile 5 green and purple (iPhone and iPad): Dolby Vision only streams
+     * go to the bottom of the list and aren't picked while there's anything else (one chosen by hand still is)
+     */
+    var avoidDolbyVisionOnly = false
 
     /** The stream chosen for each title, to choose again (Remember my stream choice: for each series) */
     private val choices = mutableMapOf<String, String>()

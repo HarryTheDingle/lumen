@@ -49,6 +49,24 @@ class PickTest {
         s("P2P", "2160p", title = "Dune.2160p.Remux", url = null, hash = "abc"),
     )
 
+    @Test fun dolbyVisionOnlyIsAvoidedWhenAsked() {
+        val streams = listOf(
+            s("Torz", "4K DV", title = "Show.2160p.WEB-DL.DV"),
+            s("Torz", "1080p", title = "Show.1080p.WEB-DL"),
+            s("Torz", "4K DV HDR", title = "Show.720p.WEB-DL.DV.HDR"),
+        )
+        val (plain, all) = lumosWith(streams)
+        assertEquals("Show.2160p.WEB-DL.DV", all[plain.phone.pick(all)!!.index].first.title)
+
+        val (lumos, list) = lumosWith(streams) { avoidDolbyVisionOnly = true }
+        assertEquals("Show.1080p.WEB-DL", list[lumos.phone.pick(list)!!.index].first.title)
+        assertEquals("Show.2160p.WEB-DL.DV", list.last().first.title)
+
+        // Still played when it's all there is
+        val (only, one) = lumosWith(streams.take(1)) { avoidDolbyVisionOnly = true }
+        assertNotNull(only.phone.pick(one))
+    }
+
     @Test fun listAndPickShareUnifiedRanking() {
         val (lumos, list) = lumosWith(baseStreams)
         val pick = lumos.phone.pick(list)

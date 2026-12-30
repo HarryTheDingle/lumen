@@ -16,6 +16,8 @@ data class Described(
     val res: Int,
     val hdr: Boolean,
     val dv: Boolean,
+    /** Dolby Vision with no HDR named beside it: it may have no ordinary HDR picture to fall back on (Profile 5) */
+    val dvOnly: Boolean,
     val imax: Boolean,
     val atmos: Boolean,
     val hdr10plus: Boolean,
@@ -134,7 +136,7 @@ object Describe {
             provider = provider, site = site, codec = codec, instant = instant, pending = pending,
             lesser = re("""\b(?:ai[ ._-]?upscal\w*|upscal\w*|\d{2,3}fps|hfr|3d|h?sbs)\b""").on(all),
             upscaled = UPSCALED.any { it.on(all) }, sample = re("""\bsample\b""").on(all),
-            res = res, hdr = dv || hdrNamed, dv = dv, imax = re("""\bimax\b""").on(all), atmos = re("""\batmos\b""").on(all),
+            res = res, hdr = dv || hdrNamed, dv = dv, dvOnly = dv && !hdrNamed, imax = re("""\bimax\b""").on(all), atmos = re("""\batmos\b""").on(all),
             hdr10plus = re("""\bhdr10(?:\+|[ ._-]?plus)""").on(all), openMatte = re("""\bopen[ ._-]?matte\b""").on(all),
             threeD = re("""\b(?:3d|h?sbs)\b""").on(all), size = size, seeds = seeds, source = source, langs = langs.toList(),
             foreign = foreignIn(langs, all),

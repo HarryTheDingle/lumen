@@ -61,6 +61,8 @@ final class Page: NSObject {
 
     override init() {
         super.init()
+        // (the player here shows Dolby Vision Profile 5 green and purple)
+        core.avoidDolbyVisionOnly = true
         if let saved = try? String(contentsOf: stateFile, encoding: .utf8) { core.restore(saved: saved) }
         if let token = Keychain.get("token"), let account = Keychain.get("account") { core.useSession(token: token, account: account) }
         core.useStremio(authKey: Keychain.get("stremio"))
