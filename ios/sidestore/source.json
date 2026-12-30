@@ -24,12 +24,12 @@
       },
       "versions": [
         {
-          "version": "3.14.2",
-          "buildVersion": "254",
-          "date": "2026-12-30T23:39:49Z",
-          "localizedDescription": "Puts the previous video player back: streams weren't playing on 3.14.1.",
-          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.2/Lumen.ipa",
-          "size": 26453329,
+          "version": "3.15.0",
+          "buildVersion": "255",
+          "date": "2026-12-30T23:40:49Z",
+          "localizedDescription": "New: Lumen has its own sign-in. You stay signed in, and an old Stremio email and password still opens the same account. New people can ask for an account and set up streams with their TorBox key in Profile, Account. Settings tidied.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.15.0/Lumen.ipa",
+          "size": 28950404,
           "minOSVersion": "26.0"
         },
         {
@@ -186,11 +186,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.14.2",
-      "versionDate": "2026-12-30T23:39:49Z",
-      "versionDescription": "Puts the previous video player back: streams weren't playing on 3.14.1.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.2/Lumen.ipa",
-      "size": 26453329
+      "version": "3.15.0",
+      "versionDate": "2026-12-30T23:40:49Z",
+      "versionDescription": "New: Lumen has its own sign-in. You stay signed in, and an old Stremio email and password still opens the same account. New people can ask for an account and set up streams with their TorBox key in Profile, Account. Settings tidied.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.15.0/Lumen.ipa",
+      "size": 28950404
     }
   ],
   "news": []
