@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.14.0",
+          "buildVersion": "251",
+          "date": "2026-12-30T14:51:03Z",
+          "localizedDescription": "New: choose which episodes to download from the show's page. Christmas mode removed.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.0/Lumen.ipa",
+          "size": 26454132,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.13.1",
           "buildVersion": "241",
           "date": "2026-12-23T23:45:19Z",
@@ -159,11 +168,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.13.1",
-      "versionDate": "2026-12-23T23:45:19Z",
-      "versionDescription": "Titles whose name Cinemeta has wrong (Guarding Stars) show their streams again",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.13.1/Lumen.ipa",
-      "size": 26535409
+      "version": "3.14.0",
+      "versionDate": "2026-12-30T14:51:03Z",
+      "versionDescription": "New: choose which episodes to download from the show's page. Christmas mode removed.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.0/Lumen.ipa",
+      "size": 26454132
     }
   ],
   "news": []
