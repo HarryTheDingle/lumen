@@ -329,6 +329,7 @@ final class Playback: Identifiable {
         }
         let line = shown != nil && !mpvDraws ? mpv.subtitleText : ""
         if line != subtitleLine { subtitleLine = line }
+        if mpv.pipShowing != pip.active { mpv.pipShowing = pip.active }
         pip.refresh()
         autoSkipIfDue()
         if mpv.started, !mpv.buffering, playingSince == nil { playingSince = Date() }

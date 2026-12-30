@@ -14,11 +14,10 @@ settings:
     DEVELOPMENT_TEAM: ""
     TARGETED_DEVICE_FAMILY: "1,2"
 packages:
-  # mpv with an AVFoundation output. Plezy's fork: its FFmpeg opens Dolby Vision streams as Dolby Vision
-  # (dvh1, keeping their colour data). Plain builds showed Profile 5 green and purple
+  # mpv with an AVFoundation output (the same build Lumen uses)
   MPVKit:
-    url: https://github.com/edde746/MPVKit.git
-    exactVersion: 1.0.17
+    url: https://github.com/streamyfin/MPVKit.git
+    exactVersion: 0.41.0-av5
   # Chromecast (Google's own package)
   GoogleCast:
     url: https://github.com/googlecast/google-cast-ios-sdk
@@ -33,7 +32,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: MPVKit
-        product: MPVKit
+        product: MPVKit-GPL
       - package: GoogleCast
         product: GoogleCastStatic
       - framework: ../engine/build/XCFrameworks/release/LumosEngine.xcframework

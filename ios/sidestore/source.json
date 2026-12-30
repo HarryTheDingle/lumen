@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.14.2",
+          "buildVersion": "254",
+          "date": "2026-12-30T23:39:49Z",
+          "localizedDescription": "Puts the previous video player back: streams weren't playing on 3.14.1.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.2/Lumen.ipa",
+          "size": 26453329,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.14.1",
           "buildVersion": "253",
           "date": "2026-12-30T23:12:02Z",
@@ -177,11 +186,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.14.1",
-      "versionDate": "2026-12-30T23:12:02Z",
-      "versionDescription": "Dolby Vision streams that showed green and purple should now play in the right colours. The subtitle list keeps up with your choice.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.1/Lumen.ipa",
-      "size": 28865151
+      "version": "3.14.2",
+      "versionDate": "2026-12-30T23:39:49Z",
+      "versionDescription": "Puts the previous video player back: streams weren't playing on 3.14.1.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.2/Lumen.ipa",
+      "size": 26453329
     }
   ],
   "news": []
