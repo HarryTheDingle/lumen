@@ -24,6 +24,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Hold OK on the TV's remote (LG, over HDMI) | ✓ | – | – | The LG sends a held OK as taps; CecHold.kt makes it one press again, from the LG's key stream (webos/remote). TV-only: phones and iPads have touch |
 | Your Stats | ✓ | ✓ | ✓ | |
 | Downloads | – | ✓ | ✓ | |
+| Download chosen episodes: a button on each episode card, and Download… beside the season | – | ✓ | ✓ | No downloads on TV. One picker for a season (tick episodes, one size), queued one after another. Ring while downloading, ✓ when on the device. iOS built, not yet seen on screen |
 | Live TV, Guide | ✓ | ✓ | ✓ | |
 | Live TV hidden from the menu until a provider is added | ✓ | – | – | TV only (Harry's TV list, 2026-12-19). Added from Settings → Live TV → Add a TV provider. The phones' TV tab still shows, with its Add a Provider note |
 | Back puts Skip Intro away | ✓ | – | – | TV only (Harry's TV list, 2026-12-19); with the controls up too. Phones close Skip by touch |

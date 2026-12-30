@@ -3,6 +3,12 @@ package com.notdxbi.dxbi.tv.lumenphone
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material3.CircularProgressIndicator
+import com.notdxbi.dxbi.tv.Downloads
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +58,8 @@ import com.notdxbi.dxbi.tv.phone.Video
 fun EpisodeCard(
     v: Video, width: Dp, fallbackArt: String?, playing: Boolean, blur: Boolean,
     onPlay: () -> Unit, onChoose: () -> Unit, onWatched: (watched: Boolean, upTo: Boolean) -> Unit,
+    /** Its download, when it has one; [waiting]: asked for, not started yet */
+    offline: Downloads.Item?, waiting: Boolean, onDownload: () -> Unit, onDownloads: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var missing by remember(v.thumbnail) { mutableStateOf(v.thumbnail == null) }
@@ -86,9 +94,27 @@ fun EpisodeCard(
                 if (playing) Icon(Icons.Filled.PlayCircle, contentDescription = "Up next", tint = Color.White, modifier = Modifier.size(24.dp))
             }
         }
+        // Download, top right: an arrow, a ring while it saves, a tick once it's on the device (those two go to Downloads)
+        if (released(v)) {
+            val saved = offline?.done == true
+            val saving = waiting || (offline != null && !offline.done && !offline.failed)
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(10.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
+                    .clickable(onClick = if (saved || saving) onDownloads else onDownload),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    saved -> Icon(Icons.Filled.DownloadDone, contentDescription = "Downloaded", tint = Color.White, modifier = Modifier.size(22.dp))
+                    saving && (offline?.percent ?: 0f) > 0f -> CircularProgressIndicator(progress = { (offline?.percent ?: 0f) / 100f }, color = Color.White, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                    saving -> CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                    else -> Icon(Icons.Filled.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Play") }, onClick = { menu = false; onPlay() })
             DropdownMenuItem(text = { Text("Choose a Stream") }, onClick = { menu = false; onChoose() })
+            if (released(v)) DropdownMenuItem(text = { Text("Download…") }, onClick = { menu = false; onDownload() })
             DropdownMenuItem(text = { Text(if (v.watched) "Mark as Unwatched" else "Mark as Watched") }, onClick = { menu = false; onWatched(!v.watched, false) })
             if ((v.season ?: 0) > 0 && ((v.episode ?: 0) > 1 || (v.season ?: 0) > 1)) DropdownMenuItem(text = { Text("Mark Up to Here as Watched") }, onClick = { menu = false; onWatched(true, true) })
         }

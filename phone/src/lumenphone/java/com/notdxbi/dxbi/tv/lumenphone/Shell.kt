@@ -130,9 +130,11 @@ fun Shell(stremio: Stremio, layout: AppLayout) {
                                         stremio, layout, p, active, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) },
                                         onPerson = { id, name, photo -> nav.push(Page.Person(id, name, photo)) },
                                         onSearch = { name -> stremio.search(name); nav.select(Tab.Search) },
+                                        onDownloads = { nav.push(Page.Downloads) },
                                     )
                                     is Page.Person -> PersonPage(stremio, layout, p, bottomSpace, onOpen = { nav.open(it) }, onBack = { nav.pop() })
                                     is Page.Genius -> GeniusPage(stremio, p.mood, layout, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) })
+                                    Page.Downloads -> DownloadsPage(layout, bottomSpace, onBack = { nav.pop() })
                                     Page.Calendar -> CalendarPage(stremio, layout, bottomSpace, onBack = { nav.pop() }, onOpen = { nav.open(it) })
                                     Page.Profile -> Box(Modifier.fillMaxSize()) {
                                         ProfileScreen(stremio, layout, bottomSpace)

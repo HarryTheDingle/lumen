@@ -53,6 +53,8 @@ sealed interface Page {
     data object Profile : Page
     /** The Library's calendar: what comes out when */
     data object Calendar : Page
+    /** Downloads, from an episode that's saved or saving */
+    data object Downloads : Page
     /** A Genius Browse mood's page, by its name */
     data class Genius(val mood: String) : Page
 }

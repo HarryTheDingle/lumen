@@ -22,6 +22,8 @@ struct EpisodeDownloadSheet: View {
     /** Every stream of the one ticked, to choose a file */
     var onChooseFile: () -> Void
     var onDownload: (_ ids: [String], _ size: String) -> Void
+    /** The episodes already saved, saving or waiting to: not ticked again */
+    var taken: Set<String> = []
 
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Set<String> = []
@@ -30,7 +32,7 @@ struct EpisodeDownloadSheet: View {
 
     private static let names = ["Small", "Standard", "High"]
 
-    private var episodes: [Video] { details.videos.filter { $0.season == season && !$0.upcoming } }
+    private var episodes: [Video] { details.videos.filter { $0.season == season && $0.isOut } }
     /** Ticked, in the series' order */
     private var ordered: [String] { details.videos.map(\.id).filter(selected.contains) }
     private var single: String? { selected.count == 1 ? selected.first : nil }
@@ -67,14 +69,16 @@ struct EpisodeDownloadSheet: View {
                     ForEach(episodes) { v in
                         Button { toggle(v.id) } label: { row(v) }
                             .buttonStyle(.plain)
+                            .disabled(taken.contains(v.id))
                     }
                 } header: {
                     HStack {
                         Text("Episodes")
                         Spacer()
-                        let all = !episodes.isEmpty && episodes.allSatisfy { selected.contains($0.id) }
+                        let free = episodes.filter { !taken.contains($0.id) }
+                        let all = !free.isEmpty && free.allSatisfy { selected.contains($0.id) }
                         Button(all ? "Select None" : "Select All") {
-                            if all { episodes.forEach { selected.remove($0.id) } } else { episodes.forEach { selected.insert($0.id) } }
+                            if all { free.forEach { selected.remove($0.id) } } else { free.forEach { selected.insert($0.id) } }
                         }
                         .font(.subheadline.weight(.semibold))
                         .textCase(nil)
@@ -108,7 +112,7 @@ struct EpisodeDownloadSheet: View {
             }
         }
         .onAppear {
-            selected = start.selected
+            selected = start.selected.subtracting(taken)
             season = start.season
         }
         // (one ticked: its streams are read, for its real sizes)
@@ -123,13 +127,17 @@ struct EpisodeDownloadSheet: View {
 
     private func row(_ v: Video) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: selected.contains(v.id) ? "checkmark.circle.fill" : "circle")
+            Image(systemName: selected.contains(v.id) || taken.contains(v.id) ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
                 .foregroundStyle(selected.contains(v.id) ? .white : Dx.muted)
             VStack(alignment: .leading, spacing: 2) {
                 Text("E\(v.episode ?? 0) · \(v.title.isEmpty ? "Episode \(v.episode ?? 0)" : v.title)")
                     .lineLimit(1)
-                if v.watched { Text("Watched").font(.caption).foregroundStyle(Dx.muted) }
+                if taken.contains(v.id) {
+                    Text("In Downloads").font(.caption).foregroundStyle(Dx.muted)
+                } else if v.watched {
+                    Text("Watched").font(.caption).foregroundStyle(Dx.muted)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -159,4 +167,9 @@ struct EpisodeDownloadSheet: View {
         }
         .contentShape(Rectangle())
     }
+}
+
+extension Video {
+    /** Whether it can be downloaded: not one still to come (by its date too: the list doesn't always say) */
+    var isOut: Bool { !upcoming && (releaseDate.map { $0 <= .now } ?? true) }
 }

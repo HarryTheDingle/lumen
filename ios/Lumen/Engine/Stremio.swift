@@ -749,47 +749,73 @@ final class Stremio {
     /** Episodes being downloaded one after another (each one's streams are found first): how far it's got, else nil */
     var episodeQueue: (done: Int, total: Int)?
     @ObservationIgnored private var episodeQueueTask: Task<Void, Never>?
+    /** The episodes (video ids) still to be handed to Downloads */
+    var episodesWaiting: Set<String> = []
+    @ObservationIgnored private var episodesPending: [(id: String, size: String)] = []
+    @ObservationIgnored private var episodesSeries = ""
 
     /**
      * Downloads [ids] (episodes of the open series), one at a time: each is opened, its streams found, and the file
-     * of [size] (Download's Small, Standard or High) handed to Downloads before the next is opened. Stops if
-     * another title is opened meanwhile, rather than taking that page's place.
+     * of [size] (Download's Small, Standard or High) handed to Downloads before the next is opened. More can be added
+     * while it runs. Stops if another title is opened meanwhile, rather than taking that page's place.
      */
     func downloadEpisodes(_ type: String, _ metaId: String, _ ids: [String], size: String) {
-        episodeQueueTask?.cancel()
-        episodeQueue = (0, ids.count)
+        if episodesSeries != metaId {
+            episodeQueueTask?.cancel()
+            episodeQueueTask = nil
+            episodesPending = []
+            episodesWaiting = []
+            episodeQueue = nil
+        }
+        episodesSeries = metaId
+        let new = ids.filter { !episodesWaiting.contains($0) }
+        episodesPending += new.map { ($0, size) }
+        episodesWaiting.formUnion(new)
+        episodeQueue = (episodeQueue?.done ?? 0, (episodeQueue?.total ?? 0) + new.count)
+        guard episodeQueueTask == nil else { return }
         episodeQueueTask = Task {
             var missed = 0
-            for (i, id) in ids.enumerated() {
-                if Task.isCancelled { break }
+            while !Task.isCancelled, !episodesPending.isEmpty {
+                let (id, wanted) = episodesPending.removeFirst()
                 guard details?.metaId == metaId else {
                     show("Stopped downloading episodes: another title was opened")
                     break
                 }
-                if details?.videoId != id { open(type, metaId, videoId: id) }
                 // (the addons answer over a few seconds: once they've all answered, or a while has gone and
                 // there's something to download)
                 var found: [StreamOption] = []
                 let began = Date()
-                while !Task.isCancelled, Date().timeIntervalSince(began) < 15 {
+                var opened = Date.distantPast
+                while !Task.isCancelled, details?.metaId == metaId, Date().timeIntervalSince(began) < 15 {
+                    if details?.videoId != id, Date().timeIntervalSince(opened) > 3 {
+                        open(type, metaId, videoId: id)
+                        opened = Date()
+                    }
                     try? await Task.sleep(for: .milliseconds(500))
                     guard let c = await streams(), c.videoId == id else { continue }
                     found = c.items
                     if c.settled || (Date().timeIntervalSince(began) > 6 && !StreamOption.downloadSizes(found).isEmpty) { break }
                 }
-                if Task.isCancelled { break }
-                if let pick = StreamOption.downloadSize(size, in: StreamOption.downloadSizes(found)) {
+                if Task.isCancelled { return }
+                if let pick = StreamOption.downloadSize(wanted, in: StreamOption.downloadSizes(found)) {
                     play(pick, in: .download)
                     // (handed over before the next episode's streams take this one's place)
                     for _ in 0..<40 where nextTarget == .download { try? await Task.sleep(for: .milliseconds(250)) }
                     if nextTarget == .download { nextTarget = .player }
+                    // (in Downloads a moment later: the card shows waiting until then)
+                    try? await Task.sleep(for: .milliseconds(1500))
                 } else {
                     missed += 1
                 }
-                episodeQueue = (i + 1, ids.count)
+                if Task.isCancelled { return }
+                episodesWaiting.remove(id)
+                if let q = episodeQueue { episodeQueue = (q.done + 1, q.total) }
             }
             if missed > 0 { show("\(missed) episode\(missed == 1 ? " has" : "s have") no file to download yet") }
+            episodesPending = []
+            episodesWaiting = []
             episodeQueue = nil
+            episodeQueueTask = nil
         }
     }
 

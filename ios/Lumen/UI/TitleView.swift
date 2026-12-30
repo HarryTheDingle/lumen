@@ -27,6 +27,8 @@ struct TitleView: View {
     @State private var downloadsOpen = false
     /** A series' Download: episodes to tick, the size to choose */
     @State private var episodeDownload: EpisodePick?
+    /** An episode's saved or saving button: Downloads */
+    @State private var showDownloads = false
     /** An anime's other seasons (Kitsu keeps each as a show of its own), shown together on each */
     @State private var seasons: [AnimeSeason] = []
     @State private var reviews: Reviews?
@@ -173,11 +175,12 @@ struct TitleView: View {
                     }
                 }, onDownload: { ids, size in
                     stremio.downloadEpisodes(ref.type, ref.id, ids, size: size)
-                })
+                }, taken: takenEpisodes)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
         }
+        .navigationDestination(isPresented: $showDownloads) { DownloadsView() }
         .sheet(isPresented: $reviewsOpen) { ReviewsView(title: title, reviews: reviews) }
         .sheet(isPresented: $versionsInfo) { VersionsInfoSheet(name: title.name, versions: versions) }
         .sheet(isPresented: $ratingSheetOpen) {
@@ -894,6 +897,7 @@ struct TitleView: View {
         if let d = details, !d.videos.isEmpty {
             let shown = d.videos.filter { $0.season == (season ?? d.seasons.first) }
             VStack(alignment: .leading, spacing: 14) {
+                HStack {
                 Menu {
                     Picker("Season", selection: Binding(get: { season ?? d.seasons.first ?? 1 }, set: { season = $0 })) {
                         ForEach(d.seasons, id: \.self) { s in Text(s == 0 ? "Specials" : "Season \(s)").tag(s) }
@@ -905,6 +909,14 @@ struct TitleView: View {
                         Image(systemName: "chevron.up.chevron.down").font(.headline).foregroundStyle(Dx.muted)
                     }
                     .foregroundStyle(.white)
+                }
+                    Spacer()
+                    if shown.contains(where: \.isOut) {
+                        Button {
+                            episodeDownload = EpisodePick(selected: [], season: season ?? d.seasons.first ?? 1)
+                        } label: { Label("Download…", systemImage: "arrow.down.circle").font(.subheadline.weight(.semibold)) }
+                        .foregroundStyle(.white)
+                    }
                 }
                 .padding(.horizontal, Dx.gutter)
                 ScrollViewReader { proxy in
@@ -944,6 +956,7 @@ struct TitleView: View {
             EpisodeCard(video: v, width: width, fallbackArt: title.backdrop, playing: v.id == nextVideo(d)?.id, blurUnwatched: blurUnwatched)
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) { if v.isOut { downloadButton(v) } }
         .contextMenu {
             Button { start(v.id) } label: { Label("Play", systemImage: "play.fill") }
             Button {
@@ -967,6 +980,42 @@ struct TitleView: View {
                 Button { stremio.setWatched(video: v.id, true, upTo: true) } label: { Label("Mark Up to Here as Watched", systemImage: "checkmark.circle") }
             }
         }
+    }
+
+    /** The episodes saved, saving or waiting to be */
+    private var takenEpisodes: Set<String> {
+        Set(Downloads.shared.items.filter { $0.state != .failed }.map { $0.payload.string("videoId") }).union(stremio.episodesWaiting)
+    }
+
+    /** Download, top right of the card: an arrow, a ring while it saves, a tick once it's on the device (those two go to Downloads) */
+    private func downloadButton(_ v: Video) -> some View {
+        let item = Downloads.shared.items.first { $0.state != .failed && $0.payload.string("videoId") == v.id }
+        let saved = item?.state == .done
+        let saving = !saved && (item != nil || stremio.episodesWaiting.contains(v.id))
+        return Button {
+            if saved || saving {
+                showDownloads = true
+            } else {
+                episodeDownload = EpisodePick(selected: [v.id], season: v.season ?? 1)
+            }
+        } label: {
+            ZStack {
+                Circle().fill(.black.opacity(0.6))
+                if saving, let p = item?.progress, p > 0 {
+                    Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(9)
+                    Circle().trim(from: 0, to: p).stroke(.white, lineWidth: 2.5).rotationEffect(.degrees(-90)).padding(9)
+                } else if saving {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: saved ? "checkmark" : "arrow.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .padding(10)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(saved ? "Downloaded" : saving ? "Downloading" : "Download")
     }
 
     // MARK: - Cast, crew

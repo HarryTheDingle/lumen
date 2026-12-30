@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import android.content.Intent
+import androidx.compose.material.icons.filled.Download
+import com.notdxbi.dxbi.tv.Downloads
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
@@ -144,7 +146,7 @@ private fun playLabel(d: Details?, id: String, series: Boolean): String {
 }
 
 /** "53 min", "2h 10m", "1 h" as minutes, or 0 when it can't be told */
-private fun runtimeMinutes(runtime: String?): Int {
+internal fun runtimeMinutes(runtime: String?): Int {
     val r = runtime?.lowercase() ?: return 0
     val hours = Regex("(\\d+)\\s*h").find(r)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     val mins = Regex("(\\d+)\\s*m").find(r)?.groupValues?.get(1)?.toIntOrNull()
@@ -178,6 +180,7 @@ fun TitlePage(
     onOpen: (Title) -> Unit,
     onPerson: (id: String, name: String, photo: String?) -> Unit,
     onSearch: (String) -> Unit,
+    onDownloads: () -> Unit,
 ) {
     val ref = page.title
     val context = LocalContext.current
@@ -196,6 +199,16 @@ fun TitlePage(
     var downloadsOpen by remember { mutableStateOf(false) }
     // Download… asks High / Medium / Small first, as iOS does; More… there opens the full list (downloadsOpen)
     var sizesOpen by remember { mutableStateOf(false) }
+    // (an episode's own download button: that episode's sizes, only once it's the one open)
+    var sizesFor by remember { mutableStateOf<String?>(null) }
+    // (a series' picker: the episodes it opens with ticked, and its season)
+    var picker by remember { mutableStateOf<Pair<Set<String>, Int?>?>(null) }
+    LaunchedEffect(Unit) { Downloads.manager(context) }
+    val downloaded by Downloads.items.collectAsState()
+    val waiting by EpisodeQueue.waiting.collectAsState()
+    val offline = remember(downloaded) {
+        downloaded.filter { it.state != androidx.media3.exoplayer.offline.Download.STATE_REMOVING }.associateBy { it.stream.optString("videoId") }
+    }
     var reviewsOpen by remember { mutableStateOf(false) }
     // (this profile's own score out of 10, and its sheet: iOS's star by the Library button)
     var myRating by remember(ref.id) { mutableStateOf<Int?>(null) }
@@ -248,6 +261,27 @@ fun TitlePage(
         ) notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         stopTrailer()
         launcher?.play(title, option, episodeLine(d), target) ?: stremio.play(option, target)
+    }
+
+    fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Another episode's streams, for its sizes: the one already open keeps the ones it has */
+    fun showEpisode(id: String) {
+        if (stremio.details.value?.videoId == id) return
+        choices = null
+        stremio.open(ref.type, ref.id, id)
+    }
+
+    /** One episode's Download: its sizes. While others are being fetched it joins them instead, in the picker */
+    fun downloadEpisode(v: com.notdxbi.dxbi.tv.phone.Video) {
+        if (waiting.isNotEmpty()) { picker = setOf(v.id) to v.season; return }
+        showEpisode(v.id)
+        sizesFor = v.id
+        sizesOpen = true
     }
 
     /** Play: Lumen's pick (the stream chosen last time, else the best that's ready), with the loading screen and no list on the way */
@@ -401,7 +435,11 @@ fun TitlePage(
                                                     choices = stremio.streams()
                                                 }
                                             },
-                                            download = { sizesOpen = true },
+                                            download = {
+                                                val next = d?.let { nextVideo(it) }
+                                                if (ref.type == "series") picker = setOfNotNull(next?.id) to (season ?: next?.season)
+                                                else { sizesFor = null; sizesOpen = true }
+                                            },
                                             reviews = { reviewsOpen = true },
                                             play = { o, t -> play(o, t) })
                                     }
@@ -430,7 +468,7 @@ fun TitlePage(
                     choices = null
                     stremio.open(ref.type, ref.id, it)
                     streamsOpen = true
-                })
+                }, offline = offline, waiting = waiting, onDownload = { downloadEpisode(it) }, onDownloads = onDownloads, onPick = { picker = emptySet<String>() to it })
             }
             title.trailer?.let { yt ->
                 item(key = "trailers") {
@@ -522,8 +560,26 @@ fun TitlePage(
             }
         },
     ) { o, t -> play(o, t) }
+    picker?.let { (ticked, at) ->
+        val dd = d ?: return@let
+        EpisodeDownloadSheet(
+            dd, title.name, ticked, at,
+            taken = offline.filterValues { !it.failed }.keys + waiting,
+            current = current(), minutes = runtimeMinutes(title.runtime), seasonLabel = ::seasonName,
+            onPreview = { showEpisode(it) },
+            onChooseFile = { picker = null; downloadsOpen = true },
+            onDownload = { ids, size ->
+                picker = null
+                askNotifications()
+                EpisodeQueue.start(context, stremio, ref.type, ref.id, ids, size, runtimeMinutes(title.runtime))
+            },
+            onDismiss = { picker = null },
+        )
+    }
+    val sizesEpisode = sizesFor?.let { id -> d?.videos?.firstOrNull { it.id == id } }
     if (sizesOpen) DownloadSizeSheet(
-        current(), title.name, episodeLine(d),
+        current()?.takeIf { sizesFor == null || it.videoId == sizesFor }, title.name,
+        sizesEpisode?.let { "S${it.season}, E${it.episode}" + if (it.title.isNotEmpty()) " · ${it.title}" else "" } ?: episodeLine(d),
         onPick = { sizesOpen = false; play(it, Phone.Target.Download) },
         onMore = { sizesOpen = false; downloadsOpen = true },
         onDismiss = { sizesOpen = false },
@@ -696,6 +752,8 @@ private fun MoreMenu(
 private fun Episodes(
     stremio: Stremio, d: Details, season: Int?, setSeason: (Int) -> Unit, layout: AppLayout, title: Title, blur: Boolean,
     onPlay: (String) -> Unit, onChoose: (String) -> Unit,
+    offline: Map<String, Downloads.Item>, waiting: Set<String>,
+    onDownload: (com.notdxbi.dxbi.tv.phone.Video) -> Unit, onDownloads: () -> Unit, onPick: (Int?) -> Unit,
 ) {
     val shownSeason = season ?: d.seasons.firstOrNull()
     val shown = d.videos.filter { it.season == shownSeason }
@@ -707,8 +765,15 @@ private fun Episodes(
         if (i > 0) { delay(250); row.animateScrollToItem(i) }
     }
     Column(Modifier.fillMaxWidth().background(Dx.Background).padding(top = 34.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.padding(horizontal = layout.gutter)) {
-            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { seasons = true }, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = layout.gutter)) {
+            if (shown.any(::released)) Row(
+                Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(8.dp)).clickable { onPick(shownSeason) }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Filled.Download, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(20.dp))
+                Text("Download…", color = Dx.Text, fontWeight = FontWeight.SemiBold)
+            }
+            Row(Modifier.align(Alignment.CenterStart).clip(RoundedCornerShape(8.dp)).clickable { seasons = true }, verticalAlignment = Alignment.CenterVertically) {
                 Text(seasonName(shownSeason), color = Dx.Text, style = MaterialTheme.typography.titleLarge)
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Dx.Muted)
             }
@@ -722,6 +787,7 @@ private fun Episodes(
                     v, layout.episodeCard, title.backdrop, playing = v.id == playing?.id, blur = blur,
                     onPlay = { onPlay(v.id) }, onChoose = { onChoose(v.id) },
                     onWatched = { watched, upTo -> stremio.setWatched(v.id, watched, upTo) },
+                    offline = offline[v.id], waiting = v.id in waiting, onDownload = { onDownload(v) }, onDownloads = onDownloads,
                 )
             }
         }
