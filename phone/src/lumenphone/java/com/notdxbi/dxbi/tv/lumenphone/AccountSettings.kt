@@ -1,19 +1,13 @@
 package com.notdxbi.dxbi.tv.lumenphone
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,29 +15,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.notdxbi.dxbi.tv.phone.Stremio
 import kotlinx.coroutines.launch
 
 /**
- * Profile → Account (iOS AccountSettingsView): the TorBox key, the stream addons by their links, approving another
- * device's sign-in code (and the devices signed in), and bringing Stremio's history and addons across again (with
- * Stremio kept in step after). Sign Out at the end.
+ * Profile → Account (iOS AccountSettingsView): streams from a TorBox key, the Lumen login, and approving another device's
+ * sign-in code (and the devices signed in). The owner's login also has the Addons page, and bringing Stremio
+ * across again. Sign Out at the end.
  */
 @Composable
-fun AccountSettingsPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) {
+fun AccountSettingsPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, openAddons: () -> Unit, onBack: () -> Unit) {
     val engine = stremio.engine
     val scope = rememberCoroutineScope()
     var torBox by remember { mutableStateOf(engine.torBoxKey) }
-    var addonText by remember { mutableStateOf(engine.addons.joinToString("\n")) }
     var code by remember { mutableStateOf("") }
     var devices by remember { mutableStateOf<List<lumos.engine.Device>>(emptyList()) }
     var email by remember { mutableStateOf("") }
@@ -51,36 +38,59 @@ fun AccountSettingsPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, on
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var keepsStremio by remember { mutableStateOf(engine.keepsStremio) }
+    val owner by engine.owner.collectAsState()
+    val loginEmail by engine.loginEmail.collectAsState()
+    var settingUp by remember { mutableStateOf(false) }
+    var newEmail by remember { mutableStateOf("") }
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
     var signingOut by remember { mutableStateOf(false) }
 
     suspend fun loadDevices() { devices = runCatching { engine.devices() }.getOrDefault(emptyList()) }
     LaunchedEffect(Unit) { loadDevices() }
-    // (the key is kept as it's left, as iOS does when its page closes)
-    DisposableEffect(Unit) { onDispose { if (torBox.trim() != engine.torBoxKey) engine.torBoxKey = torBox } }
 
     ProfilePage("Account", layout, bottomSpace, onBack) {
         item {
-            ProfileGroup(header = "TorBox", footer = "For playing torrents your addons find. Your key is at torbox.app/settings and stays on this device.") {
-                row { Box(Modifier.padding(10.dp)) { ProfileField(torBox, { torBox = it }, "TorBox API key", password = true, onDone = { engine.torBoxKey = torBox }) } }
-            }
-        }
-        item {
-            ProfileGroup(header = "Stream Addons", footer = "StremThru Torz (set up with your TorBox key), Easynews+ and others, by their manifest link. Cinemeta is always on.") {
-                row {
-                    Box(Modifier.padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF2C2C2C)).padding(14.dp)) {
-                        if (addonText.isEmpty()) Text("Addon links, one per line", color = Dx.Faint, style = MaterialTheme.typography.bodyMedium)
-                        BasicTextField(
-                            addonText, { addonText = it },
-                            textStyle = TextStyle(color = Dx.Text, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
-                            cursorBrush = SolidColor(Dx.Text),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-                        )
+            ProfileGroup(header = "Streams", footer = "Your key is at torbox.app/settings. Paste it and Lumen sets up your streams with it, or changes the key they use.") {
+                row { Box(Modifier.padding(10.dp)) { ProfileField(torBox, { torBox = it }, "TorBox API key", password = true) } }
+                link(if (settingUp) "Setting Up…" else "Set Up Streams", chevron = false) {
+                    if (torBox.isBlank() || busy) return@link
+                    busy = true
+                    settingUp = true
+                    scope.launch {
+                        message = runCatching { engine.setUpStreams(torBox); "Your streams are ready." }.getOrElse { it.message ?: "That didn't work. Try again." }
+                        settingUp = false
+                        busy = false
                     }
                 }
-                link("Save Addons", chevron = false) {
-                    engine.addons = addonText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                    message = "Addons saved."
+            }
+        }
+        // (the login: a password to change, or a first one for an account that came from Stremio)
+        loginEmail?.let { login ->
+            item {
+                ProfileGroup(
+                    header = "Lumen Login",
+                    footer = if (login.isEmpty()) "Choose the email and password you'll sign in to Lumen with." else "You sign in as $login.",
+                ) {
+                    row {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (login.isEmpty()) ProfileField(newEmail, { newEmail = it }, "Email", keyboard = KeyboardType.Email)
+                            else ProfileField(oldPassword, { oldPassword = it }, "Current password", keyboard = KeyboardType.Password, password = true)
+                            ProfileField(newPassword, { newPassword = it }, "New password", keyboard = KeyboardType.Password, password = true)
+                        }
+                    }
+                    link(if (login.isEmpty()) "Save Login" else "Change Password", chevron = false) {
+                        if (busy || newPassword.isEmpty()) return@link
+                        busy = true
+                        scope.launch {
+                            message = runCatching {
+                                if (login.isEmpty()) engine.setLogin(newEmail, newPassword) else engine.changePassword(oldPassword, newPassword)
+                                oldPassword = ""; newPassword = ""
+                                "Saved."
+                            }.getOrElse { it.message ?: "That didn't work. Try again." }
+                            busy = false
+                        }
+                    }
                 }
             }
         }
@@ -103,7 +113,9 @@ fun AccountSettingsPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, on
                 }
             }
         }
-        item {
+        // (only in the owner's login)
+        if (owner) item { ProfileGroup(header = "Addons") { link("Addons", note = "Add or remove addons by their link") { openAddons() } } }
+        if (owner) item {
             ProfileGroup(
                 header = "From Lumen and Stremio",
                 footer = "Your stream addons, Lumen profiles, Continue Watching, watched titles and library come into Lumen. While you still use Lumen, what you watch here goes to Stremio and what you watch in Lumen comes back. Your password isn't kept.",
@@ -123,7 +135,6 @@ fun AccountSettingsPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, on
                             val (titles, addons) = engine.importStremio(email, password)
                             password = ""
                             keepsStremio = true
-                            addonText = engine.addons.joinToString("\n")
                             "Done: $titles titles and $addons stream addon${if (addons == 1) "" else "s"} from Stremio."
                         }.getOrElse { it.message ?: "Stremio didn't answer." }
                         busy = false

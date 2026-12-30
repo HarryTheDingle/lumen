@@ -1,5 +1,13 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,32 +44,62 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import lumos.engine.PendingSignIn
 
+/** A QR code drawn here (no picture service is told the code), white with a quiet edge */
+@Composable
+private fun Qr(text: String?, size: androidx.compose.ui.unit.Dp, what: String) {
+    val picture = remember(text) {
+        text?.let {
+            runCatching {
+                val m = com.google.zxing.qrcode.QRCodeWriter().encode(it, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 0))
+                android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888).apply {
+                    for (y in 0 until m.height) for (x in 0 until m.width) setPixel(x, y, if (m[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                }.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(size).background(Color.White, RoundedCornerShape(20.dp)).padding(18.dp)) {
+        picture?.let { Image(it, contentDescription = what, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.None) }
+    }
+}
+
+@Composable
+private fun CodeText(code: String?) =
+    Text(code ?: "· · · ·", style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Color.White, fontFeatureSettings = "tnum"))
+
+@Composable
+private fun WhiteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Button(
+    onClick = onClick,
+    modifier = modifier,
+    colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+
 /**
- * Signing this TV in, with nothing typed on the remote, two ways at once:
- *  - Sign in with Stremio (the main way, for people who used Lumen): Stremio's link code, scanned or entered on a phone.
- *    The TV joins the Lumos account of that Stremio account (made for it the first time, with its Lumen profiles and
- *    history), and its addons come across in the same step
- *  - a Lumos code approved on a signed-in iPhone (Profile → Lumos → Sign In a Device)
+ * Signing this TV in, with one Lumen login and one code:
+ *  - the code opens Lumen's own page on a phone, to sign in or ask for an account there (a signed-in Lumen app can also
+ *    let the TV in with the same code: Profile → Account → Sign In a Device)
+ *  - or the same email and password typed here
+ * A new account waits here until it's approved, then carries on by itself.
  */
 @Composable
 fun LumosSignIn(stremio: Stremio) {
     val engine = stremio.engine
-    val name = com.notdxbi.dxbi.tv.BuildConfig.APP_NAME
+    val waiting by engine.waiting.collectAsState()
+    val turnedDown by engine.waitingProblem.collectAsState()
+    if (waiting) { WaitingToJoin(engine); return }
     var pending by remember { mutableStateOf<PendingSignIn?>(null) }
-    var link by remember { mutableStateOf<Stremio.LinkCode?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    // the iPhone's code
     LaunchedEffect(Unit) {
         while (true) {
             val made = runCatching { engine.startSignIn() }.getOrNull()
             pending = made
-            if (made == null) { status = "Can't connect to $name. Check your connection and try again."; delay(15_000); continue }
+            if (made == null) { status = "Can't connect to Lumen. Check your connection."; delay(15_000); continue }
+            if (status?.startsWith("Can't connect") == true) status = null
             val until = System.currentTimeMillis() + 9 * 60_000
             while (System.currentTimeMillis() < until) {
                 delay(3_000)
@@ -72,72 +110,98 @@ fun LumosSignIn(stremio: Stremio) {
             }
         }
     }
-    // Stremio's link code
+
+    Row(Modifier.fillMaxSize().background(Dx.Background), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Logo(90.dp)
+            Text("Sign in to Lumen", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Scan the code with your phone to sign in or create an account. Or type your email and password here.", fontSize = 15.sp, lineHeight = 22.sp, color = Dx.Muted)
+            Field("Email", email, { email = it }, KeyboardType.Email, Modifier.focusRequester(first))
+            Field("Password", password, { password = it }, KeyboardType.Password)
+            (status ?: turnedDown)?.let { Text(it, fontSize = 15.sp, color = Color.White) }
+            WhiteButton(if (busy) "Signing in…" else "Sign In", {
+                if (!busy && email.isNotBlank() && password.isNotEmpty()) {
+                    busy = true
+                    status = null
+                    scope.launch {
+                        runCatching { engine.signIn(email, password) }.onFailure { status = it.message ?: "That didn't work. Try again." }
+                        busy = false
+                    }
+                }
+            })
+        }
+        Spacer(Modifier.width(88.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val url = pending?.let { engine.signInPage(it.code) }
+            Qr(url, 240.dp, "QR code to sign in on your phone")
+            Text("Your phone shows this code", fontSize = 13.sp, color = Dx.Muted)
+            CodeText(pending?.code)
+        }
+    }
+}
+
+/** A new account, asked for and not approved yet */
+@Composable
+private fun WaitingToJoin(engine: Engine) {
+    val back = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { back.requestFocus() } }
+    Column(Modifier.fillMaxSize().background(Dx.Background), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Logo(90.dp)
+        Text("Waiting to be approved", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Your request has been sent. This TV carries on by itself once it's approved.", fontSize = 15.sp, color = Dx.Muted)
+        Spacer(Modifier.height(8.dp))
+        WhiteButton("Use Another Account", { engine.stopWaiting() }, Modifier.focusRequester(back))
+    }
+}
+
+/** Streams from a TorBox key, pasted on a phone (nobody types a key with a remote): the server does the rest */
+@Composable
+fun StreamsSetup(stremio: Stremio) {
+    val engine = stremio.engine
+    var made by remember { mutableStateOf<lumos.engine.WebCode?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    val skip = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { skip.requestFocus() } }
+    androidx.activity.compose.BackHandler { engine.closeStreamsSetup() }
     LaunchedEffect(Unit) {
         while (true) {
-            val made = stremio.linkCreate()
-            link = made
-            if (made == null) { delay(15_000); continue }
-            val until = System.currentTimeMillis() + 4 * 60_000
+            val code = runCatching { engine.startStreamsSetup() }.getOrNull()
+            made = code
+            if (code == null) { status = "Can't connect to Lumen. Check your connection."; delay(15_000); continue }
+            status = null
+            val until = System.currentTimeMillis() + 9 * 60_000
             while (System.currentTimeMillis() < until) {
-                delay(3_000)
-                val key = stremio.linkRead(made.code) ?: continue
-                busy = true
-                status = "Signing in and bringing your profiles, history and addons across…"
-                val result = runCatching { engine.signInWithStremio(key) }
-                if (result.isSuccess) return@LaunchedEffect
-                busy = false
-                status = result.exceptionOrNull()?.message ?: "That didn't work. Try again."
-                break
+                delay(4_000)
+                if (runCatching { engine.streamsArrived(code.code) }.getOrDefault(false)) {
+                    status = "Your streams are ready."
+                    delay(1_500)
+                    engine.closeStreamsSetup()
+                    return@LaunchedEffect
+                }
             }
         }
     }
-
     Row(Modifier.fillMaxSize().background(Dx.Background), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        // the main way: the Stremio account's own email and password, typed once with the remote
-        Column(Modifier.width(440.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Logo(90.dp)
-            Text("Welcome to $name", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
-            Text(
-                "Sign in with your Stremio account: your profiles, Continue Watching and addons come across. The password is used once and not kept.",
-                fontSize = 14.sp, color = Dx.Muted, textAlign = TextAlign.Center,
-            )
-            Field("Stremio email", email, { email = it }, androidx.compose.ui.text.input.KeyboardType.Email, Modifier.focusRequester(first))
-            Field("Password", password, { password = it }, androidx.compose.ui.text.input.KeyboardType.Password)
-            status?.let { Text(it, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center) }
-            Button(
-                onClick = {
-                    if (busy || email.isBlank() || password.isEmpty()) return@Button
-                    busy = true
-                    status = "Signing in and bringing your profiles, history and addons across…"
-                    scope.launch {
-                        val result = runCatching { engine.signInWithStremio(email, password) }
-                        if (result.isFailure) { busy = false; status = result.exceptionOrNull()?.message ?: "That didn't work. Try again." }
-                    }
-                },
-                colors = ButtonDefaults.colors(containerColor = Dx.Accent.copy(alpha = 0.8f), contentColor = Dx.OnAccent, focusedContainerColor = Dx.Accent, focusedContentColor = Dx.OnAccent),
-            ) { Text(if (busy) "Signing in…" else "Sign In", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Set up your streams", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Scan the code with your phone and paste your TorBox API key. Lumen does the rest, and this TV carries on by itself.", fontSize = 15.sp, lineHeight = 22.sp, color = Dx.Muted)
+            status?.let { Text(it, fontSize = 15.sp, color = Color.White) }
+            Spacer(Modifier.height(4.dp))
+            WhiteButton("Not Now", { engine.closeStreamsSetup() }, Modifier.focusRequester(skip))
         }
-        Spacer(Modifier.width(72.dp))
-        // the same with a phone, for anyone who'd rather not type a password on a TV
-        Column(Modifier.width(300.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Or use your phone", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            androidx.compose.foundation.layout.Box(Modifier.size(190.dp).background(Color.White, RoundedCornerShape(Dx.RPanel)).padding(12.dp)) {
-                link?.let { AsyncImage(model = it.qrUrl, contentDescription = "QR code to sign in with Stremio", modifier = Modifier.fillMaxSize()) }
-            }
-            Text("Scan, or go to link.stremio.com and enter", fontSize = 13.sp, color = Dx.Muted, textAlign = TextAlign.Center)
-            Text(link?.code ?: "· · · ·", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 6.sp)
-            Spacer(Modifier.height(6.dp))
-            Text("Or, on a signed-in iPhone: Profile → Sign In a Device, and enter", fontSize = 12.sp, color = Dx.Faint, textAlign = TextAlign.Center)
-            Text(pending?.code ?: "· · · ·", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f), letterSpacing = 5.sp)
+        Spacer(Modifier.width(88.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Qr(made?.url, 240.dp, "QR code to add your TorBox key on your phone")
+            Text("Your phone shows this code", fontSize = 13.sp, color = Dx.Muted)
+            CodeText(made?.code)
         }
     }
 }
 
 /**
- * After signing in: the TV's stream addons and Stremio history, brought across with Stremio's own link code (scanned
+ * Settings → Bring from Stremio (the owner's login only): the TV's stream addons and Stremio history, brought across with Stremio's own link code (scanned
  * or entered on a phone, as Lumen TV's sign-in does), so nothing is typed with the remote. Stremio is kept in step
- * from then on while Lumen's still in use. Skip leaves the TV with Cinemeta only.
+ * from then on while Lumen's still in use.
  */
 @Composable
 fun LumosAddons(stremio: Stremio) {
@@ -159,6 +223,8 @@ fun LumosAddons(stremio: Stremio) {
                 val result = runCatching { engine.importStremio(key) }
                 result.onSuccess { (titles, addons) ->
                     status = "Done: $addons stream addon${if (addons == 1) "" else "s"} and $titles titles."
+                    delay(2_000)
+                    engine.bringing.value = false
                     return@LaunchedEffect
                 }
                 status = result.exceptionOrNull()?.message ?: "That didn't work. Try again."
@@ -185,10 +251,10 @@ fun LumosAddons(stremio: Stremio) {
             )
             status?.let { Text(it, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center) }
             Button(
-                onClick = { engine.skipAddons() },
+                onClick = { engine.bringing.value = false },
                 modifier = Modifier.focusRequester(skip),
                 colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-            ) { Text("Skip for now", fontSize = 16.sp) }
+            ) { Text("Cancel", fontSize = 16.sp) }
         }
     }
 }

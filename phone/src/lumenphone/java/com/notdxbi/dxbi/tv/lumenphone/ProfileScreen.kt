@@ -25,9 +25,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -67,18 +65,19 @@ private tailrec fun Context.profileActivity(): Activity? = when (this) {
 }
 
 /** The pages Profile opens over itself (its own back stack of one: system Back closes the page, then Profile closes) */
-private enum class ProfilePageKey { Profiles, Accounts, Addons, Stats, Rate, Customise, Playback, Subtitles, Player, Downloads, Networks }
+private enum class ProfilePageKey { Profiles, Accounts, Manage, Addons, Stats, Rate, Customise, Playback, Subtitles, Player, Downloads, Networks }
 
 /**
  * Profile (iOS AccountView), a page the picture on Home opens: who's watching and the account behind them, then
- * Addons, Downloads, Your Stats, Tune Suggestions, Rate Movies & Series, Customise Home, Playback, Audio & Subtitles, Player & Episodes and Networks, Sign Out,
+ * Downloads, Your Stats, Tune Suggestions, Rate Movies & Series and Customise Home, then Playback, Audio & Subtitles, Player & Episodes and Networks,
  * and the version with its update check. The pages it opens (and the profile picker) show over it and close with
  * Back; Back on Profile itself is the caller's. On the opened Fold the list is a centred column, as on the iPad.
  */
 @Composable
 fun ProfileScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
     var page by rememberSaveable { mutableStateOf<ProfilePageKey?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    // (Addons opens from Account, and goes back to it)
+    BackHandler(enabled = page != null) { page = if (page == ProfilePageKey.Addons) ProfilePageKey.Accounts else null }
 
     AnimatedContent(
         targetState = page,
@@ -92,8 +91,9 @@ fun ProfileScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
                 val nav = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                 ProfilePicker(stremio, layout, extraBottom = (bottomSpace - nav).coerceAtLeast(0.dp), onDone = close)
             }
-            ProfilePageKey.Accounts -> AccountSettingsPage(stremio, layout, bottomSpace, onBack = close)
-            ProfilePageKey.Addons -> SettingsAddonsPage(stremio, layout, bottomSpace, close)
+            ProfilePageKey.Accounts -> AccountSettingsPage(stremio, layout, bottomSpace, openAddons = { page = ProfilePageKey.Addons }, onBack = close)
+            ProfilePageKey.Manage -> ManageAccountsPage(stremio, layout, bottomSpace, close)
+            ProfilePageKey.Addons -> SettingsAddonsPage(stremio, layout, bottomSpace) { page = ProfilePageKey.Accounts }
             ProfilePageKey.Stats -> StatsPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Rate -> QuickRatePage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Customise -> SettingsHomePage(stremio, layout, bottomSpace, close)
@@ -115,8 +115,7 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
     val taste = LocalTaste.current
     // Back, the way the system's would go (the caller decides what that closes)
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    var signingOut by remember { mutableStateOf(false) }
-    val signedIn = account?.signedIn == true
+    val owner by stremio.engine.owner.collectAsState()
 
     ProfilePage("Profile", layout, bottomSpace, onBack = null, onDone = back?.let { { it.onBackPressed() } }) {
         item {
@@ -138,7 +137,7 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                         androidx.compose.material3.Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(30.dp))
                         androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                             Text("Account", color = Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                            Text("TorBox, addons, devices, Stremio", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Your login, streams and devices", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         androidx.compose.material3.Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.size(22.dp))
                     }
@@ -147,12 +146,16 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
         }
         item {
             ProfileGroup {
-                link("Addons", icon = Icons.Filled.Extension) { open(ProfilePageKey.Addons) }
+                if (owner) link("Manage Accounts", icon = Icons.Filled.Group) { open(ProfilePageKey.Manage) }
                 link("Downloads", icon = Icons.Filled.Download) { open(ProfilePageKey.Downloads) }
                 link("Your Stats", icon = Icons.Filled.BarChart) { open(ProfilePageKey.Stats) }
                 link("Tune Suggestions", icon = Icons.Filled.AutoFixHigh, chevron = false) { taste?.tuning = true }
                 link("Rate Movies & Series", icon = Icons.Filled.Stars, tint = RateYellow) { open(ProfilePageKey.Rate) }
                 link("Customise Home", icon = Icons.Filled.Dashboard) { open(ProfilePageKey.Customise) }
+            }
+        }
+        item {
+            ProfileGroup {
                 link("Playback", icon = Icons.Filled.PlayCircle) { open(ProfilePageKey.Playback) }
                 link("Audio & Subtitles", icon = Icons.Filled.Subtitles) { open(ProfilePageKey.Subtitles) }
                 link("Player & Episodes", icon = Icons.Filled.Tune) { open(ProfilePageKey.Player) }
@@ -164,21 +167,8 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                 footer = "Lumen ${BuildConfigVersion.name(context)} · Not affiliated with Stremio.",
             ) {
                 link("Check for Updates", icon = Icons.Filled.Update, chevron = false) { checkForUpdates(context) }
-                if (signedIn) link("Sign Out", icon = Icons.Filled.Logout, chevron = false, destructive = true) { signingOut = true }
-                else link("Sign In", icon = Icons.Filled.Login, chevron = false) { stremio.guest.value = false }
             }
         }
-    }
-
-    if (signingOut) {
-        AlertDialog(
-            onDismissRequest = { signingOut = false },
-            containerColor = Color(0xFF2A2A2A),
-            title = { Text("Sign out of ${account?.email ?: "Stremio"}?", color = Dx.Text) },
-            text = { Text("This account comes off this phone. You'll need its password to sign in again.", color = Dx.Muted) },
-            confirmButton = { TextButton(onClick = { signingOut = false; stremio.signOut() }) { Text("Sign Out", color = Dx.Problem) } },
-            dismissButton = { TextButton(onClick = { signingOut = false }) { Text("Cancel", color = Dx.Text) } },
-        )
     }
 }
 

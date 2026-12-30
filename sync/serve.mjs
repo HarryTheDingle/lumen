@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import worker from "./worker.js";
 import { d1 } from "./d1-sqlite.mjs";
 
-const env = { DB: d1(), LUMOS_SETUP: "local-setup-phrase", LUMOS_TMDB_KEY: process.env.LUMOS_TMDB_KEY, MDBLIST_KEY: process.env.MDBLIST_KEY };
+const env = { DB: d1(), LUMOS_SETUP: "local-setup-phrase", LUMOS_ENTRY_KEY: "local-entry-key-for-trying", LUMOS_OWNER: process.env.LUMOS_OWNER, LUMOS_TMDB_KEY: process.env.LUMOS_TMDB_KEY, MDBLIST_KEY: process.env.MDBLIST_KEY };
 const port = Number(process.argv[2]) || 8787;
 createServer(async (req, res) => {
   const chunks = [];

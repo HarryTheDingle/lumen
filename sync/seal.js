@@ -4,7 +4,7 @@
 // changed (plain, as before), and anything already plain is still read and gets sealed the next time it's saved.
 
 /** The keys whose values are sealed */
-export const SEALED = /^(addons|iptvSources|launcher:[\w-]{1,40})$/;
+export const SEALED = /^(addons|iptvSources|launcher:[\w-]{1,40}|aioTemplate|aio:.{1,80})$/;
 const PREFIX = "enc1:";
 
 let cached = null;

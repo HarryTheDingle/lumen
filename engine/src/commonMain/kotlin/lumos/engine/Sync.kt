@@ -24,10 +24,28 @@ import lumos.iptv.TeamScheduleGroup
 class SyncError(val status: Int, message: String) : Exception(message)
 
 /** A signed-in device: keep [token] in the Keychain / encrypted storage, never in synced data */
-data class Session(val token: String, val account: String)
+data class Session(val token: String, val account: String, val waiting: Boolean = false)
+
+/** The signed-in account: [owner] has Manage Accounts and the advanced settings; [email] null: no Lumen login of its own yet */
+data class AccountInfo(val email: String?, val owner: Boolean, val streams: Boolean, val streamsReady: Boolean)
+
+/** One account on Manage Accounts; [shared]: they have the owner's own streams; [status]: "waiting", "ok" or "blocked"; [email] null: from Stremio, no Lumen login yet */
+data class ManagedAccount(
+    val account: String, val email: String?, val name: String, val status: String,
+    val devices: List<String>, val seen: Long, val owner: Boolean, val shared: Boolean,
+) {
+    val title: String get() = name.ifBlank { null } ?: email ?: devices.firstOrNull() ?: "Account"
+    val note: String get() = listOfNotNull(email?.takeIf { it != title }, devices.filter { it != title }.take(2).joinToString(", ").ifBlank { null }).joinToString(" · ")
+}
+
+/** The AIOStreams configuration everyone's streams are copied from (its password never comes back) */
+data class StreamsTemplate(val set: Boolean, val url: String, val uuid: String)
 
 /** A device waiting to be let in: show [code] on screen, and [Sync.poll] with [poll] until it's approved */
 data class PendingSignIn(val code: String, val poll: String, val expires: Long)
+
+/** A page to open on a phone, its code, and when it runs out */
+data class WebCode(val code: String, val url: String, val expires: Long)
 
 data class Device(val id: String, val name: String, val seen: Long, val current: Boolean)
 
@@ -45,6 +63,82 @@ class Sync(private val server: String, private val http: HttpClient, var session
     suspend fun createAccount(setup: String, deviceName: String): Session =
         call("/account", buildJsonObject { put("setup", setup); put("name", deviceName) }).let(::session).also { session = it }
 
+    // ---- Lumen's own accounts (sync/accounts.js) ----
+
+    /** Asks for an account: the session does nothing until the owner lets it in ([Session.waiting]). Not kept as [session] */
+    @Throws(Exception::class)
+    suspend fun askForAccount(name: String, email: String, password: String, deviceName: String): Session =
+        call("/account/create", buildJsonObject { put("name", name); put("email", email); put("password", password); put("device", deviceName) }).let(::session)
+
+    /** Lumen's email and password (the first people's Stremio ones open their own account too). May be [Session.waiting] */
+    @Throws(Exception::class)
+    suspend fun signIn(email: String, password: String, deviceName: String): Session =
+        call("/account/signin", buildJsonObject { put("email", email); put("password", password); put("device", deviceName) }).let(::session)
+
+    /** Whether a waiting account is in yet: "waiting", "ok", "blocked", or "gone" (declined) */
+    @Throws(Exception::class)
+    suspend fun statusOf(waiting: Session): String = try {
+        Sync(server, http, waiting).call("/account/me", JsonObject(emptyMap()), signed = true).str("status") ?: "waiting"
+    } catch (e: SyncError) {
+        if (e.status == 401) "gone" else throw e
+    }
+
+    @Throws(Exception::class)
+    suspend fun me(): AccountInfo = call("/account/me", JsonObject(emptyMap()), signed = true).let {
+        AccountInfo(it.str("email"), it.bool("owner") == true, it.bool("streams") == true, it.bool("streamsReady") == true)
+    }
+
+    @Throws(Exception::class)
+    suspend fun changePassword(old: String, new: String) { call("/account/password", buildJsonObject { put("old", old); put("new", new) }, signed = true) }
+
+    /** A Lumen login for an account from Stremio that has none */
+    @Throws(Exception::class)
+    suspend fun setLogin(email: String, password: String) { call("/account/password", buildJsonObject { put("email", email); put("new", password) }, signed = true) }
+
+    /** Streams from a TorBox key alone: the server puts the addon in the account's addons (sync next to get it) */
+    @Throws(Exception::class)
+    suspend fun setUpStreams(torBoxKey: String) { call("/streams/setup", buildJsonObject { put("key", torBoxKey) }, signed = true) }
+
+    /** The same with the key typed on a phone: the page to show as a QR code, and its code */
+    @Throws(Exception::class)
+    suspend fun startStreamsSetup(): WebCode = call("/streams/start", JsonObject(emptyMap()), signed = true).let {
+        WebCode(it.str("code")!!, server.trimEnd('/') + it.str("path")!!, it.long("expires") ?: 0)
+    }
+
+    /** Whether the page for [code] has been used (true too if it ran out and was cleared: get a new one after [WebCode.expires]) */
+    @Throws(Exception::class)
+    suspend fun streamsSetupDone(code: String): Boolean = call("/streams/done", buildJsonObject { put("code", code) }, signed = true).bool("done") == true
+
+    /** The page that signs in the device showing [code] */
+    fun signInPage(code: String): String = server.trimEnd('/') + "/signin?code=" + code
+
+    @Throws(Exception::class)
+    suspend fun accounts(): List<ManagedAccount> = call("/admin/accounts", JsonObject(emptyMap()), signed = true)["accounts"].arr().mapNotNull { it.obj() }.map { a ->
+        ManagedAccount(a.str("account") ?: "", a.str("email"), a.str("name") ?: "", a.str("status") ?: "ok", a.strings("devices"), a.long("seen") ?: 0, a.bool("owner") == true, a.bool("shared") == true)
+    }
+
+    /** [status]: "ok" (approve, or turn back on), "blocked", or "declined" (a new request only) */
+    @Throws(Exception::class)
+    suspend fun setAccount(account: String, status: String) { call("/admin/accounts/set", buildJsonObject { put("account", account); put("status", status) }, signed = true) }
+
+    /** A new password for someone who forgot theirs, to tell them */
+    @Throws(Exception::class)
+    suspend fun resetPassword(account: String): String = call("/admin/accounts/reset", buildJsonObject { put("account", account) }, signed = true).str("password") ?: ""
+
+    /** The owner's own AIOStreams link put in their addons, or taken out again */
+    @Throws(Exception::class)
+    suspend fun shareStreams(account: String, on: Boolean) { call("/admin/accounts/share", buildJsonObject { put("account", account); put("on", on) }, signed = true) }
+
+    @Throws(Exception::class)
+    suspend fun streamsTemplate(): StreamsTemplate = template(call("/admin/streams", JsonObject(emptyMap()), signed = true))
+
+    /** Checked by the server before it's kept; an empty [password] or [accessKey] leaves the one it has */
+    @Throws(Exception::class)
+    suspend fun setStreamsTemplate(url: String, uuid: String, password: String, accessKey: String): StreamsTemplate =
+        template(call("/admin/streams", buildJsonObject { put("url", url); put("uuid", uuid); put("password", password); put("accessKey", accessKey) }, signed = true))
+
+    private fun template(o: JsonObject) = StreamsTemplate(o.bool("set") == true, o.str("url") ?: "", o.str("uuid") ?: "")
+
     /** A new device asks to be let in */
     @Throws(Exception::class)
     suspend fun startSignIn(deviceName: String): PendingSignIn {
@@ -57,7 +151,8 @@ class Sync(private val server: String, private val http: HttpClient, var session
     suspend fun poll(pending: PendingSignIn): Session? {
         val o = call("/link/poll", buildJsonObject { put("poll", pending.poll) })
         if (o.bool("waiting") == true) return null
-        return session(o).also { session = it }
+        // (an account still waiting to be approved isn't signed in yet)
+        return session(o).also { if (!it.waiting) session = it }
     }
 
     /**
@@ -280,7 +375,7 @@ class Sync(private val server: String, private val http: HttpClient, var session
         return runCatching { call("/iptv/presence", body, signed = true).toString() }.getOrNull()
     }
 
-    private fun session(o: JsonObject) = Session(o.str("token") ?: throw SyncError(500, "No sign-in came back"), o.str("account") ?: "")
+    private fun session(o: JsonObject) = Session(o.str("token") ?: throw SyncError(500, "No sign-in came back"), o.str("account") ?: "", o.str("status") == "waiting")
 
     private suspend fun call(path: String, body: JsonObject, signed: Boolean = false): JsonObject {
         val r = http.post(server.trimEnd('/') + path) {

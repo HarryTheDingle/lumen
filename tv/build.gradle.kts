@@ -136,4 +136,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    // (the sign-in QR codes, drawn on the TV)
+    implementation("com.google.zxing:core:3.5.3")
 }

@@ -147,3 +147,15 @@ CREATE TABLE IF NOT EXISTS lumos_allowed (
   email TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 );
+
+-- Lumen accounts of their own (accounts.js): an email and password, no Stremio. status: 'waiting' until the owner lets
+-- them in, 'ok', 'blocked'. A Stremio account only has a row (no email or password) once it has been blocked.
+-- password: "rounds:salt:hash", mixed with the server's key first
+CREATE TABLE IF NOT EXISTS lumos_people (
+  account TEXT PRIMARY KEY,
+  email TEXT UNIQUE,
+  name TEXT NOT NULL,
+  password TEXT,
+  status TEXT NOT NULL,
+  created INTEGER NOT NULL
+);

@@ -39,6 +39,7 @@ fun LumenPhoneApp(engine: Engine) {
         val viewerNow by stremio.viewer.collectAsState()
         val accountId by stremio.currentAccountId.collectAsState()
         val noHistory by stremio.noHistory.collectAsState()
+        val needsStreams by engine.needsAddons.collectAsState()
         val a = account
         // what this profile said it likes (TasteSetup.kt): read for whoever's watching
         val taste = remember { TasteState(context.applicationContext, stremio) }
@@ -57,6 +58,7 @@ fun LumenPhoneApp(engine: Engine) {
                     // (another account is being read in: Stremio's page starts again)
                     swapping || (a == null && !ready) -> StartingScreen()
                     a != null && !a.signedIn && !guest -> SignInScreen(stremio)
+                    needsStreams -> StreamsSetupScreen(stremio)
                     // after sign-in, when the account has several people: who's watching
                     picking -> ProfilePicker(stremio, layout) { stremio.profileChosen.value = true }
                     else -> Shell(stremio, layout)

@@ -63,6 +63,16 @@ class Engine(context: Context) {
     /** Lumos's sign-in: whether this TV has a session (Lumen's screens see it as ctx.signedIn) */
     val signedIn = MutableStateFlow(false)
 
+    /** Asked for an account that the owner hasn't let in yet: the waiting screen shows, and [watchWaiting] carries on by itself */
+    val waiting = MutableStateFlow(false)
+    /** Why the waiting ended without being let in, for the sign-in screen */
+    val waitingProblem = MutableStateFlow<String?>(null)
+
+    /** The owner's login: has Manage Accounts, the addon links and Stremio's settings. The server checks it again itself */
+    val owner = MutableStateFlow(prefs.getBoolean("owner", false))
+    /** This account's Lumen login; "" when it came from Stremio and has none yet, null until known */
+    val loginEmail = MutableStateFlow(prefs.getString("loginEmail", null))
+
     /** Whether the TV still needs its stream addons (it has none, and wasn't told to go without) */
     val needsAddons = MutableStateFlow(false)
 
@@ -87,7 +97,9 @@ class Engine(context: Context) {
             ready.value = true
             android.util.Log.i("lumen-boot", "engine ready ${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()} ms after launch")
             syncNow()
+            readMe()
         }
+        if (!core.signedIn) watchWaiting()
         // (every ten minutes: what other devices, and Lumen while it's still in use, have watched)
         scope.launch { while (true) { delay(10 * 60_000L); syncNow() } }
     }
@@ -161,7 +173,8 @@ class Engine(context: Context) {
     }
 
     /** Settings → Bring from Stremio: Stremio's link code screen again (addons and history) */
-    fun bringFromStremio() { needsAddons.value = true }
+    fun bringFromStremio() { bringing.value = true }
+    val bringing = MutableStateFlow(false)
 
     /** The addons, as Settings lists them: link and name */
     suspend fun addonList(): List<Pair<String, String>> = withContext(one) {
@@ -185,13 +198,106 @@ class Engine(context: Context) {
     suspend fun pollSignIn(pending: PendingSignIn): Session? = withContext(one) { core.pollSignIn(pending) }
 
     fun signedIn(session: Session) = scope.launch {
-        prefs.edit().putString("token", session.token).putString("account", session.account).apply()
+        if (session.waiting) {
+            prefs.edit().putString("waitingToken", session.token).putString("waitingAccount", session.account).apply()
+            watchWaiting()
+            return@launch
+        }
+        prefs.edit().remove("waitingToken").remove("waitingAccount").putString("token", session.token).putString("account", session.account).apply()
         core.useSession(session.token, session.account)
+        waiting.value = false
+        waitingProblem.value = null
         signedIn.value = true
-        checkAddons()
+        readMe()
         syncNow()
+        // (after the sync: an account with its addons already isn't asked for a TorBox key on the way in)
+        checkAddons()
         refreshAll()
     }
+
+    // ---- Lumen's own accounts ----
+
+    private val device get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+
+    /** Signs in with Lumen's email and password; an exception's message is fit to show */
+    suspend fun signIn(email: String, password: String) { signedIn(withContext(one) { core.sync.signIn(email.trim(), password, device) }) }
+
+    /** Asks for a new account: [waiting] until it's approved */
+    suspend fun askForAccount(name: String, email: String, password: String) {
+        signedIn(withContext(one) { core.sync.askForAccount(name.trim(), email.trim(), password, device) })
+    }
+
+    private var waitingJob: kotlinx.coroutines.Job? = null
+
+    private fun watchWaiting() {
+        val token = prefs.getString("waitingToken", null) ?: return
+        val session = Session(token, prefs.getString("waitingAccount", "").orEmpty(), true)
+        waiting.value = true
+        waitingJob?.cancel()
+        waitingJob = scope.launch {
+            while (true) {
+                when (runCatching { core.sync.statusOf(session) }.getOrDefault("waiting")) {
+                    "ok" -> { signedIn(session.copy(waiting = false)); return@launch }
+                    "gone", "blocked" -> { stopWaiting(); waitingProblem.value = "Your request wasn't approved."; return@launch }
+                }
+                delay(10_000)
+            }
+        }
+    }
+
+    /** Back to the sign-in screen (the request itself stays: signing in later finds it) */
+    fun stopWaiting() {
+        prefs.edit().remove("waitingToken").remove("waitingAccount").apply()
+        waiting.value = false
+        waitingJob?.cancel()
+    }
+
+    /** Whose login this is, kept so the right settings show while offline */
+    private suspend fun readMe() {
+        if (!core.signedIn) return
+        val me = runCatching { core.sync.me() }.getOrNull() ?: return
+        prefs.edit().putBoolean("owner", me.owner).putString("loginEmail", me.email.orEmpty()).apply()
+        owner.value = me.owner
+        loginEmail.value = me.email.orEmpty()
+    }
+
+    suspend fun changePassword(old: String, new: String) = withContext(one) { core.sync.changePassword(old, new) }
+
+    /** A Lumen login for an account from Stremio */
+    suspend fun setLogin(email: String, password: String) = withContext(one) { core.sync.setLogin(email.trim(), password); readMe() }
+
+    /** Streams from a TorBox key alone; they're in the account's addons when this returns */
+    suspend fun setUpStreams(key: String) {
+        withContext(one) { core.sync.setUpStreams(key.trim()) }
+        torBoxKey = key
+        withContext(one) { syncNow(); checkAddons(); refreshAll() }
+    }
+
+    suspend fun startStreamsSetup(): lumos.engine.WebCode = withContext(one) { core.sync.startStreamsSetup() }
+
+    /** Asked while the TorBox page is open on a phone: whether it's been used. Then the new addon is brought in */
+    suspend fun streamsArrived(code: String): Boolean = withContext(one) {
+        val done = core.sync.streamsSetupDone(code)
+        if (done) { syncNow(); refreshAll() }
+        done
+    }
+
+    /** The TorBox page opened from Settings (or on the way in, when there are no addons: [needsAddons]) */
+    val settingUpStreams = MutableStateFlow(false)
+    fun closeStreamsSetup() {
+        settingUpStreams.value = false
+        if (addons.isEmpty()) skipAddons() else checkAddons()
+    }
+
+    fun signInPage(code: String): String = core.sync.signInPage(code)
+
+    suspend fun accounts(): List<lumos.engine.ManagedAccount> = withContext(one) { core.sync.accounts() }
+    suspend fun setAccount(account: String, status: String) = withContext(one) { core.sync.setAccount(account, status) }
+    suspend fun resetPassword(account: String): String = withContext(one) { core.sync.resetPassword(account) }
+    suspend fun shareStreams(account: String, on: Boolean) = withContext(one) { core.sync.shareStreams(account, on) }
+    suspend fun streamsTemplate(): lumos.engine.StreamsTemplate = withContext(one) { core.sync.streamsTemplate() }
+    suspend fun setStreamsTemplate(url: String, uuid: String, password: String, accessKey: String): lumos.engine.StreamsTemplate =
+        withContext(one) { core.sync.setStreamsTemplate(url.trim(), uuid.trim(), password, accessKey) }
 
     /**
      * Sign in with Stremio (Stremio's link code, finished on a phone): this TV joins the Lumos account of that Stremio
@@ -266,7 +372,9 @@ class Engine(context: Context) {
 
     fun signOut() = scope.launch {
         // (the account's own things go too: its Stremio key and addon links would otherwise be there for whoever signs in next)
-        prefs.edit().remove("token").remove("account").remove("stremio").remove("addons").remove("addonsSkipped").apply()
+        prefs.edit().remove("token").remove("account").remove("stremio").remove("addons").remove("addonsSkipped").remove("torbox").remove("owner").remove("loginEmail").apply()
+        owner.value = false
+        loginEmail.value = null
         stateFile.delete()
         picksMemo.clear()
         core.signOut()
@@ -557,7 +665,7 @@ class Engine(context: Context) {
             "play" -> play(args.optString("link"))
             "dx" -> return dx(args.optString("method"), args.optJSONArray("args") ?: JSONArray())
             "signOut" -> signOut()
-            "settings" -> return LumosSettings.list(prefs, runCatching { core.phone.addonNames() }.getOrDefault(emptyList()))
+            "settings" -> return LumosSettings.list(prefs, runCatching { core.phone.addonNames() }.getOrDefault(emptyList()), owner.value)
             "saveSetting" -> {
                 LumosSettings.save(prefs, args.optString("key"), args.opt("value").takeUnless { it == JSONObject.NULL })
                 applySettings()

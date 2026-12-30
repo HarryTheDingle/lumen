@@ -611,7 +611,7 @@ class GuideAndSportsTest {
         assertEquals("Main Xtream", idleConflict.sourceName)
         assertEquals(1, idleConflict.activeConnections)
         assertEquals(1, idleConflict.maxConnections)
-        assertTrue(idleConflict.reason.contains("1/1"))
+        assertEquals("Someone is already watching on this provider.", idleConflict.reason)
 
         // 1/1 when ownSourceActiveRecently=true suppresses false alarm
         assertNull(repo.checkXtreamConnectionConflict(xtream, ownSourceActiveRecently = true))

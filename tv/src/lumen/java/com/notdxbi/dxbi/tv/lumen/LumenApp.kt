@@ -125,15 +125,18 @@ fun LumenApp(engine: Engine) {
         val pendingSearchLink by com.notdxbi.dxbi.tv.Phone.pendingSearch.collectAsState()
         val hasDeepLink = pendingDeepLink != null || pendingSportsLink != null || pendingSearchLink != null
         val needsAddons by engine.needsAddons.collectAsState()
+        val settingUpStreams by engine.settingUpStreams.collectAsState()
+        val bringing by engine.bringing.collectAsState()
         LaunchedEffect(hasDeepLink) {
             if (hasDeepLink && !chosen) stremio.profileChosen.value = true
         }
         val a = account
         when {
             a == null && !ready -> Starting()
-            // (Lumos: its own sign-in, a code approved on a signed-in device)
+            // (Lumen's own sign-in: a page on their phone, or typed here)
             a != null && !a.signedIn -> LumosSignIn(stremio)
-            needsAddons -> LumosAddons(stremio)
+            bringing -> LumosAddons(stremio)
+            needsAddons || settingUpStreams -> StreamsSetup(stremio)
             viewers.size > 1 && !chosen && !hasDeepLink -> ProfilePicker(stremio) { stremio.profileChosen.value = true }
             else -> {
                 Screens(stremio, scope)

@@ -105,6 +105,22 @@ class SyncTest {
         }
     }
 
+    /** Asking for an account and signing in to it: it isn't signed in until it's approved */
+    @Test fun aNewAccountWaits() {
+        val server = System.getProperty("sync")?.takeIf { it.startsWith("http") } ?: return
+        runBlocking {
+            val phone = Sync(server, Engine.defaultHttp())
+            val email = "test${System.nanoTime()}@example.com"
+            val asked = phone.askForAccount("Sam", email, "a good password", "Pixel")
+            assertTrue(asked.waiting)
+            assertNull(phone.session)
+            assertEquals("waiting", phone.statusOf(asked))
+            assertEquals("gone", phone.statusOf(asked.copy(token = "0".repeat(64))))
+            assertTrue(phone.signIn(email, "a good password", "Pixel").waiting)
+            assertEquals(401, runCatching { phone.signIn(email, "wrong password", "Pixel") }.exceptionOrNull().let { (it as SyncError).status })
+        }
+    }
+
     /** A TV signed in to one account with a profile linked from another: its watching goes to that other account only */
     @Test fun linkedProfileKeepsItsWatchingOnItsOwnAccount() {
         val server = System.getProperty("sync")?.takeIf { it.startsWith("http") } ?: return

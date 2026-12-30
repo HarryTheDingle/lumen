@@ -45,9 +45,9 @@ fun Stremio.cancelAddAccount() {}
 fun Stremio.forgetAccount(@Suppress("UNUSED_PARAMETER") id: String) {}
 fun Stremio.continueAsGuest() {}
 
-/** Sign in with a Stremio email and password, as the TV does: joins that Stremio account's Lumen account. A problem to show, or null */
+/** Sign in with Lumen's email and password. A problem to show, or null */
 suspend fun Stremio.signIn(email: String, password: String): String? =
-    runCatching { engine.signInWithStremio(email, password) }.exceptionOrNull()?.let { it.message ?: "That email and password didn't work." }
+    runCatching { engine.signIn(email, password) }.exceptionOrNull()?.let { it.message ?: "That email and password didn't work." }
 
 // Playing in another app (VLC, MX Player…): kept on the phone, as Lumen 2 did
 val Stremio.playInOtherApp: StateFlow<Boolean> get() = PhoneAppContext.playInOtherApp

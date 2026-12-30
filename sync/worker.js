@@ -4,6 +4,7 @@
 // Lumos's own accounts, with no Stremio involved:
 //
 //   POST /account   { setup, name }        → { token, account }   the first device (needs the LUMOS_SETUP phrase)
+//   (accounts with an email and password, Manage Accounts and AIOStreams set-up: accounts.js)
 //   POST /link/start { name }              → { code, poll, expires } a new device shows the code…
 //   POST /link/approve { code }   (signed in) → { name }            …a signed-in device approves it…
 //   POST /link/poll { poll }               → { token, account } | { waiting: true }   …and the new device is in
@@ -27,6 +28,8 @@ import { handleF1Standings, handleF1Weekend, handleGolf, handleSportsArt, handle
 import { handleIptvSetupSubmit, renderSetupPage } from "./iptv-setup.js";
 import { seal, open, sealStored } from "./seal.js";
 import { handleIptvPresence, pruneIptvPresence } from "./presence.js";
+import { accountMe, changePassword, createAccount, isOwner, listAccounts, resetPassword, setAccount, setUpStreams, shareStreams, signInAccount, streamsTemplate, webSignIn, webTorBox } from "./accounts.js";
+import { signInPage, torBoxPage } from "./signin-page.js";
 
 const STREMIO_API = "https://api.strem.io/api";
 
@@ -85,11 +88,12 @@ async function signedIn(request, env) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   const hash = await sha256(token);
-  const row = (await env.DB.prepare("SELECT account, seen FROM lumos_devices WHERE token = ?").bind(hash).all()).results?.[0];
+  const row = (await env.DB.prepare("SELECT d.account, d.seen, p.status FROM lumos_devices d LEFT JOIN lumos_people p ON p.account = d.account WHERE d.token = ?").bind(hash).all()).results?.[0];
   if (!row) return null;
   // (seen: at most once an hour, to keep writes down)
   if (Date.now() - row.seen > 3600000) await env.DB.prepare("UPDATE lumos_devices SET seen = ? WHERE token = ?").bind(Date.now(), hash).run();
-  return { account: row.account, hash };
+  // (status: "waiting" until the owner lets a new account in, "blocked"; accounts from Stremio have none and are in)
+  return { account: row.account, hash, status: row.status || "ok" };
 }
 
 // ---- Sync ----
@@ -442,6 +446,8 @@ async function handle(request, env) {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
+  if (request.method === "GET" && url.pathname === "/signin") return signInPage(url.searchParams.get("code"));
+  if (request.method === "GET" && url.pathname === "/torbox") return torBoxPage(url.searchParams.get("code"));
   if (request.method !== "POST") return reply(405, { error: "POST only" });
   if (!env.DB) return reply(503, { error: "Sync isn't set up yet." });
 
@@ -471,6 +477,10 @@ async function handle(request, env) {
     const token = await newDevice(env, account, deviceName(body.name));
     return reply(200, { token, account });
   }
+  if (url.pathname === "/account/create") { const r = await createAccount(body, env, now, newDevice, deviceName(body.device)); return reply(r.status, r.body); }
+  if (url.pathname === "/account/signin") { const r = await signInAccount(body, env, now, newDevice, deviceName(body.device), stremio); return reply(r.status, r.body); }
+  if (url.pathname === "/web/signin") { const r = await webSignIn(body, env, now, stremio); return reply(r.status, r.body); }
+  if (url.pathname === "/web/torbox") { const r = await webTorBox(body, env, now); return reply(r.status, r.body); }
   if (url.pathname === "/signin/stremio") return handleStremioSignIn(body, env);
   if (url.pathname === "/link/start") {
     await env.DB.prepare("DELETE FROM lumos_links WHERE expires < ?").bind(now).run();
@@ -488,14 +498,31 @@ async function handle(request, env) {
     if (!link.account) return reply(200, { waiting: true });
     await env.DB.prepare("DELETE FROM lumos_links WHERE code = ?").bind(link.code).run();
     const token = await newDevice(env, link.account, link.name);
-    return reply(200, { token, account: link.account });
+    const person = (await env.DB.prepare("SELECT status FROM lumos_people WHERE account = ?").bind(link.account).all()).results?.[0];
+    return reply(200, { token, account: link.account, status: person?.status || "ok" });
   }
 
   const me = await signedIn(request, env);
   if (!me) return reply(401, { error: "Sign in to Lumen." });
   if (env.ACCOUNT_LIMIT && !(await env.ACCOUNT_LIMIT.limit({ key: me.account })).success) return reply(429, { error: "Too many requests: try again in a minute." });
 
+  if (url.pathname === "/account/me") { const r = await accountMe(env, me); return reply(r.status, r.body); }
+  if (me.status === "waiting") return reply(403, { error: "Your account is waiting to be approved." });
+  if (me.status !== "ok") return reply(403, { error: "This account has been turned off." });
+  if (url.pathname.startsWith("/admin/")) {
+    if (!isOwner(env, me.account)) return reply(404, { error: "not found" });
+    const r = url.pathname === "/admin/accounts" ? await listAccounts(env, me)
+      : url.pathname === "/admin/accounts/set" ? await setAccount(body, env, now)
+      : url.pathname === "/admin/accounts/reset" ? await resetPassword(body, env)
+      : url.pathname === "/admin/accounts/share" ? await shareStreams(body, env, me, now)
+      : url.pathname === "/admin/streams" ? await streamsTemplate(body, env)
+      : { status: 404, body: { error: "not found" } };
+    return reply(r.status, r.body);
+  }
+
   switch (url.pathname) {
+    case "/account/password": { const r = await changePassword(body, env, me); return reply(r.status, r.body); }
+    case "/streams/setup": { const r = await setUpStreams(body, env, me, now); return reply(r.status, r.body); }
     case "/link/approve": {
       const code = typeof body.code === "string" ? body.code.toUpperCase().replace(/[^0-9A-Z]/g, "") : "";
       if (code.length !== 8) return reply(400, { error: "That isn't a sign-in code." });
@@ -539,12 +566,18 @@ async function handle(request, env) {
     case "/iptv/sports/tennis": { const r = await handleTennis(body, env, now); return reply(r.status, r.body); }
     case "/iptv/sports/golf": { const r = await handleGolf(body, env, now); return reply(r.status, r.body); }
     case "/iptv/presence": { const r = await handleIptvPresence(body, env, me, now); return reply(r.status, r.body); }
+    // (the TV asks while its TorBox page is open on a phone: the code goes once it's been used)
+    case "/streams/done": {
+      const left = (await env.DB.prepare("SELECT 1 n FROM lumos_iptv_setup WHERE code = ? AND account = ?").bind(String(body.code || ""), me.account).all()).results?.[0];
+      return reply(200, { done: !left });
+    }
+    case "/streams/start":
     case "/iptv/setup/start": {
       await env.DB.prepare("DELETE FROM lumos_iptv_setup WHERE expires < ?").bind(now).run();
       const code = randomCode();
       await env.DB.prepare("INSERT INTO lumos_iptv_setup (code, account, expires) VALUES (?, ?, ?)")
         .bind(code, me.account, now + LINK_MS).run();
-      return reply(200, { code, path: `/iptv?code=${code}`, expires: now + LINK_MS });
+      return reply(200, { code, path: `/${url.pathname === "/streams/start" ? "torbox" : "iptv"}?code=${code}`, expires: now + LINK_MS });
     }
     case "/art/wrong": {
       const id = typeof body.id === "string" ? body.id : "";

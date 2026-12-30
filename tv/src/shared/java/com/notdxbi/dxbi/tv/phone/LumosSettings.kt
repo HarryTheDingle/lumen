@@ -66,7 +66,7 @@ object LumosSettings {
     }
 
     /** As Lumen's page listed them; [addons]: the stream addons' names, for Preferred addon */
-    fun list(prefs: SharedPreferences, addons: List<String>): JSONArray = JSONArray(DEFS.map { d ->
+    fun list(prefs: SharedPreferences, addons: List<String>, owner: Boolean): JSONArray = JSONArray(DEFS.filter { lumos.engine.LumenSettingDefs.shown(it.key, owner) }.map { d ->
         val options = if (d.key == "quickPlayAddon") listOf<Pair<Any, String>>("" to "Any") + addons.map { it to it } else d.options
         JSONObject().put("key", d.key).put("type", d.type).put("group", d.group).put("page", d.page).put("label", d.label).put("description", d.description)
             .put("value", value(prefs, d.key) ?: JSONObject.NULL)

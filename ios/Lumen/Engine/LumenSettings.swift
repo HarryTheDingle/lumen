@@ -47,8 +47,8 @@ enum LumenSettings {
     }
 
     /** As Lumen's page listed them; [addons]: the stream addons' names, for Preferred addon */
-    static func list(addons: [String]) -> [JSON] {
-        defs.map { d in
+    static func list(addons: [String], owner: Bool) -> [JSON] {
+        defs.filter { LumenSettingDefs.shared.shown(key: $0.key, owner: owner) }.map { d in
             let options = d.key == "quickPlayAddon" ? [("" as Any, "Any")] + addons.map { ($0 as Any, $0) } : d.options
             return ["key": d.key, "type": d.type, "group": d.group, "page": d.page, "label": d.label, "description": d.description,
                     "value": value(d.key) ?? NSNull(), "options": options.map { ["value": $0.0, "label": $0.1] as JSON }]

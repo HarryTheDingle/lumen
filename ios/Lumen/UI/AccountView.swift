@@ -122,35 +122,29 @@ struct AccountView: View {
                             Image(systemName: "sparkles").frame(width: 30, height: 30)
                             VStack(alignment: .leading) {
                                 Text("Account")
-                                Text("TorBox, addons, devices, Stremio").font(.footnote).foregroundStyle(Dx.muted)
+                                Text("Your login, streams and devices").font(.footnote).foregroundStyle(Dx.muted)
                             }
                         }
                     }
                 }
                 Section {
-                    NavigationLink { AddonsView() } label: { Label("Addons", systemImage: "puzzlepiece.extension.fill") }
+                    // (friends just have their TorBox key, in Account)
+                    if stremio.page.me.owner {
+                        NavigationLink { ManageAccountsView() } label: { Label("Manage Accounts", systemImage: "person.2.fill") }
+                    }
                     NavigationLink { DownloadsView() } label: { Label("Downloads", systemImage: "arrow.down.circle.fill") }
                     NavigationLink { StatsView() } label: { Label("Your Stats", systemImage: "chart.bar.fill") }
                     Button { dismiss(); stremio.tuningPending = true } label: { Label("Tune Suggestions", systemImage: "wand.and.stars") }
                     NavigationLink { QuickRateView() } label: { Label("Rate Movies & Series", systemImage: "star.circle.fill").foregroundStyle(.yellow) }
                     NavigationLink { CustomiseHomeView() } label: { Label("Customise Home", systemImage: "square.stack.3d.up.fill") }
+                }
+                Section {
                     NavigationLink { PlaybackSettingsView() } label: { Label("Playback", systemImage: "play.rectangle.fill") }
                     NavigationLink { SubtitlesSettingsView() } label: { Label("Audio & Subtitles", systemImage: "captions.bubble.fill") }
                     NavigationLink { SharedSettingsView(page: "Player & Episodes") { EmptyView() } after: { EmptyView() } } label: { Label("Player & Episodes", systemImage: "slider.horizontal.3") }
                     NavigationLink { NetworksView() } label: { Label("Networks", systemImage: "wifi") }
                 }
                 Section {
-                    if stremio.account?.signedIn == true {
-                        Button("Sign Out", role: .destructive) {
-                            stremio.signOut()
-                            dismiss()
-                        }
-                    } else {
-                        Button("Sign In") {
-                            stremio.guest = false
-                            dismiss()
-                        }
-                    }
                     Button(checking ? "Looking…" : "Check for Updates", systemImage: "arrow.down.circle") {
                         checking = true
                         Task {

@@ -10,7 +10,11 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Subtitle style and size | ✓ | ✓ | ✓ | The six looks come from the engine (LumenSettingDefs.subtitleLook) |
 | Clock in the player | ✓ | ✓ | – | iOS always shows the time |
 | Seek bar previews | ✓ | ✓ | – | iOS always shows them |
-| Account: TorBox, addons, sign in a device, Stremio import | ✓ | ✓ | ✓ | |
+| Lumen login: email and password, create an account, wait to be approved | ✓ | ✓ | ✓ | Server: sync/accounts.js. New accounts wait until the owner approves them, once. Old Stremio details open the account they always did. TV: one QR code to the server's /signin page, or typed with the remote |
+| Set Up Streams from a TorBox key | ✓ | ✓ | ✓ | The server copies the owner's AIOStreams template with the person's own key and adds it to their addons. The owner's debrid and Easynews logins aren't copied. TV: QR to the /torbox page |
+| Manage Accounts: approve, block, new password, share my own streams, the AIOStreams template | – | ✓ | ✓ | The owner's login only (server secret LUMOS_OWNER). Not on the TV: it's all typing, and Harry runs it from a phone |
+| Addons, Preferred addon and Stremio import: the owner's login only | ✓ | ✓ | ✓ | Friends just have Set Up Streams |
+| Account: login, streams, sign in a device, Sign Out | ✓ | ✓ | ✓ | |
 | Rate Movies & Series, and the rate star on title pages | ✓ | ✓ | ✓ | Titles from Cinemeta: RateTitles.kt (Android), DiscoverFeed (iOS). TV: Settings → Home |
 | Library calendar | ✓ | ✓ | ✓ | Phone: the calendar button in the Library (CalendarPage.kt) |
 | Franchises, Complete the Collection | ✓ | ✓ | ✓ | Android: the app's own list (franchises.json) and its order are shared (phone/Franchises.kt). iOS also adds TMDB's collections with a key |

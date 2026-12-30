@@ -101,6 +101,8 @@ struct RootView: View {
                 // another account is being read in: Stremio's page starts again
                 VStack(spacing: 16) { Logo(size: 54); ProgressView().tint(.white) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if stremio.account?.signedIn == true && stremio.page.me.needsStreams {
+                StreamsSetupView()
             } else if stremio.account?.signedIn == true || stremio.guest {
                 if !stremio.profileChosen && stremio.viewers.count > 1 {
                     ProfilePicker { stremio.profileChosen = true }

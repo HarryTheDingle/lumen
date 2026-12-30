@@ -106,6 +106,9 @@ object LumenSettingDefs {
     /** The settings that mean something on [platform] */
     fun forPlatform(platform: String): List<SettingDef> = all.filter { it.platforms == null || platform in it.platforms }
 
+    /** Settings about the addons themselves are only in the owner's login: everyone else just has their streams */
+    fun shown(key: String, owner: Boolean): Boolean = owner || key != "quickPlayAddon"
+
     /** [forPlatform] as JSON, for Swift: [{key, type, group, page, label, description, default, options: [{value, label}]}] */
     fun json(platform: String): String = jsonArray(platform).toString()
 

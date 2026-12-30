@@ -35,6 +35,7 @@ final class Page: NSObject {
     private var watching = Set<String>()
     private var details: JSON?
     private var streamsPoll: Task<Void, Never>?
+    private var waitingTask: Task<Void, Never>?
     private var lastBoard: JSON?
     /** What's playing (from the play link), for saving its place */
     private var playing: JSON?
@@ -67,7 +68,9 @@ final class Page: NSObject {
         applySettings()
         Task { @MainActor in
             self.onReady?()
+            if !self.core.signedIn { self.watchWaiting() }
             await self.syncNow()
+            await self.readMe()
         }
         // (every ten minutes while Lumen's open, as the TV: what other devices have watched, and anything left unsent)
         Task { @MainActor [weak self] in
@@ -124,10 +127,83 @@ final class Page: NSObject {
     }
 
     func signedIn(_ session: Session) {
-        Keychain.set("token", session.token)
-        Keychain.set("account", session.account)
-        core.useSession(token: session.token, account: session.account)
-        Task { await syncNow(); await refreshAll() }
+        if session.waiting {
+            // (asked for an account that isn't approved yet: kept apart, so it carries on after Lumen's been closed)
+            Keychain.set("waitingToken", session.token)
+            Keychain.set("waitingAccount", session.account)
+            watchWaiting()
+            return
+        }
+        signIn(token: session.token, account: session.account)
+    }
+
+    private func signIn(token: String, account: String) {
+        Keychain.set("waitingToken", nil)
+        Keychain.set("waitingAccount", nil)
+        Keychain.set("token", token)
+        Keychain.set("account", account)
+        core.useSession(token: token, account: account)
+        me.waiting = false
+        me.problem = nil
+        Task {
+            await readMe()
+            await syncNow()
+            // (after the sync: an account with its addons already isn't asked for a TorBox key on the way in)
+            me.needsStreams = addons.isEmpty && !UserDefaults.standard.bool(forKey: "streamsSkipped")
+            await refreshAll()
+        }
+    }
+
+    // MARK: - Lumen's own accounts (the TV's Engine.kt has the same)
+
+    /** Whose login this is, as the screens see it */
+    let me = Me()
+
+    func watchWaiting() {
+        guard let token = Keychain.get("waitingToken") else { return }
+        let account = Keychain.get("waitingAccount") ?? ""
+        me.waiting = true
+        waitingTask?.cancel()
+        waitingTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let status = (try? await self.core.sync.statusOf(waiting: Session(token: token, account: account, waiting: true))) ?? "waiting"
+                if Task.isCancelled { return }
+                if status == "ok" { self.signIn(token: token, account: account); return }
+                if status != "waiting" { self.stopWaiting(); self.me.problem = "Your request wasn't approved."; return }
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    /** Back to the sign-in screen (the request itself stays: signing in later finds it) */
+    func stopWaiting() {
+        Keychain.set("waitingToken", nil)
+        Keychain.set("waitingAccount", nil)
+        me.waiting = false
+        waitingTask?.cancel()
+    }
+
+    /** Kept on this device too, so the right settings show while offline. The server checks the owner again itself */
+    func readMe() async {
+        guard core.signedIn, let got = try? await core.sync.me() else { return }
+        me.owner = got.owner
+        me.email = got.email ?? ""
+    }
+
+    /** Streams from a TorBox key alone; they're in the account's addons when this returns */
+    func setUpStreams(_ key: String) async throws {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await core.sync.setUpStreams(torBoxKey: key)
+        torBoxKey = key
+        await syncNow()
+        me.needsStreams = false
+        await refreshAll()
+    }
+
+    func skipStreams() {
+        UserDefaults.standard.set(true, forKey: "streamsSkipped")
+        me.needsStreams = false
     }
 
     func keepStremio(_ key: String?) {
@@ -228,8 +304,12 @@ final class Page: NSObject {
 
     /** Signed out: this account's own things go too (its Stremio key and addon links), and the welcome comes back */
     private func signOut() {
-        for key in ["token", "account", "stremio"] { Keychain.set(key, nil) }
+        for key in ["token", "account", "stremio", "torbox"] { Keychain.set(key, nil) }
         UserDefaults.standard.removeObject(forKey: "addons")
+        UserDefaults.standard.removeObject(forKey: "streamsSkipped")
+        me.owner = false
+        me.email = nil
+        me.needsStreams = false
         try? FileManager.default.removeItem(at: stateFile)
         picksMemo.removeAll()
         lastBoard = nil
@@ -332,7 +412,7 @@ final class Page: NSObject {
                 return code
             }
             return await dx(method, (args["args"] as? [Any]) ?? [])
-        case "settings": return LumenSettings.list(addons: (try? await core.phone.addonNames()) ?? [])
+        case "settings": return LumenSettings.list(addons: (try? await core.phone.addonNames()) ?? [], owner: me.owner)
         case "saveSetting":
             LumenSettings.save(args.string("key"), args["value"])
             applySettings()
@@ -842,6 +922,19 @@ final class Page: NSObject {
     private func parse(_ text: String) -> JSON? { Json.decode(text) as? JSON }
 
     static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+}
+
+/** The signed-in account as the screens see it: the owner's login has Manage Accounts and the advanced settings */
+@MainActor @Observable
+final class Me {
+    var owner = UserDefaults.standard.bool(forKey: "owner") { didSet { UserDefaults.standard.set(owner, forKey: "owner") } }
+    /** The Lumen login; "" when the account came from Stremio and has none yet, nil until known */
+    var email: String? = UserDefaults.standard.string(forKey: "loginEmail") { didSet { UserDefaults.standard.set(email, forKey: "loginEmail") } }
+    /** Asked for an account, not approved yet */
+    var waiting = false
+    var problem: String?
+    /** Signed in with no streams set up: the TorBox key is asked for once */
+    var needsStreams = false
 }
 
 /** Small secrets (the sync key, the TorBox key, the Stremio session) in the Keychain, this device only */

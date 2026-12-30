@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,44 +57,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notdxbi.dxbi.tv.phone.SavedAccount
 import com.notdxbi.dxbi.tv.phone.Stremio
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The first screen until they sign in: the iOS app's LumenWelcome. The logo, what signing in brings, email and
- * password, a white Sign In, and Stremio's link code for accounts that sign in with Google or Facebook. Lumen 3 has no
- * guest mode, as on the TV and the iPhone: everything is the Lumen account's.
+ * The first screen until they sign in, as iOS's LumenWelcome: one Lumen login (email and password), or asking for an
+ * account, which waits here until it's approved and then carries on by itself.
  */
 @Composable
 fun SignInScreen(stremio: Stremio) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val engine = stremio.engine
     val ready by stremio.ready.collectAsState()
+    val waiting by engine.waiting.collectAsState()
+    val turnedDown by engine.waitingProblem.collectAsState()
+    var making by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
-    var link by remember { mutableStateOf<Stremio.LinkCode?>(null) }
+    val filled = email.isNotBlank() && password.isNotEmpty() && (!making || name.isNotBlank())
 
-    // (Stremio's link code: asked again every 3 s until it's finished at link.stremio.com, as iOS's waitForLink)
-    LaunchedEffect(link?.code) {
-        val code = link?.code ?: return@LaunchedEffect
-        while (link?.code == code) {
-            delay(3_000)
-            val key = stremio.linkRead(code) ?: continue
-            busy = true
-            problem = runCatching { stremio.engine.signInWithStremio(key); null }.getOrElse { it.message ?: "Stremio didn't answer." }
-            busy = false
-            link = null
-        }
-    }
-
-    fun signIn() {
-        if (busy || email.isBlank() || password.isEmpty() || !ready) return
+    fun go() {
+        if (busy || !filled || !ready) return
         busy = true
         problem = null
+        engine.waitingProblem.value = null
         scope.launch {
-            problem = stremio.signIn(email.trim(), password)
+            problem = if (making) runCatching { engine.askForAccount(name, email, password) }.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." }
+            else stremio.signIn(email.trim(), password)
+            if (problem == null) password = ""
             busy = false
         }
     }
@@ -124,22 +114,21 @@ fun SignInScreen(stremio: Stremio) {
         ) {
             Spacer(Modifier.height(48.dp))
             Logo(64.dp)
-            val current = link
-            if (current != null) {
-                Text("Open link.stremio.com, sign in to Stremio, and enter", color = Dx.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-                Text(current.code, color = Dx.Text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, letterSpacing = 4.sp, modifier = Modifier.padding(vertical = 8.dp))
-                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current.link))) }) {
-                    Text("Open link.stremio.com", color = Dx.Text, fontWeight = FontWeight.SemiBold)
-                }
+            if (waiting) {
+                Text("Waiting to be approved", color = Dx.Text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Your request has been sent. Lumen opens by itself once it's approved.", color = Dx.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
                 CircularProgressIndicator(color = Dx.Text, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                TextButton(onClick = { link = null }) { Text("Back", color = Dx.Muted) }
-                problem?.let { Text(it, color = Dx.Problem, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                TextButton(onClick = { engine.stopWaiting(); making = false }) { Text("Use Another Account", color = Dx.Muted) }
             } else {
                 Text(
-                    "Sign in with your Stremio account.\nYour profiles, Continue Watching and My List come with you.",
+                    if (making) "Create your Lumen account." else "Sign in to Lumen.",
                     color = Dx.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
                 )
                 Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (making) TextField(
+                        name, { name = it }, label = { Text("Your name") }, singleLine = true, colors = field, shape = RoundedCornerShape(18.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth(),
+                    )
                     TextField(
                         email, { email = it }, label = { Text("Email") }, singleLine = true, colors = field, shape = RoundedCornerShape(18.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -149,35 +138,68 @@ fun SignInScreen(stremio: Stremio) {
                         password, { password = it }, label = { Text("Password") }, singleLine = true, colors = field, shape = RoundedCornerShape(18.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { signIn() }),
+                        keyboardActions = KeyboardActions(onGo = { go() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                problem?.let { Text(it, color = Dx.Problem, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
-                // Apple TV's white pill
-                Button(
-                    onClick = { signIn() },
-                    enabled = !busy && email.isNotBlank() && password.isNotEmpty() && ready,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Dx.Selected, contentColor = Dx.OnSelected,
-                        disabledContainerColor = Dx.Selected.copy(alpha = 0.3f), disabledContentColor = Dx.OnSelected.copy(alpha = 0.6f),
-                    ),
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) {
-                    if (busy) CircularProgressIndicator(color = Dx.OnSelected, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Text("Sign In", style = MaterialTheme.typography.labelLarge)
-                }
+                (problem ?: turnedDown)?.let { Text(it, color = Dx.Problem, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                PhonePill(if (making) "Create Account" else "Sign In", busy, enabled = filled && ready) { go() }
                 if (!ready) Text("Starting Lumen…", color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
-                TextButton(
-                    onClick = {
-                        problem = null
-                        scope.launch { link = stremio.linkCreate() ?: run { problem = "Couldn't reach Stremio. Try again."; null } }
-                    },
-                    enabled = !busy,
-                ) { Text("Sign In with a Stremio Link Code", color = Dx.Text, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { making = !making; problem = null; engine.waitingProblem.value = null }, enabled = !busy) {
+                    Text(if (making) "I Already Have an Account" else "Create an Account", color = Dx.Text, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Apple TV's white pill */
+@Composable
+private fun PhonePill(text: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) = Button(
+    onClick = onClick,
+    enabled = !busy && enabled,
+    colors = ButtonDefaults.buttonColors(
+        containerColor = Dx.Selected, contentColor = Dx.OnSelected,
+        disabledContainerColor = Dx.Selected.copy(alpha = 0.3f), disabledContentColor = Dx.OnSelected.copy(alpha = 0.6f),
+    ),
+    shape = CircleShape,
+    modifier = Modifier.fillMaxWidth().height(50.dp),
+) {
+    if (busy) CircularProgressIndicator(color = Dx.OnSelected, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+    else Text(text, style = MaterialTheme.typography.labelLarge)
+}
+
+/** On the way in with no streams yet: the TorBox key, once. Lumen does the rest */
+@Composable
+fun StreamsSetupScreen(stremio: Stremio) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var key by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    Box(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Spacer(Modifier.height(48.dp))
+            Text("Set up your streams", color = Dx.Text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Paste your TorBox API key. Lumen sets up your streams with it.", color = Dx.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+            ProfileField(key, { key = it }, "TorBox API key", keyboard = KeyboardType.Password, password = true)
+            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://torbox.app/settings"))) } }) {
+                Text("Get my key from torbox.app", color = Dx.Text, fontWeight = FontWeight.SemiBold)
+            }
+            problem?.let { Text(it, color = Dx.Problem, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+            PhonePill("Set Up Streams", busy, enabled = key.isNotBlank()) {
+                busy = true
+                problem = null
+                scope.launch {
+                    problem = runCatching { stremio.engine.setUpStreams(key) }.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." }
+                    busy = false
+                }
+            }
+            TextButton(onClick = { stremio.engine.closeStreamsSetup() }, enabled = !busy) { Text("Not Now", color = Dx.Muted) }
         }
     }
 }

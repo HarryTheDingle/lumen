@@ -125,6 +125,8 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
     var passthroughOn by remember { mutableStateOf(com.notdxbi.dxbi.tv.PlayerActivity.passthroughEnabled(context)) }
     var matchRateOn by remember { mutableStateOf(com.notdxbi.dxbi.tv.PlayerActivity.matchFrameRateEnabled(context)) }
     val viewers by stremio.viewers.collectAsState()
+    // (the addons and Stremio are only in the owner's login: friends just have Set up streams)
+    val owner by stremio.engine.owner.collectAsState()
     val sectionFocus = remember { Section.entries.associateWith { FocusRequester() } }
     val rightFirst = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
@@ -189,12 +191,13 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
         )
         Section.Account -> buildList {
             add(Item.Link("profiles", "Profiles", "Who's watching: add, rename, recolour or remove people (${viewers.size} now). Each has their own Continue Watching, My List and suggestions.") { nav.push(Page.Profiles) })
+            add(Item.Link("streams", "Set up streams", "Your TorBox key, pasted on your phone: Lumen sets up your streams with it. Also for changing the key.") { stremio.engine.settingUpStreams.value = true })
             val keeps = stremio.engine.keepsStremio
-            add(Item.Link("stremio", if (keeps) "Bring again from Stremio" else "Bring from Stremio", "Your stream addons and history from your Stremio account, with a code on your phone. While you still use Lumen, what you watch here goes back to Stremio.") { stremio.engine.bringFromStremio() })
+            if (owner) add(Item.Link("stremio", if (keeps) "Bring again from Stremio" else "Bring from Stremio", "Your stream addons and history from your Stremio account, with a code on your phone. While you still use Lumen, what you watch here goes back to Stremio.") { stremio.engine.bringFromStremio() })
             if (keeps) add(Item.Action("stopStremio", "Stop keeping Stremio in step", "Press again to stop", "What you watch here stops going to Stremio, and Lumen's watching stops coming here. Your history stays.") {
                 stremio.engine.stopKeepingStremio()
             })
-            add(Item.Action("signOut", "Sign out of ${com.notdxbi.dxbi.tv.BuildConfig.APP_NAME}", "Press again to sign out", "This TV signs out. Your profiles and history stay on your account; sign in again with a code from your iPhone.") { stremio.signOut() })
+            add(Item.Action("signOut", "Sign out of ${com.notdxbi.dxbi.tv.BuildConfig.APP_NAME}", "Press again to sign out", "This TV signs out. Your profiles and history stay on your account; sign in again with your phone or your email and password.") { stremio.signOut() })
         }
         Section.Addons -> buildList {
             addons.forEach { (url, name) ->
@@ -229,7 +232,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
             ScreenTag(nav)
             Text("Settings", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = Dx.Gutter, top = 10.dp, bottom = 14.dp))
             Column(Modifier.padding(start = Dx.Gutter - 14.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Section.entries.forEach { s ->
+                Section.entries.filter { owner || it != Section.Addons }.forEach { s ->
                     SectionRow(
                         s, chosen = s == section,
                         modifier = Modifier

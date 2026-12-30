@@ -21,6 +21,14 @@ name = "ACCOUNT_LIMIT"
 namespace_id = "2202"
 simple = { limit = 60, period = 60 }
 
+# Tries at one account's password (accounts.js)
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "2203"
+simple = { limit = 8, period = 60 }
+
+# Secret: whose login has Manage Accounts (the Lumen account id, "lumos:…"): npx wrangler secret put LUMOS_OWNER
+
 # Secret (npx wrangler secret put LUMOS_SETUP): the phrase that lets the first device make an account.
 # Without it set, no accounts can be made.
 

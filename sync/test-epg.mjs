@@ -84,6 +84,8 @@ check(detectSportTag("NFL RedZone", "American Football", "Live NFL coverage") ==
 
 // 3. Pure parsers: Freeview & XMLTV
 const now = Date.UTC(2026, 10, 21, 18, 0, 0); // 2026-11-21T18:00:00Z
+// (the Worker reads its own clock, and only gives a week either side of it: it stands still here too)
+Date.now = () => now;
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
