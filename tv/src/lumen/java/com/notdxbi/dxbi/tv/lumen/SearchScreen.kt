@@ -233,7 +233,7 @@ fun SearchScreen(stremio: Stremio, nav: Nav) {
                                 item(key = "hint") {
                                     Text("Browse", fontSize = 15.sp, color = Dx.Muted, modifier = Modifier.padding(horizontal = Dx.Gutter, vertical = 4.dp))
                                 }
-                                genresGrid(nav, inChristmasSeason(), perRow)
+                                genresGrid(nav, perRow)
                             }
                         }
                     } else {

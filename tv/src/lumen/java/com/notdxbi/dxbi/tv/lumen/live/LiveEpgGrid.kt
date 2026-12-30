@@ -876,8 +876,7 @@ fun LiveEpgGrid(
             // Subtle Dx.Blue playhead line strictly below the time ruler with a small dot on the header divider
             if (nowMs in windowStartMs..windowEndMs) {
                 val fraction = (nowMs - viewportStartMs).toFloat() / VIEWPORT_DURATION_MS.toFloat()
-                // (gold at Christmas, with the gold marks)
-                val nowColour = if (com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks) com.notdxbi.dxbi.tv.phone.FestiveGold else Color.White
+                val nowColour = Color.White
                 // over the programmes, in Lumen's blue
                 BoxWithConstraints(
                     modifier = Modifier
@@ -1224,7 +1223,6 @@ private fun ProgrammeViewportCell(
         else -> Color.Transparent
     }
 
-    val festiveMarks = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks
     GlassTile(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -1263,8 +1261,6 @@ private fun ProgrammeViewportCell(
                             .background(LivePalette.LiveRed),
                     )
                 }
-                // Christmas: a gold mark on a Christmas programme
-                if (festiveMarks && lumos.engine.ChristmasLook.looksFestive(title)) com.notdxbi.dxbi.tv.lumen.GoldMark(12.dp)
                 Text(
                     text = title,
                     fontSize = 13.sp,

@@ -529,8 +529,6 @@ struct TitleView: View {
                     // (in slowly over the trailer's start; back at once when it stops)
                         .animation(preview.playing ? .easeIn(duration: 0.9) : .easeOut(duration: 0.25), value: preview.playing)
                 }
-                // Christmas: snow over the art, but not over a trailer
-                if Festive.shared.snow && !preview.playing { SnowView(flakes: 36) }
             }
             .animation(.easeOut(duration: 0.3), value: backdrop)
                 .frame(width: width, height: artHeight)
@@ -559,8 +557,6 @@ struct TitleView: View {
         ) {
             // Rotten Tomatoes, the audience, Metacritic, IMDb: each its own mark and value (tap for the reviews)
             let order = ["tomatoes", "popcorn", "metacritic", "imdb"]
-            // (Christmas: a gold mark on a Christmas film)
-            if Festive.shared.marks && (Festive.looksFestive(title.name) || title.genres.contains { $0.caseInsensitiveCompare("Christmas") == .orderedSame }) { ChristmasMark() }
             let scores = (reviews?.scores ?? []).filter { order.contains($0.source) }.sorted { order.firstIndex(of: $0.source)! < order.firstIndex(of: $1.source)! }
             if !scores.isEmpty {
                 Button { reviewsOpen = true } label: {

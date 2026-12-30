@@ -40,10 +40,6 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
 | New version told | ✓ | ✓ | ✓ | Android: the in-app Update panel. iOS: reads the SideStore source (ios-source/source.json); an alert when open, a notification from iOS's background app refresh (Updates.swift) |
 | Adaptive / app icon | ✓ | ✓ | ✓ | TV launchers show banner.png |
-| Christmas look: Automatic (1 Dec – 6 Jan) / On / Off, each touch its own switch | ✓ | ✓ | ✓ | Settings and rules in the engine (SettingDefs.kt, ChristmasLook.kt). TV: Settings → Christmas; phones: Profile → Christmas. Android drawing shared in phone/FestiveDraw.kt; iOS UI/Festive.swift |
-| Christmas: snow, fairy lights, festive colours, countdown row, Santa hats | ✓ | ✓ | ✓ | Snow on Home, title pages, the Christmas page. Lights and tint on Home's billboard; the TV's guide gets the tint too (the phones' guide is a list, no backdrop) |
-| Christmas: gold marks | ✓ | ✓ | ✓ | Title pages and the guide's programmes. TV's guide also turns the now line gold |
-| Christmas page way in | ✓ | ✓ | ✓ | TV: Christmas under Home in the menu (gold star). Phones and iOS have no side menu: the switch shows Discover's Christmas card instead |
 | Versions: What's Different? (what each cut is, runtime, what it comes in) | ✓ | ✓ | ✓ | Engine Editions.kt + Phone.versions(). Another cut's runtime only where its streams state one, else "Not listed". TV: Versions → What's Different?; phones: the ⓘ by each version; iOS: Version → What's Different? |
 | Choose a Stream keeps to the chosen version | ✓ | ✓ | ✓ | Engine Phone.streams(), with an "Extended only" line over the list |
 | Problem reports: freezes and crashes | ✓ | ✓ | ✗ | TV: offered after a crash, and from Settings → About. Android phones and tablets: sent by themselves after a freeze, a crash, or a run closed on Who's watching? (FreezeReports.kt). iOS not done. Read with sync/logs.mjs |

@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
-import com.notdxbi.dxbi.tv.phone.festiveTint
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -259,10 +258,6 @@ fun LiveTvScreen(engine: Engine, nav: Nav) {
         }
         if (activeSection == LiveSection.TV_GUIDE && showHero) {
             GuideBackdrop(selection = headerHero, onArtworkError = { chId, prog -> store.enrichIfMissing(chId, prog, forceArtwork = true) })
-        }
-        // Christmas: festive colours at the top of the guide, under its header (and under the mini player)
-        if (activeSection == LiveSection.TV_GUIDE && com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.colours) {
-            Box(Modifier.fillMaxWidth().height(320.dp).festiveTint(true))
         }
         Column(modifier = Modifier.fillMaxSize()) {
             // the page's name top left (the clock is top right, as on all of Lumen's screens): its own strip, so nothing

@@ -614,43 +614,6 @@ enum Extras {
         }
     }
 
-    // MARK: - Christmas
-
-    /** Christmas at Home: films and specials from TMDB's Christmas keyword, as rows. [daysToChristmas], [inSeason] */
-    static func christmas() async -> JSON {
-        let now = Date()
-        let cal = Calendar(identifier: .gregorian)
-        let c = cal.dateComponents([.year, .month, .day], from: now)
-        let y = c.month == 1 && (c.day ?? 0) <= 6 ? (c.year ?? 0) - 1 : (c.year ?? 0)
-        var day = cal.date(from: DateComponents(year: y, month: 12, day: 25))!
-        if day.addingTimeInterval(86_400) <= now { day = cal.date(from: DateComponents(year: y + 1, month: 12, day: 25))! }
-        let days = max(0, Int(ceil(day.timeIntervalSince(now) / 86_400)))
-        let inSeason = (c.month == 11 && (c.day ?? 0) >= 15) || c.month == 12 || (c.month == 1 && (c.day ?? 0) <= 6)
-        var rows: [JSON] = []
-        if let kept = await Kept.shared.read("christmas1") as? [JSON] {
-            rows = kept
-        } else if hasTmdb {
-            // (TMDB's "christmas" keyword: the most loved, the family ones, and the newest)
-            let asks: [(String, String, String)] = [
-                ("Christmas Classics", "movie", "/discover/movie?with_keywords=207317&sort_by=vote_count.desc&language=en-US"),
-                ("Family Christmas", "movie", "/discover/movie?with_keywords=207317&with_genres=10751&sort_by=popularity.desc&language=en-US"),
-                ("New for Christmas", "movie", "/discover/movie?with_keywords=207317&sort_by=primary_release_date.desc&vote_count.gte=20&language=en-US"),
-                ("Christmas Specials", "series", "/discover/tv?with_keywords=207317&sort_by=popularity.desc&language=en-US"),
-            ]
-            for (name, type, path) in asks {
-                guard let r = await tmdb(path) else { continue }
-                var works: [JSON] = r.objects("results").filter { $0.text("poster_path") != nil }.prefix(20).map {
-                    ["kind": type == "movie" ? "movie" : "tv", "tmdb": $0["id"] ?? 0, "name": $0.text("title") ?? $0.string("name"), "date": $0.text("release_date") ?? $0.string("first_air_date"), "poster": "https://image.tmdb.org/t/p/w342\($0.string("poster_path"))"]
-                }
-                _ = await imdbIds(&works)
-                let items = out(works)
-                if !items.isEmpty { rows.append(["id": "christmas:\(rows.count)", "name": name, "items": items]) }
-            }
-            if !rows.isEmpty { await Kept.shared.write("christmas1", rows) }
-        }
-        return ["daysToChristmas": days, "inSeason": inSeason, "rows": rows]
-    }
-
     // MARK: - Discover (the catalog browser)
 
     /** A catalog with filters, as Stremio's CatalogWithFilters answered: types, catalogs, genres and a page of items */

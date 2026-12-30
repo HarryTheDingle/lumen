@@ -140,7 +140,6 @@ class Engine(context: Context) {
         core.preferImax = LumosSettings.on(prefs, "preferImax")
         core.preferredAddon = LumosSettings.text(prefs, "quickPlayAddon")
         core.fallbackAsk = LumosSettings.text(prefs, "quickPlayFallback") == "ask"
-        Festive.refresh(prefs)
     }
 
     /**
@@ -687,7 +686,7 @@ class Engine(context: Context) {
                 extras?.invoke(method, JSONArray().put(shows)) ?: JSONArray()
             }
             "phone.related", "phone.animeSeasons" -> extras?.invoke(method, args) ?: JSONArray()
-            "phone.cast", "phone.christmas" -> extras?.invoke(method, args)
+            "phone.cast" -> extras?.invoke(method, args)
             "phone.calendar" -> JSONArray()
             "phone.networks" -> JSONArray(runCatching { core.phone.networks() }.getOrDefault("[]"))
             "phone.networkSample" -> { num(0)?.let { core.phone.networkSample(it) }; true }

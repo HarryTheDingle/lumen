@@ -68,9 +68,8 @@ enum Route: Hashable {
     case library
     /** A cast or crew member's page: TMDB's person id, their name and photo (shown while it loads) */
     case person(id: String, name: String, photo: String?)
-    /** A genre's page, and the festive one (Discover's Genres) */
+    /** A genre's page (Discover's Genres) */
     case genre(String)
-    case christmas
     /** A Genius Browse mood's page, by its name */
     case genius(String)
     /** A franchise's page (Discover's Franchises): the list's own id, or "tmdb:" and TMDB's collection id */
@@ -293,8 +292,6 @@ struct Stack<Content: View>: View {
                             GenreView(name: name)
                         case .genius(let name):
                             GeniusBrowseView(moodName: name)
-                        case .christmas:
-                            ChristmasView()
                         case .franchise(let id, let name):
                             FranchiseView(id: id, name: name)
                         case .filmmaker(let id, let name, let photo):

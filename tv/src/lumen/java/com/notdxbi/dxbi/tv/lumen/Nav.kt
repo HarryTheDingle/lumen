@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import com.notdxbi.dxbi.tv.phone.FestiveGold
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateContentSize
@@ -105,9 +104,8 @@ sealed interface Page {
     data object Networks : Page
     /** Settings → Home → Rate Movies & Series */
     data object Rate : Page
-    /** A genre's own page (Discover's Genres row), and Christmas at Home */
+    /** A genre's own page (Discover's Genres row) */
     data class Genre(val name: String) : Page
-    data object Christmas : Page
     /** Genius Browse's page for a mood, and the AI search's results: both an endless "More like" chain */
     data class Genius(val mood: String) : Page
     data class Chain(val name: String, val titles: List<Title>) : Page
@@ -642,7 +640,6 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                 }
                 } }
                 Spacer(Modifier.height(8.dp))
-                val festivePage = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.page
                 // Live TV only once a TV provider is set up (Settings → Live TV → Add a TV provider); kept while it's open
                 // (a sports link from outside can land there)
                 val liveSources = com.notdxbi.dxbi.tv.live.LiveTvRuntime.currentStore()?.sources?.collectAsState()?.value.orEmpty()
@@ -679,14 +676,6 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
                         }
                     } }
-                    // Christmas (Settings → Christmas → Christmas page): Christmas at Home, just under Home, with a gold star
-                    if (t == Tab.Home && festivePage) ChristmasMenuItem {
-                        nav.pages.clear()
-                        nav.leaving = false
-                        nav.tab = Tab.Home
-                        nav.push(Page.Christmas)
-                        close()
-                    }
                     // In Live TV, its pages open out underneath it: one menu for all of Lumen
                     if (t == Tab.LiveTV && nav.tab == Tab.LiveTV) LiveSubItems(nav, chosen) {
                         nav.pages.clear()
@@ -699,26 +688,6 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
             }
         }
     }
-}
-
-/** The menu's Christmas row: Christmas at Home, its star in gold (white when the remote is on it, like the others' icons) */
-@Composable
-private fun ChristmasMenuItem(onClick: () -> Unit) {
-    var rowFocused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).onFocusChanged { rowFocused = it.isFocused || it.hasFocus },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
-        scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
-    ) { run {
-        val shift = androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 4f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
-        Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (rowFocused) androidx.tv.material3.LocalContentColor.current else FestiveGold)
-            Spacer(Modifier.width(12.dp))
-            Text("Christmas", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
-        }
-    } }
 }
 
 @Composable

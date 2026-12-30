@@ -178,7 +178,7 @@ fun SearchScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen: (
                     }
                     // (nothing typed: the genres, as Apple TV's Search page has them)
                     item(key = "genres") {
-                        GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() }, onChristmas = { page = BrowsePage.Christmas.encode() })
+                        GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() })
                     }
                 } else {
                     if (more.people.isNotEmpty() || more.studios.isNotEmpty()) item(key = "more") {

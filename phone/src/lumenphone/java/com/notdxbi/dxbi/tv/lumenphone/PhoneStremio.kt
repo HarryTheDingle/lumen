@@ -2,7 +2,6 @@ package com.notdxbi.dxbi.tv.lumenphone
 
 import android.content.Context
 import com.notdxbi.dxbi.tv.phone.Addon
-import com.notdxbi.dxbi.tv.phone.Christmas
 import com.notdxbi.dxbi.tv.phone.Discover
 import com.notdxbi.dxbi.tv.phone.SavedAccount
 import com.notdxbi.dxbi.tv.phone.Stremio
@@ -147,20 +146,6 @@ fun Stremio.discoverGenre(genre: String?) {
     path.optJSONArray("extra")?.let { old -> (0 until old.length()).mapNotNull { old.optJSONArray(it) }.filter { it.optString(0) != "genre" }.forEach { extra.put(it) } }
     if (genre != null) extra.put(JSONArray().put("genre").put(genre))
     discover(request.optString("base"), path.optString("type"), path.optString("id"), extra)
-}
-
-/** Christmas at Home (TMDB's Christmas keyword), as the iPhone has it */
-suspend fun Stremio.christmas(): Christmas? {
-    val o = PhoneExtras.christmas()
-    val rows = o.optJSONArray("rows") ?: JSONArray()
-    return Christmas(
-        daysToChristmas = o.optInt("daysToChristmas"),
-        inSeason = o.optBoolean("inSeason"),
-        rows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.map { r ->
-            val items = r.optJSONArray("items") ?: JSONArray()
-            ListRow(r.optString("name"), (0 until items.length()).mapNotNull { items.optJSONObject(it) }.map(Title::from))
-        }.filter { it.items.isNotEmpty() },
-    )
 }
 
 /** Someone's page from TMDB (the TV's Tmdb.person): who they are and what they're known for */

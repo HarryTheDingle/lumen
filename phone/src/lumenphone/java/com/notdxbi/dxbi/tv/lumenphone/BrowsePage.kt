@@ -53,13 +53,12 @@ import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 
 /**
- * The pages a tab opens over itself: a genre, Christmas at Home, every catalog, or a row's See All (iOS: the
+ * The pages a tab opens over itself: a genre, every catalog, or a row's See All (iOS: the
  * routes Discover and Search push). They're kept as a short text so a tab remembers which one is open when the
  * app switches tabs, and they sit over the tab rather than replace it, so its scroll place is kept.
  */
 sealed interface BrowsePage {
     data class Genre(val name: String) : BrowsePage
-    data object Christmas : BrowsePage
     data object Catalogs : BrowsePage
     data class All(val link: String, val name: String) : BrowsePage
     data class Franchise(val id: String, val name: String) : BrowsePage
@@ -68,7 +67,6 @@ sealed interface BrowsePage {
 
     fun encode(): String = when (this) {
         is Genre -> "genre|$name"
-        Christmas -> "christmas"
         Catalogs -> "catalogs"
         is All -> "all|$name|$link"
         is Franchise -> "franchise|$id|$name"
@@ -80,7 +78,6 @@ sealed interface BrowsePage {
             val p = s?.split("|", limit = 3) ?: return null
             return when (p[0]) {
                 "genre" -> Genre(p.getOrElse(1) { "" })
-                "christmas" -> Christmas
                 "catalogs" -> Catalogs
                 "all" -> All(link = p.getOrElse(2) { "" }, name = p.getOrElse(1) { "" })
                 "franchise" -> Franchise(id = p.getOrElse(1) { "" }, name = p.getOrElse(2) { "" })
@@ -118,7 +115,6 @@ fun BrowseHost(
                 val back = { onPage(null) }
                 when (val p = BrowsePage.decode(shown)) {
                     is BrowsePage.Genre -> GenrePage(p.name, layout, bottomSpace, back, onOpen)
-                    BrowsePage.Christmas -> ChristmasPage(stremio, layout, bottomSpace, back, onOpen)
                     BrowsePage.Catalogs -> BrowseCatalogsPage(stremio, layout, bottomSpace, back, onOpen)
                     is BrowsePage.All -> BrowseAllPage(stremio, p, layout, bottomSpace, back, onOpen)
                     is BrowsePage.Franchise -> FranchisePage(stremio, p.id, p.name, layout, bottomSpace, back, onOpen)

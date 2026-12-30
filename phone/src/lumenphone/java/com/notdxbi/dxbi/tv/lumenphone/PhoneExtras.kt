@@ -19,9 +19,9 @@ import java.util.TimeZone
 
 /**
  * What the iPhone's Extras.swift answers besides the engine, ported so the phone's screens get the same: the cast with
- * photos, related titles, the billboard's descriptions, an anime's seasons, the shows airing this week, Christmas at Home
+ * photos, related titles, the billboard's descriptions, an anime's seasons, the shows airing this week
  * and Discover's catalog browser. From TMDB (Lumen's key), Cinemeta, Kitsu and Wikipedia; each answer is kept a day.
- * The engine hands these calls here (Engine.extras); the screens never call this directly, except Discover and Christmas.
+ * The engine hands these calls here (Engine.extras); the screens never call this directly, except Discover.
  */
 object PhoneExtras {
     private const val CINEMETA = "https://v3-cinemeta.strem.io"
@@ -94,7 +94,6 @@ object PhoneExtras {
         "phone.describe" -> describe(args.optJSONArray(0) ?: JSONArray())
         "phone.animeSeasons" -> animeSeasons(args.optString(0))
         "phone.airing" -> airing(args.optJSONArray(0).objs())
-        "phone.christmas" -> christmas()
         else -> null
     }
 
@@ -331,41 +330,6 @@ object PhoneExtras {
                 .put("season", v.optInt("season")).put("episode", v.optInt("episode")).put("title", title).put("more", more)
                 .put("time", d).put("when", whenText).put("countdown", countdown).put("out", isOut)
         })
-    }
-
-    // ---- Christmas ----
-
-    /** Christmas at Home: films and specials from TMDB's Christmas keyword, as rows. daysToChristmas, inSeason */
-    suspend fun christmas(): JSONObject {
-        val now = Calendar.getInstance()
-        val month = now.get(Calendar.MONTH) + 1
-        val day = now.get(Calendar.DAY_OF_MONTH)
-        val y = if (month == 1 && day <= 6) now.get(Calendar.YEAR) - 1 else now.get(Calendar.YEAR)
-        var xmas = Calendar.getInstance().apply { clear(); set(y, Calendar.DECEMBER, 25) }.timeInMillis
-        if (xmas + DAY <= now.timeInMillis) xmas = Calendar.getInstance().apply { clear(); set(y + 1, Calendar.DECEMBER, 25) }.timeInMillis
-        val days = maxOf(0, Math.ceil((xmas - now.timeInMillis) / DAY.toDouble()).toInt())
-        val inSeason = (month == 11 && day >= 15) || month == 12 || (month == 1 && day <= 6)
-        var rows = JSONArray()
-        val (has, kept) = Kept.read("christmas1")
-        if (has && kept is JSONArray) rows = kept
-        else if (hasTmdb) {
-            // (TMDB's "christmas" keyword: the most loved, the family ones, and the newest)
-            val asks = listOf(
-                Triple("Christmas Classics", "movie", "/discover/movie?with_keywords=207317&sort_by=vote_count.desc&language=en-US"),
-                Triple("Family Christmas", "movie", "/discover/movie?with_keywords=207317&with_genres=10751&sort_by=popularity.desc&language=en-US"),
-                Triple("New for Christmas", "movie", "/discover/movie?with_keywords=207317&sort_by=primary_release_date.desc&vote_count.gte=20&language=en-US"),
-                Triple("Christmas Specials", "series", "/discover/tv?with_keywords=207317&sort_by=popularity.desc&language=en-US"),
-            )
-            for ((name, type, path) in asks) {
-                val r = tmdb(path) ?: continue
-                val works = r.optJSONArray("results").objs().filter { it.text("poster_path") != null }.take(20).map { work(if (type == "movie") "movie" else "tv", it) }
-                imdbIds(works)
-                val items = out(works)
-                if (items.length() > 0) rows.put(JSONObject().put("id", "christmas:${rows.length()}").put("name", name).put("items", items))
-            }
-            if (rows.length() > 0) Kept.write("christmas1", rows)
-        }
-        return JSONObject().put("daysToChristmas", days).put("inSeason", inSeason).put("rows", rows)
     }
 
     // ---- Discover (the catalog browser) ----

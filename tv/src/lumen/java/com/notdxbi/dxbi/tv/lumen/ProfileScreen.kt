@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import com.notdxbi.dxbi.tv.phone.santaHat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,9 +52,7 @@ private fun profileColour(hex: String?): Color = runCatching { Color(android.gra
 fun ProfileAvatar(name: String, colour: String?, size: Dp = 36.dp) {
     val c = profileColour(colour)
     Box(
-        Modifier.size(size).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c.copy(alpha = 0.62f))), CircleShape)
-            // (Christmas: a Santa hat, when that switch is on)
-            .santaHat(com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.hats),
+        Modifier.size(size).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c.copy(alpha = 0.62f))), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(name.trim().take(1).uppercase(), fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.SemiBold, color = Color.White)

@@ -107,8 +107,3 @@ fun SettingsSubtitlesPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, 
 @Composable
 fun SettingsPlayerPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) =
     SharedSettingsPage(stremio, layout, bottomSpace, onBack, LumenSettingDefs.PAGE_PLAYER)
-
-/** Christmas: the look's dates and its touches, each a switch of its own (the engine's list and ChristmasLook) */
-@Composable
-fun SettingsChristmasPage(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit) =
-    SharedSettingsPage(stremio, layout, bottomSpace, onBack, LumenSettingDefs.PAGE_CHRISTMAS)

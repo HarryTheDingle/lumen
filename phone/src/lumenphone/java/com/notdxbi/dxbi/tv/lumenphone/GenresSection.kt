@@ -72,7 +72,6 @@ data class Genre(
 }
 
 fun genrePicture(name: String): Int = when (name) {
-    "Christmas" -> R.drawable.genre_christmas
     "Action" -> R.drawable.genre_action
     "Anime" -> R.drawable.genre_anime
     "Comedy" -> R.drawable.genre_comedy
@@ -87,20 +86,16 @@ fun genrePicture(name: String): Int = when (name) {
 }
 
 /**
- * Discover's and Search's Genres section: Christmas first in the season (else last), then the rest. Anime only
+ * Discover's and Search's Genres section. Anime only
  * with its addon, which is what plays it. As many tiles across as fit, so the opened Fold gets more than a phone.
  */
 @Composable
-fun GenresSection(stremio: Stremio, layout: AppLayout, onGenre: (String) -> Unit, onChristmas: () -> Unit, modifier: Modifier = Modifier) {
+fun GenresSection(stremio: Stremio, layout: AppLayout, onGenre: (String) -> Unit, modifier: Modifier = Modifier) {
     val addons by stremio.installedAddons.collectAsState()
     // (the installed addons: asked for here, as nothing else has by now)
     LaunchedEffect(Unit) { stremio.loadAddons() }
     val hasKitsu = addons.any { it.id.contains("kitsu", ignoreCase = true) || it.transportUrl.contains("kitsu", ignoreCase = true) }
-    val tiles = buildList {
-        if (ChristmasSeason.inSeason) add("Christmas")
-        Genre.all.filter { !it.anime || hasKitsu }.forEach { add(it.name) }
-        if (!ChristmasSeason.inSeason) add("Christmas")
-    }
+    val tiles = Genre.all.filter { !it.anime || hasKitsu }.map { it.name }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BrowseHeader("Genres", layout.gutter)
         BoxWithConstraints(Modifier.padding(horizontal = layout.gutter)) {
@@ -110,7 +105,7 @@ fun GenresSection(stremio: Stremio, layout: AppLayout, onGenre: (String) -> Unit
                 tiles.chunked(across).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         line.forEach { name ->
-                            GenreTile(name, Modifier.weight(1f)) { if (name == "Christmas") onChristmas() else onGenre(name) }
+                            GenreTile(name, Modifier.weight(1f)) { onGenre(name) }
                         }
                         // (a short last line keeps its tiles the same size)
                         repeat(across - line.size) { Spacer(Modifier.weight(1f)) }
@@ -121,18 +116,16 @@ fun GenresSection(stremio: Stremio, layout: AppLayout, onGenre: (String) -> Unit
     }
 }
 
-/** A tall tile: the genre's picture with its name over a dark foot; Christmas has snow and a brighter rim */
+/** A tall tile: the genre's picture with its name over a dark foot */
 @Composable
 private fun GenreTile(name: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    val christmas = name == "Christmas"
     Box(
         modifier.aspectRatio(2f / 3f).clip(shape).background(Dx.Raised).clickable(onClick = onClick)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = if (christmas) 0.4f else 0.12f)), shape),
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape),
     ) {
         Image(painterResource(genrePicture(name)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
-        if (christmas) Snow(flakes = 16, modifier = Modifier.fillMaxSize())
         Text(
             name,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),

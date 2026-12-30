@@ -82,7 +82,7 @@ object Phone {
     /** The app's one engine (made here if the screens haven't made it yet) */
     fun engineFor(context: Context): Engine = engine ?: synchronized(this) {
         engine ?: Engine(context.applicationContext).also { e ->
-            // (cast, related titles, descriptions, anime seasons, airing and Christmas: as the iPhone's Extras.swift answers them)
+            // (cast, related titles, descriptions, anime seasons and airing: as the iPhone's Extras.swift answers them)
             PhoneExtras.init(context.applicationContext.cacheDir)
             com.notdxbi.dxbi.tv.lumen.Tmdb.init(context.applicationContext.cacheDir)
             e.extras = PhoneExtras::answer

@@ -360,7 +360,6 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
                     Page.Networks -> PageWindow(onBack = { nav.back() }) { NetworksScreen(stremio) }
                     Page.Rate -> RatePage(stremio, nav)
                     is Page.Genre -> GenrePage(nav, feed, page.name)
-                    Page.Christmas -> ChristmasPage(feed, nav)
                     is Page.Genius -> GeniusPage(nav, feed, stremio, page.mood)
                     is Page.Chain -> ChainPage(nav, stremio, page.name, page.titles)
                     is Page.Franchise -> FranchisePage(stremio, nav, page.id, page.name)

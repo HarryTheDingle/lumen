@@ -3,7 +3,6 @@ package com.notdxbi.dxbi.tv.lumen
 import android.text.Html
 import android.util.Base64
 import androidx.compose.ui.graphics.Color
-import com.notdxbi.dxbi.tv.phone.Christmas
 import com.notdxbi.dxbi.tv.phone.Dates
 import com.notdxbi.dxbi.tv.phone.ListRow
 import com.notdxbi.dxbi.tv.phone.Title
@@ -87,104 +86,8 @@ class DiscoverFeed(cacheDir: File) {
         private const val HOUR = 3_600_000L
         private const val DAY = 24 * HOUR
 
-        /** How long Christmas at Home is kept, in memory and on disk */
-        private const val CHRISTMAS_KEEP = 6 * HOUR
-
-        /** The finished Christmas page for this session (the feed may be made again; the page needn't be) */
-        @Volatile private var christmasMemory: Pair<Long, List<ListRow>>? = null
-
-        /** Whether a title is on Christmas at Home (once the page has been loaded): the gold marks */
-        fun isChristmasTitle(id: String): Boolean = christmasMemory?.second?.any { row -> row.items.any { it.id == id } } == true
-
-        /** A TMDB-made row: [filter] (given this year) narrows the Christmas-keyword films, [sort] orders them */
-        private class TmdbRow(val name: String, val sort: String, val filter: (Int) -> String)
-
-        private val CHRISTMAS_TMDB = listOf(
-            // (this year's and last year's; popularity keeps unwatched shorts out, the vote floor is low as they're new)
-            TmdbRow("New Christmas Movies", "popularity.desc") { y ->
-                "primary_release_date.gte=${y - 1}-01-01&primary_release_date.lte=$y-12-31&vote_count.gte=3"
-            },
-            // (the Hallmark kind: Christmas, romance, made for TV; 10749 Romance and 10770 TV Movie, both required)
-            TmdbRow("Hallmark-Style Christmas Romances", "popularity.desc") { _ -> "with_genres=10749,10770&vote_count.gte=5" },
-            TmdbRow("Family Christmas", "popularity.desc") { _ -> "with_genres=10751&vote_count.gte=150" },
-            TmdbRow("Christmas Comedies", "popularity.desc") { _ -> "with_genres=35&vote_count.gte=150" },
-            TmdbRow("More Christmas", "popularity.desc") { _ -> "vote_count.gte=150" },
-        )
-
         private data class CuratedList(val name: String, val type: String, val titles: List<Pair<String, Int?>>)
 
-        private val CHRISTMAS_LISTS = listOf(
-            CuratedList(
-                "Christmas Classics",
-                "movie",
-                listOf(
-                    "Elf" to 2003,
-                    "Home Alone" to 1990,
-                    "Home Alone 2: Lost in New York" to 1992,
-                    "Love Actually" to 2003,
-                    "Die Hard" to 1988,
-                    "National Lampoon's Christmas Vacation" to 1989,
-                    "Miracle on 34th Street" to 1994,
-                    "It's a Wonderful Life" to 1946,
-                    "White Christmas" to 1954,
-                    "A Christmas Story" to 1983,
-                    "Scrooged" to 1988,
-                    "The Santa Clause" to 1994,
-                ),
-            ),
-            CuratedList(
-                "Family & Animated",
-                "movie",
-                listOf(
-                    "The Polar Express" to 2004,
-                    "Klaus" to 2019,
-                    "How the Grinch Stole Christmas" to 2000,
-                    "The Grinch" to 2018,
-                    "Arthur Christmas" to 2011,
-                    "The Muppet Christmas Carol" to 1992,
-                    "The Nightmare Before Christmas" to 1993,
-                    "Fred Claus" to 2007,
-                    "Rise of the Guardians" to 2012,
-                    "Nativity!" to 2009,
-                    "A Charlie Brown Christmas" to 1965,
-                ),
-            ),
-            CuratedList(
-                "Romance & Comedy",
-                "movie",
-                listOf(
-                    "The Holiday" to 2006,
-                    "Last Christmas" to 2019,
-                    "Four Christmases" to 2008,
-                    "Bad Santa" to 2003,
-                    "Deck the Halls" to 2006,
-                    "The Family Stone" to 2005,
-                    "Christmas with the Kranks" to 2004,
-                    "Jingle All the Way" to 1996,
-                    "Love Hard" to 2021,
-                    "Single All the Way" to 2021,
-                    "Spirited" to 2022,
-                    "Violent Night" to 2022,
-                    "Red One" to 2024,
-                ),
-            ),
-            CuratedList(
-                "Series for Christmas",
-                "series",
-                listOf(
-                    "Friends" to null,
-                    "The Office" to 2005,
-                    "Modern Family" to null,
-                    "Doctor Who" to null,
-                    "Brooklyn Nine-Nine" to null,
-                    "Parks and Recreation" to null,
-                    "Gilmore Girls" to null,
-                    "The Simpsons" to null,
-                    "Community" to null,
-                    "How I Met Your Mother" to null,
-                ),
-            ),
-        )
     }
 
     private val folder = File(cacheDir, "discover").apply { mkdirs() }
@@ -455,28 +358,6 @@ class DiscoverFeed(cacheDir: File) {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Christmas at Home
-
-    /** Nov 15 through Dec 26 inclusive */
-    fun christmasInSeason(now: Calendar = Calendar.getInstance()): Boolean {
-        val m = now.get(Calendar.MONTH)
-        val d = now.get(Calendar.DAY_OF_MONTH)
-        return (m == Calendar.NOVEMBER && d >= 15) || (m == Calendar.DECEMBER && d <= 26)
-    }
-
-    private fun daysToChristmas(now: Calendar = Calendar.getInstance()): Int {
-        val today = Calendar.getInstance().apply {
-            timeInMillis = now.timeInMillis
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        val target = Calendar.getInstance().apply {
-            set(today.get(Calendar.YEAR), Calendar.DECEMBER, 25, 0, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis < today.timeInMillis) add(Calendar.YEAR, 1)
-        }
-        return maxOf(0, kotlin.math.ceil((target.timeInMillis - today.timeInMillis) / 86_400_000.0).toInt())
-    }
-
     private fun normTitle(s: String): String = s.lowercase(Locale.US).replace(NON_ALNUM, "")
 
     private fun cinemetaTitle(m: JSONObject, type: String): Title {
@@ -507,46 +388,6 @@ class DiscoverFeed(cacheDir: File) {
         cinemetaTitle(hit, type).takeIf { it.id.isNotEmpty() }
     }
 
-    /** TMDB's own "christmas" keyword id, looked up once a session (207317 is its long-standing id, the fallback) */
-    @Volatile private var christmasKeyword: Int? = null
-
-    private fun christmasKeywordId(key: String): Int {
-        christmasKeyword?.let { return it }
-        val id = fetch("https://api.themoviedb.org/3/search/keyword?query=christmas&page=1&api_key=$key")?.let {
-            runCatching {
-                JSONObject(it).optJSONArray("results").objects().firstOrNull { k -> k.optString("name").equals("christmas", ignoreCase = true) }?.optInt("id")
-            }.getOrNull()
-        } ?: 207317
-        christmasKeyword = id
-        return id
-    }
-
-    /**
-     * A TMDB discover of Christmas films ([extra] adds its filters, [sort] orders them), each turned into a Cinemeta-style
-     * title through its IMDb id (the engine knows titles by that). The ids are asked for at once, not one after another.
-     */
-    private suspend fun tmdbChristmas(extra: String, sort: String, limit: Int): List<Title> = coroutineScope {
-        val key = com.notdxbi.dxbi.tv.BuildConfig.TMDB_KEY.trim()
-        if (key.isEmpty()) return@coroutineScope emptyList()
-        val kwId = christmasKeywordId(key)
-        val discBody = fetch("https://api.themoviedb.org/3/discover/movie?with_keywords=$kwId&sort_by=$sort&include_adult=false&language=en-US&page=1&api_key=$key&$extra")
-            ?: return@coroutineScope emptyList()
-        val picks = runCatching { JSONObject(discBody).optJSONArray("results").objects() }.getOrDefault(emptyList()).take(limit)
-        picks.map { m ->
-            async(Dispatchers.IO) {
-                val tt = imdbOf(key, m.optInt("id")) ?: return@async null
-                Title(
-                    id = tt,
-                    type = "movie",
-                    name = m.optString("title").ifEmpty { m.optString("name") },
-                    poster = "https://images.metahub.space/poster/medium/$tt/img",
-                    background = "https://images.metahub.space/background/medium/$tt/img",
-                    description = m.optString("overview").takeIf { it.isNotEmpty() },
-                    year = m.optString("release_date").take(4).takeIf { it.isNotEmpty() },
-                )
-            }
-        }.awaitAll().filterNotNull().distinctBy { it.id }
-    }
 
     /** A TMDB film's IMDb id (kept a week on disk: the same few dozen films come up in every row, and every visit) */
     private fun imdbOf(key: String, tmdbId: Int): String? {
@@ -570,64 +411,6 @@ class DiscoverFeed(cacheDir: File) {
     private fun parseRows(saved: String): List<ListRow> = runCatching {
         JSONArray(saved).objects().map { r -> ListRow(r.optString("name"), r.optJSONArray("items").objects().map(Title::from)) }.filter { it.items.isNotEmpty() }
     }.getOrDefault(emptyList())
-
-    /**
-     * Christmas at Home, each row handed over as soon as it's in ([onUpdate] gets every row so far, in page order, with the
-     * empty ones left out), all the rows asked for at once. The finished page is kept for the session and for six hours on
-     * disk, so the next visit is instant. Returns false when nothing at all came back.
-     */
-    suspend fun christmasRows(onUpdate: (Christmas) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        val now = Calendar.getInstance()
-        val inSeason = christmasInSeason(now)
-        val days = daysToChristmas(now)
-        fun page(rows: List<ListRow>) = Christmas(daysToChristmas = days, inSeason = inSeason, rows = rows)
-
-        christmasMemory?.let { (at, rows) ->
-            if (System.currentTimeMillis() - at < CHRISTMAS_KEEP) { onUpdate(page(rows)); return@withContext true }
-        }
-        load("christmas-rows-v2", CHRISTMAS_KEEP)?.let(::parseRows)?.takeIf { it.isNotEmpty() }?.let { rows ->
-            christmasMemory = System.currentTimeMillis() to rows
-            onUpdate(page(rows))
-            return@withContext true
-        }
-
-        val year = now.get(Calendar.YEAR)
-        // (the page's order: this and last year's films first, then the romances, then the curated lists and the rest)
-        val slots = arrayOfNulls<ListRow>(CHRISTMAS_LISTS.size + CHRISTMAS_TMDB.size)
-        val lock = Any()
-        fun publish() {
-            // (a title shows once, in the first row that has it; a row it empties is dropped)
-            val seen = mutableSetOf<String>()
-            val rows = synchronized(lock) { slots.filterNotNull() }.mapNotNull { r ->
-                val items = r.items.filter { seen.add(it.id) }
-                if (items.isEmpty()) null else ListRow(r.name, items)
-            }
-            if (rows.isNotEmpty()) onUpdate(page(rows))
-        }
-        coroutineScope {
-            CHRISTMAS_TMDB.forEachIndexed { i, spec ->
-                launch {
-                    val items = runCatching { tmdbChristmas(spec.filter(year), spec.sort, 20) }.getOrDefault(emptyList())
-                    synchronized(lock) { slots[i] = ListRow(spec.name, items) }
-                    publish()
-                }
-            }
-            CHRISTMAS_LISTS.forEachIndexed { i, list ->
-                launch {
-                    val items = list.titles.map { (name, y) -> async { findCinemeta(list.type, name, y) } }.awaitAll().filterNotNull()
-                    synchronized(lock) { slots[CHRISTMAS_TMDB.size + i] = ListRow(list.name, items) }
-                    publish()
-                }
-            }
-        }
-        val rows = synchronized(lock) { slots.filterNotNull() }
-        val seen = mutableSetOf<String>()
-        val final = rows.mapNotNull { r -> r.items.filter { seen.add(it.id) }.takeIf { it.isNotEmpty() }?.let { ListRow(r.name, it) } }
-        if (final.isEmpty()) return@withContext false
-        christmasMemory = System.currentTimeMillis() to final
-        save("christmas-rows-v2", serializeRows(final))
-        true
-    }
 
     // ---------------------------------------------------------------------------------------------
     // The internet, and what's kept on the TV (the cache folder: Android may clear it, and it's fetched again)

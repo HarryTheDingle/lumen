@@ -67,7 +67,7 @@ private tailrec fun Context.profileActivity(): Activity? = when (this) {
 }
 
 /** The pages Profile opens over itself (its own back stack of one: system Back closes the page, then Profile closes) */
-private enum class ProfilePageKey { Profiles, Accounts, Addons, Stats, Rate, Customise, Playback, Subtitles, Player, Christmas, Downloads, Networks }
+private enum class ProfilePageKey { Profiles, Accounts, Addons, Stats, Rate, Customise, Playback, Subtitles, Player, Downloads, Networks }
 
 /**
  * Profile (iOS AccountView), a page the picture on Home opens: who's watching and the account behind them, then
@@ -100,7 +100,6 @@ fun ProfileScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
             ProfilePageKey.Playback -> SettingsPlaybackPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Subtitles -> SettingsSubtitlesPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Player -> SettingsPlayerPage(stremio, layout, bottomSpace, close)
-            ProfilePageKey.Christmas -> SettingsChristmasPage(stremio, layout, bottomSpace, close)
             ProfilePageKey.Downloads -> DownloadsPage(layout, bottomSpace, close)
             ProfilePageKey.Networks -> NetworksPage(stremio, layout, bottomSpace, close)
         }
@@ -157,7 +156,6 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                 link("Playback", icon = Icons.Filled.PlayCircle) { open(ProfilePageKey.Playback) }
                 link("Audio & Subtitles", icon = Icons.Filled.Subtitles) { open(ProfilePageKey.Subtitles) }
                 link("Player & Episodes", icon = Icons.Filled.Tune) { open(ProfilePageKey.Player) }
-                link("Christmas", icon = Icons.Filled.AcUnit) { open(ProfilePageKey.Christmas) }
                 link("Networks", icon = Icons.Filled.Wifi) { open(ProfilePageKey.Networks) }
             }
         }

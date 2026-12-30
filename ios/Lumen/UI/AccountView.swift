@@ -137,7 +137,6 @@ struct AccountView: View {
                     NavigationLink { PlaybackSettingsView() } label: { Label("Playback", systemImage: "play.rectangle.fill") }
                     NavigationLink { SubtitlesSettingsView() } label: { Label("Audio & Subtitles", systemImage: "captions.bubble.fill") }
                     NavigationLink { SharedSettingsView(page: "Player & Episodes") { EmptyView() } after: { EmptyView() } } label: { Label("Player & Episodes", systemImage: "slider.horizontal.3") }
-                    NavigationLink { SharedSettingsView(page: "Christmas") { EmptyView() } after: { EmptyView() } } label: { Label("Christmas", systemImage: "snowflake") }
                     NavigationLink { NetworksView() } label: { Label("Networks", systemImage: "wifi") }
                 }
                 Section {

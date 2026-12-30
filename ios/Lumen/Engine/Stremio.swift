@@ -1286,12 +1286,6 @@ final class Stremio {
         await ask("dx", ["method": "phone.person", "args": [id ?? "", name]], timeout: 40) as? JSON
     }
 
-    /** Christmas at Home: the plugin's curated rows (and More Christmas with a TMDB key). The first time takes a few seconds */
-    func christmas() async -> (rows: [ListRow], days: Int)? {
-        guard let o = await ask("dx", ["method": "phone.christmas", "args": []], timeout: 60) as? JSON else { return nil }
-        return (o.objects("rows").map(ListRow.init), o.int("daysToChristmas"))
-    }
-
     /** The other seasons of an anime (the Kitsu addon keeps each season as a show of its own), in order; [] for one season */
     func animeSeasons(_ id: String) async -> [AnimeSeason] {
         let list = await ask("dx", ["method": "phone.animeSeasons", "args": [id]], timeout: 40) as? [Any]

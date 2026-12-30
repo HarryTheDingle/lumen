@@ -384,10 +384,6 @@ fun TitlePage(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = covered * 0.9f }.background(Dx.Background))
         }
 
-        // Christmas: snow over the art (under the words), but not over a trailer
-        val festive by com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState()
-        if (festive.snow && !trailerPlaying) com.notdxbi.dxbi.tv.phone.Snowfall(Modifier.fillMaxWidth().height(artHeight))
-
         val bottomPad = bottomSpace + 40.dp
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = bottomPad)) {
             item(key = "header") {
@@ -655,13 +651,6 @@ private fun Info(title: Title, ref: Title, d: Details?, choices: StreamChoices?,
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val facts = listOfNotNull(title.year, runtimeText(title.runtime)).joinToString(" · ")
             if (facts.isNotEmpty()) Text(facts, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
-            // Christmas: a gold mark on a Christmas film
-            if (com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks && (lumos.engine.ChristmasLook.looksFestive(title.name) || title.genres.any { it.equals("Christmas", true) })) {
-                Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.AcUnit, contentDescription = null, tint = com.notdxbi.dxbi.tv.phone.FestiveGold, modifier = Modifier.size(15.dp))
-                    Text("Christmas", color = com.notdxbi.dxbi.tv.phone.FestiveGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-            }
             formats.forEach { f ->
                 Text(
                     f, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Bold,

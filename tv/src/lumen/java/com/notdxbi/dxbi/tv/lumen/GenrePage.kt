@@ -50,7 +50,6 @@ val GENRES = listOf(
     Genre("Action", "Action", Color(0xFFD9481F)),
     Genre("Anime", "Animation", Color(0xFFD6336C)),
     Genre("Animation", "Animation", Color(0xFFF08C00)),
-    Genre("Christmas", "", Color(0xFFB3202A)),
     Genre("Comedy", "Comedy", Color(0xFFE8A317)),
     Genre("Crime", "Crime", Color(0xFF5C6B7A)),
     Genre("Documentary", "Documentary", Color(0xFF2F9E6B)),
@@ -61,17 +60,8 @@ val GENRES = listOf(
     Genre("Thriller & Horror", "Thriller", Color(0xFF7A2A3A), also = "Horror"),
 )
 
-/** Mid-November to early January: Christmas leads the Genres row */
-fun inChristmasSeason(): Boolean {
-    val c = java.util.Calendar.getInstance()
-    val m = c.get(java.util.Calendar.MONTH)
-    val d = c.get(java.util.Calendar.DAY_OF_MONTH)
-    return (m == java.util.Calendar.NOVEMBER && d >= 15) || m == java.util.Calendar.DECEMBER || (m == java.util.Calendar.JANUARY && d <= 6)
-}
-
 /** The picture of a genre's tile (graphics/genres: a photo in the genre's colour), by the genre's name */
 fun genreDrawable(name: String): Int = when (name) {
-    "Christmas" -> R.drawable.genre_christmas
     "Action" -> R.drawable.genre_action
     "Anime" -> R.drawable.genre_anime
     "Comedy" -> R.drawable.genre_comedy

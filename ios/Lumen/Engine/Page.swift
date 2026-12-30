@@ -523,7 +523,6 @@ final class Page: NSObject {
             let cw = parse(core.phone.continueWatching())?.objects("items") ?? []
             return await Extras.airing(myListTitles() + cw)
         case "phone.calendar": return [Any]()
-        case "phone.christmas": return await Extras.christmas()
         // (Top Picks and Because you watched come from the sync server now: phone.picks)
         case "phone.forYou": return ["items": [Any]()] as JSON
         // (Watch stats aren't kept by Lumen 3: the screen says they're off)

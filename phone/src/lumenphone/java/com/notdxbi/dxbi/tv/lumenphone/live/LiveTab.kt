@@ -422,7 +422,6 @@ private fun GuideLine(store: LiveTvStore, row: GuideChannelRow, whenMs: Long, no
     val next = p?.let { cur -> progs.firstOrNull { it.startMs >= cur.endMs } }
     val onNow = p?.isOn(nowMs) == true
     val wide = !layout.compact
-    val festiveMarks = com.notdxbi.dxbi.tv.phone.Festive.touches.collectAsState().value.marks
     Row(
         Modifier.fillMaxWidth()
             .combinedClickable(
@@ -435,8 +434,6 @@ private fun GuideLine(store: LiveTvStore, row: GuideChannelRow, whenMs: Long, no
         ChannelLogo(row.logoUrl, row.guideChannel.name)
         Column(Modifier.then(if (wide) Modifier.width(320.dp) else Modifier.weight(1f)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                // Christmas: a gold mark on a Christmas programme
-                if (festiveMarks && lumos.engine.ChristmasLook.looksFestive(p?.title)) Icon(Icons.Filled.AcUnit, null, tint = com.notdxbi.dxbi.tv.phone.FestiveGold, modifier = Modifier.size(14.dp))
                 Text(p?.title ?: "No information", color = if (p == null) Dx.Muted else Dx.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (p != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

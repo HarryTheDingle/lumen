@@ -93,9 +93,8 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
         if (picks.isEmpty()) stremio.refreshExtras()
     }
 
-    // whether it's Christmas season, and the installed addons: Anime has a tile only with the Kitsu addon,
+    // the installed addons: Anime has a tile only with the Kitsu addon,
     // as without it Stremio can't play an anime title
-    val inSeason = remember { feed.christmasInSeason() }
     val addons by stremio.installedAddons.collectAsState()
     LaunchedEffect(Unit) { stremio.loadAddons() }
     val hasKitsu = addons.any { it.id.contains("kitsu", ignoreCase = true) || it.transportUrl.contains("kitsu", ignoreCase = true) }
@@ -241,38 +240,37 @@ fun DiscoverScreen(stremio: Stremio, nav: Nav, feed: DiscoverFeed) {
                         }
                     }
                     // the Genres row, after the digital rows (For You only)
-                    if (forYou && i == minOf(1, rows.lastIndex)) genresItem(nav, inSeason, hasKitsu, Modifier.trackSection("genres"))
+                    if (forYou && i == minOf(1, rows.lastIndex)) genresItem(nav, hasKitsu, Modifier.trackSection("genres"))
                     // (then the Franchises row, after the popular ones, as on the iPad)
                     if (forYou && i == minOf(3, rows.lastIndex)) franchisesItem(stremio, nav, Modifier.trackSection("franchises"))
                 }
-                if (forYou && rows.isEmpty()) { genresItem(nav, inSeason, hasKitsu, Modifier.trackSection("genres")); franchisesItem(stremio, nav, Modifier.trackSection("franchises")) }
+                if (forYou && rows.isEmpty()) { genresItem(nav, hasKitsu, Modifier.trackSection("genres")); franchisesItem(stremio, nav, Modifier.trackSection("franchises")) }
         }
     }
 }
 
-/** The Genres row: Christmas first while it's the season, else with the others */
-internal fun LazyListScope.genresItem(nav: Nav, inSeason: Boolean, hasKitsu: Boolean, modifier: Modifier = Modifier) {
+/** The Genres row */
+internal fun LazyListScope.genresItem(nav: Nav, hasKitsu: Boolean, modifier: Modifier = Modifier) {
     item(key = "genres") {
-        val all = GENRES.filter { it.name != "Anime" || hasKitsu }
-        val list = if (inSeason) all.sortedBy { it.name != "Christmas" } else all
+        val list = GENRES.filter { it.name != "Anime" || hasKitsu }
         Shelf("Genres", modifier) {
             items(list, key = { it.name }) { g ->
-                GenreTile(g) { nav.push(if (g.name == "Christmas") Page.Christmas else Page.Genre(g.name)) }
+                GenreTile(g) { nav.push(Page.Genre(g.name)) }
             }
         }
     }
 }
 
 /** Search's genres, with nothing typed: portrait tiles in rows down the page */
-internal fun LazyListScope.genresGrid(nav: Nav, inSeason: Boolean, perRow: Int) {
-    val list = GENRES.filter { it.name != "Anime" }.let { all -> if (inSeason) all.sortedBy { it.name != "Christmas" } else all }
+internal fun LazyListScope.genresGrid(nav: Nav, perRow: Int) {
+    val list = GENRES.filter { it.name != "Anime" }
     list.chunked(perRow).forEachIndexed { i, line ->
         item(key = "genres-$i") {
             Row(
                 Modifier.fillMaxWidth().centredWhenFocused().padding(horizontal = Dx.Gutter, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                line.forEach { g -> GenreTile(g, portrait = true) { nav.push(if (g.name == "Christmas") Page.Christmas else Page.Genre(g.name)) } }
+                line.forEach { g -> GenreTile(g, portrait = true) { nav.push(Page.Genre(g.name)) } }
             }
         }
     }

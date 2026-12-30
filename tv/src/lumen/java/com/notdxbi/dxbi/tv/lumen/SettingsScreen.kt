@@ -79,12 +79,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Settings' sections, down the left (as tvOS Settings lists them): what's in each shows on the right as the remote moves */
-// (the first four are the pages every app shares Lumen's settings out to: the engine's LumenSettingDefs)
+// (the first three are the pages every app shares Lumen's settings out to: the engine's LumenSettingDefs)
 private enum class Section(val title: String, val icon: ImageVector, val page: String? = null) {
     Playback("Playback", Icons.Rounded.PlayCircle, lumos.engine.LumenSettingDefs.PAGE_PLAYBACK),
     Subtitles("Audio & Subtitles", Icons.Rounded.Subtitles, lumos.engine.LumenSettingDefs.PAGE_SUBTITLES),
     Player("Player & Episodes", Icons.Rounded.Tv, lumos.engine.LumenSettingDefs.PAGE_PLAYER),
-    Christmas("Christmas", Icons.Rounded.AcUnit, lumos.engine.LumenSettingDefs.PAGE_CHRISTMAS),
     Home("Home", Icons.Rounded.Home),
     Account("Profiles & Account", Icons.Rounded.Person),
     Addons("Addons", Icons.Rounded.Extension),
@@ -162,7 +161,7 @@ fun SettingsScreen(stremio: Stremio, nav: Nav) {
     BackHandler(enabled = choosing == null && inRight) { runCatching { sectionFocus.getValue(section).requestFocus() } }
 
     val items: List<Item> = when (section) {
-        Section.Playback, Section.Subtitles, Section.Player, Section.Christmas -> if (settings.isEmpty()) emptyList() else buildList {
+        Section.Playback, Section.Subtitles, Section.Player -> if (settings.isEmpty()) emptyList() else buildList {
             settings.filter { it.page == section.page }.forEach { add(Item.Value(it)) }
             if (section == Section.Playback) add(Item.Link("networks", "Networks", "The speed Lumen has learnt on each Wi-Fi or cable connection, and a quality cap for each.") { nav.push(Page.Networks) })
             if (section == Section.Subtitles) add(Item.Toggle(

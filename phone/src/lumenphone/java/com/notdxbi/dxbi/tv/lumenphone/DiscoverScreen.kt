@@ -61,7 +61,7 @@ private val ForYouDeep = Color(0.02f, 0.1f, 0.12f)
 /**
  * Discover, by streaming service (iOS: DiscoverView): For You (what's new on digital, from the library first,
  * then popular and genre rows), or one service's own page in its colours (new, popular series and films, its
- * genres). Genres and Christmas at Home sit among the rows; the full catalog browser is at the bottom. Pages
+ * genres). Genres sit among the rows; the full catalog browser is at the bottom. Pages
  * open over the tab (BrowseHost), so coming back finds the tab where it was left.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,16 +121,11 @@ fun DiscoverScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onOpen:
                             BrowseEmpty("Nothing to show", "Couldn't reach the catalogs. Pull down to try again.")
                         }
                     }
-                    // (in the season, For You opens with a festive card)
-                    // (Profile → Christmas → Christmas page: the phones' way in to it, as the TV's menu has)
-                    if (selected.isEmpty() && com.notdxbi.dxbi.tv.phone.Festive.touches.value.page && loadedFor != null) item(key = "festive") {
-                        FestiveCard(layout) { page = BrowsePage.Christmas.encode() }
-                    }
                     rows.forEachIndexed { i, row ->
                         item(key = "row:${row.id}") { BrowseShelf(row.title, row.items.filter { it.type in WATCHABLE }, layout, dates = row.dates, onOpen = onOpen) }
                         // (Genres after the first couple of rows: tiles, as Apple TV's Search has)
                         if (selected.isEmpty() && i == minOf(1, rows.size - 1)) item(key = "genres") {
-                            GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() }, onChristmas = { page = BrowsePage.Christmas.encode() })
+                            GenresSection(stremio, layout, onGenre = { page = BrowsePage.Genre(it).encode() })
                         }
                         // (then Franchises, after the popular ones, as on iOS)
                         if (selected.isEmpty() && i == minOf(3, rows.size - 1)) item(key = "franchises") {
