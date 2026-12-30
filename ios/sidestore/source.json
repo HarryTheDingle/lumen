@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.14.1",
+          "buildVersion": "253",
+          "date": "2026-12-30T23:12:02Z",
+          "localizedDescription": "Dolby Vision streams that showed green and purple should now play in the right colours. The subtitle list keeps up with your choice.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.1/Lumen.ipa",
+          "size": 28865151,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.14.0",
           "buildVersion": "251",
           "date": "2026-12-30T14:51:03Z",
@@ -168,11 +177,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.14.0",
-      "versionDate": "2026-12-30T14:51:03Z",
-      "versionDescription": "New: choose which episodes to download from the show's page. Christmas mode removed.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.0/Lumen.ipa",
-      "size": 26454132
+      "version": "3.14.1",
+      "versionDate": "2026-12-30T23:12:02Z",
+      "versionDescription": "Dolby Vision streams that showed green and purple should now play in the right colours. The subtitle list keeps up with your choice.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.14.1/Lumen.ipa",
+      "size": 28865151
     }
   ],
   "news": []
