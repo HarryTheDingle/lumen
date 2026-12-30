@@ -116,6 +116,7 @@ final class Playback: Identifiable {
     @ObservationIgnored private var closing = false
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
     @ObservationIgnored private var tracksTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingTracks: [MPV.Track] = []
     @ObservationIgnored private var stalledSince: Date?
     @ObservationIgnored private var subtitlesDecided = false
     /** The seek bar's picture of where it's going (a second mpv, opened when scrubbing starts) */
@@ -316,7 +317,7 @@ final class Playback: Identifiable {
         if paused != mpv.paused { paused = mpv.paused; nowPlaying() }
         if buffering != mpv.buffering { buffering = mpv.buffering }
         if speed != mpv.speed { speed = mpv.speed; nowPlaying() }
-        if tracks != mpv.tracks { settleTracks() }
+        if tracks != mpv.tracks, pendingTracks != mpv.tracks { settleTracks() }
         // Text subtitles (SRT, WebVTT: forced ones, the addons') Lumen draws over the picture. Styled ones
         // (ASS) and pictures (Blu-ray, DVD) need mpv, which then repaints every frame to draw them
         let shown = mpv.tracks.first { $0.type == "sub" && $0.selected }
@@ -328,7 +329,6 @@ final class Playback: Identifiable {
         }
         let line = shown != nil && !mpvDraws ? mpv.subtitleText : ""
         if line != subtitleLine { subtitleLine = line }
-        if mpv.pipShowing != pip.active { mpv.pipShowing = pip.active }
         pip.refresh()
         autoSkipIfDue()
         if mpv.started, !mpv.buffering, playingSince == nil { playingSince = Date() }
@@ -629,6 +629,8 @@ final class Playback: Identifiable {
      */
     private func settleTracks() {
         guard !tracks.isEmpty else { tracks = mpv.tracks; return }
+        // (only a list not already waited for: every tick of the clock asked again, and it never settled)
+        pendingTracks = mpv.tracks
         tracksTask?.cancel()
         tracksTask = Task {
             try? await Task.sleep(for: .seconds(1.5))

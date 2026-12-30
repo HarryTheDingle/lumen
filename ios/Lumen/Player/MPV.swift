@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
-import MPVKit
+import Libmpv
 import UIKit
 
 /**
@@ -48,8 +48,6 @@ final class MPV {
     private(set) var lastSeek = Date.distantPast
 
     let layer = AVSampleBufferDisplayLayer()
-    /** The layer's clock: the frames mpv sends are stamped from it, and picture in picture reads it */
-    private var timebase: CMTimebase?
     private var handle: OpaquePointer?
     private let queue = DispatchQueue(label: "dxbi.mpv", qos: .userInitiated)
 
@@ -61,22 +59,10 @@ final class MPV {
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = UIColor.black.cgColor
         if preview {
-            // mpv's output reads the layer's clock to stamp each frame (with none it crashed): the
-            // preview's just runs, so a frame shows as soon as it's decoded
-            if CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebase) == noErr, let timebase {
-                CMTimebaseSetTime(timebase, time: .zero)
-                CMTimebaseSetRate(timebase, rate: 1)
-                layer.controlTimebase = timebase
-            }
             setUpPreview()
             return
         }
         layer.preventsDisplaySleepDuringVideoPlayback = true
-        if CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebase) == noErr, let timebase {
-            CMTimebaseSetTime(timebase, time: .zero)
-            CMTimebaseSetRate(timebase, rate: 0)
-            layer.controlTimebase = timebase
-        }
         guard let mpv = mpv_create() else { return }
         handle = mpv
         option("wid", layer)
@@ -120,7 +106,7 @@ final class MPV {
         mpv_request_log_messages(mpv, "no")
         mpv_initialize(mpv)
         for (name, format) in [("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
-                               ("paused-for-cache", MPV_FORMAT_FLAG), ("speed", MPV_FORMAT_DOUBLE), ("track-list", MPV_FORMAT_NONE),
+                               ("paused-for-cache", MPV_FORMAT_FLAG), ("speed", MPV_FORMAT_DOUBLE), ("track-list", MPV_FORMAT_NONE), ("sid", MPV_FORMAT_NONE), ("aid", MPV_FORMAT_NONE),
                                ("seeking", MPV_FORMAT_FLAG), ("core-idle", MPV_FORMAT_FLAG), ("sub-text", MPV_FORMAT_STRING),
                                ("demuxer-cache-time", MPV_FORMAT_DOUBLE)] {
             mpv_observe_property(mpv, 0, name, format)
@@ -281,24 +267,6 @@ final class MPV {
     func subtitleScale(_ scale: Double) { property("sub-scale", String(format: "%.2f", scale)) }
     func subtitleDelay(_ seconds: Double) { property("sub-delay", String(format: "%.2f", seconds)) }
 
-    /** Picture in picture is showing: its progress bar reads the layer's clock */
-    var pipShowing = false
-
-    /**
-     * The layer's clock. mpv's AVFoundation output stamps each frame from it and does all the timing
-     * itself, so it only runs or stops with pause (not stalls, not the speed). Moving it, to follow the
-     * position, threw out the frames already stamped: a frame glitched a second into playing, and older
-     * ones flashed up. Only picture in picture, whose progress bar reads it, has it follow the position.
-     */
-    private func clock() {
-        guard let timebase else { return }
-        let rate: Float64 = paused ? 0 : 1
-        if CMTimebaseGetRate(timebase) != rate { CMTimebaseSetRate(timebase, rate: rate) }
-        if pipShowing, abs(CMTimebaseGetTime(timebase).seconds - position) > 1 {
-            CMTimebaseSetTime(timebase, time: CMTime(seconds: position, preferredTimescale: 1000))
-        }
-    }
-
     // MARK: - Hearing back
 
     private func readTracks() -> [Track] {
@@ -330,7 +298,8 @@ final class MPV {
                     let name = String(cString: property.name)
                     let double = property.format == MPV_FORMAT_DOUBLE ? property.data?.assumingMemoryBound(to: Double.self).pointee : nil
                     let flag = property.format == MPV_FORMAT_FLAG ? (property.data?.assumingMemoryBound(to: Int32.self).pointee ?? 0) != 0 : nil
-                    let tracks = name == "track-list" ? self.readTracks() : nil
+                    // (also when the choice changes: the list's own notice can come mid-switch, with nothing selected)
+                    let tracks = ["track-list", "sid", "aid"].contains(name) ? self.readTracks() : nil
                     let text = property.format == MPV_FORMAT_STRING
                         ? property.data?.assumingMemoryBound(to: UnsafePointer<CChar>?.self).pointee.map { String(cString: $0) } : nil
                     DispatchQueue.main.async {
@@ -345,10 +314,9 @@ final class MPV {
                         case "speed": if let double { self.speed = double }
                         case "demuxer-cache-time": if let double { self.cachedUntil = double }
                         case "sub-text": self.subtitleText = text ?? ""
-                        case "track-list": if let tracks { self.tracks = tracks }
+                        case "track-list", "sid", "aid": if let tracks { self.tracks = tracks }
                         default: break
                         }
-                        self.clock()
                         self.onChange?()
                     }
                 case MPV_EVENT_PLAYBACK_RESTART:
