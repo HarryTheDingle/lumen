@@ -556,8 +556,11 @@ fun SportsHomeView(
             else -> null
         }
     }
-    val racingWords = Regex(when (series) { Series.F1 -> "formula|f1|grand prix|qualifying|motorsport"; Series.INDY -> "indycar|indy 500|indy car"; Series.NASCAR -> "nascar"; Series.MOTOGP -> "motogp|moto gp"; Series.MORE -> "formula e\\b|e-prix|superbike|\\bwrc\\b|\\brally\\b" }, RegexOption.IGNORE_CASE)
-    val racingTv = tvRanked.filter { (row, p) -> racingWords.containsMatchIn(p.title + " " + row.guideChannel.name) }
+    val racingWords = Regex(when (series) { Series.F1 -> "formula (1|one)|\\bf1\\b|(?<!motogp.{0,40})grand prix|qualifying|motorsport"; Series.INDY -> "indycar|indy 500|indy car"; Series.NASCAR -> "nascar"; Series.MOTOGP -> "motogp|moto gp"; Series.MORE -> "formula e\\b|e-prix|superbike|\\bwrc\\b|\\brally\\b" }, RegexOption.IGNORE_CASE)
+    // (by the programme's own name: a racing channel lends itself to other sport, the darts at Christmas, so there its name
+    // counts only beside a word for a session)
+    val session = Regex("\\b(gp|race|sprint|practice|warm.?up|pit|paddock|grid)\\b", RegexOption.IGNORE_CASE)
+    val racingTv = tvRanked.filter { (row, p) -> racingWords.containsMatchIn(p.title) || racingWords.containsMatchIn(row.guideChannel.name) && session.containsMatchIn(p.title) }
     val favLive = footballSchedules.flatMap { it.live }.firstOrNull()
     val favNext = footballSchedules.flatMap { it.upcoming }.filter { it.startMs > nowMs - 3 * 3_600_000L }.minByOrNull { it.startMs }
     val bill: BillboardData? = when (tile) {
