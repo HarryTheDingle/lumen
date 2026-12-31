@@ -38,6 +38,30 @@ class SyncTest {
         assertTrue(l.continueWatching().none { it.id == "tt21906238" })
     }
 
+    /** One episode put back to unwatched: its own mark and place only, whatever kind of id its show has */
+    @Test fun unwatchingOneEpisodeLeavesTheRest() {
+        val l = Lumos("http://localhost")
+        l.setWatchedAll(listOf("tt1:1:1", "tt1:1:2", "kitsu:7:1", "kitsu:7:2"), true, 10)
+        l.saveProgress("kitsu:7", "series", "kitsu:7:3", "Anime", null, 300.0, 1400.0, 20)
+        l.phone.markUnwatched("tt1:1:2", 30)
+        assertEquals(setOf("tt1:1:1", "kitsu:7:1", "kitsu:7:2"), l.watchedIds())
+        // (part-way through: back to the start)
+        l.phone.markUnwatched("kitsu:7:3", 40)
+        assertTrue(l.continueWatching().isEmpty())
+        assertEquals(setOf("tt1:1:1", "kitsu:7:1", "kitsu:7:2"), l.watchedIds())
+        // (the whole show: all its episodes)
+        l.setWatched("kitsu:7", false, 50)
+        assertEquals(setOf("tt1:1:1"), l.watchedIds())
+    }
+
+    @Test fun manageAccountsNamesPeopleByEmail() {
+        val day = 86_400_000L
+        val a = ManagedAccount("a", "sam@example.com", "Sam", "ok", 10 * day, owner = false, shared = false, login = true)
+        assertEquals("sam@example.com", a.title)
+        assertEquals("Sam · Used 3 days ago", a.note(13 * day))
+        assertEquals("Email not known yet", a.copy(email = null, name = "").title)
+    }
+
     @Test fun syncedAddonsRoundTripAndRestore() {
         val l = Lumos("http://localhost")
         assertEquals(emptyList(), l.syncedAddons())

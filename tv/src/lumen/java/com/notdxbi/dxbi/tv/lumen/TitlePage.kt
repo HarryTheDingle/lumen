@@ -664,8 +664,9 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
                                             stremio.open(ref.type, ref.id, v.id)
                                             streamsOpen = true
                                         })
-                                        if (v.watched) add(Action("Mark as unwatched", Icons.Filled.VisibilityOff) { stremio.setWatched(v.id, false) })
-                                        else add(Action("Mark as watched", Icons.Filled.Visibility) { stremio.setWatched(v.id, true) })
+                                        // (part-way through can go either way: unwatched puts it back to the start)
+                                        if (v.watched || (v.progress ?: 0f) > 0f) add(Action("Mark as unwatched", Icons.Filled.VisibilityOff) { stremio.setWatched(v.id, false) })
+                                        if (!v.watched) add(Action("Mark as watched", Icons.Filled.Visibility) { stremio.setWatched(v.id, true) })
                                         if ((v.season ?: 0) > 0 && ((v.episode ?: 0) > 1 || (v.season ?: 0) > 1)) add(Action("Mark up to here as watched", Icons.Filled.DoneAll) { stremio.setWatched(v.id, true, upTo = true) })
                                     }
                                 },

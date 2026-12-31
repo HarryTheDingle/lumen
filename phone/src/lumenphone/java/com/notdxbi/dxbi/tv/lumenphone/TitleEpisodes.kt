@@ -115,7 +115,9 @@ fun EpisodeCard(
             DropdownMenuItem(text = { Text("Play") }, onClick = { menu = false; onPlay() })
             DropdownMenuItem(text = { Text("Choose a Stream") }, onClick = { menu = false; onChoose() })
             if (released(v)) DropdownMenuItem(text = { Text("Download…") }, onClick = { menu = false; onDownload() })
-            DropdownMenuItem(text = { Text(if (v.watched) "Mark as Unwatched" else "Mark as Watched") }, onClick = { menu = false; onWatched(!v.watched, false) })
+            if (!v.watched) DropdownMenuItem(text = { Text("Mark as Watched") }, onClick = { menu = false; onWatched(true, false) })
+            // (part-way through can go either way: unwatched puts it back to the start)
+            if (v.watched || (v.progress ?: 0f) > 0f) DropdownMenuItem(text = { Text("Mark as Unwatched") }, onClick = { menu = false; onWatched(false, false) })
             if ((v.season ?: 0) > 0 && ((v.episode ?: 0) > 1 || (v.season ?: 0) > 1)) DropdownMenuItem(text = { Text("Mark Up to Here as Watched") }, onClick = { menu = false; onWatched(true, true) })
         }
     }

@@ -391,9 +391,11 @@ final class Page: NSObject {
                         details = parse((try? await core.phone.open(type: "series", id: show)) ?? "{}")
                     }
                 }
+            } else if on {
+                core.setWatched(id: id, on: true, now: Self.now)
+                core.phone.moveOn(videos: [id], now: Self.now)
             } else {
-                core.setWatched(id: id, on: on, now: Self.now)
-                if on { core.phone.moveOn(videos: [id], now: Self.now) }
+                core.phone.markUnwatched(videoId: id, now: Self.now)
             }
             await changed()
         case "dismiss":

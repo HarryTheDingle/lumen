@@ -14,6 +14,8 @@ globalThis.fetch = async (url, init = {}) => {
     const b = JSON.parse(init.body);
     return json(200, b.email === "mark@example.com" && b.password === "stremio pass" ? { result: { authKey: "k", user: { _id: "stremio-mark" } } } : { error: { message: "no" } });
   }
+  if (String(url) === "https://api.strem.io/api/getUser") return json(200, { result: { _id: "stremio-alex", email: "Alex@Example.com" } });
+  if (String(url) === "https://api.strem.io/api/datastoreGet") return json(200, { result: [] });
   if (!String(url).startsWith("https://aio.example/api/v1/user")) throw new Error("unexpected fetch " + url);
   if (down) throw new Error("down");
   const body = init.body ? JSON.parse(init.body) : null;
@@ -140,7 +142,7 @@ const html = await (await worker.fetch(new Request('https://sync.example/signin?
 check(!html.includes("alert(1)"), "the code in the address can't put anything in the page");
 
 // The first people's Stremio details, typed as a Lumen login
-await env.DB.prepare("INSERT INTO lumos_stremio VALUES ('stremio-mark', 'lumos:mark', 1)").run();
+await env.DB.prepare("INSERT INTO lumos_stremio (stremio, account, at) VALUES ('stremio-mark', 'lumos:mark', 1)").run();
 await env.DB.prepare("INSERT INTO entries VALUES ('lumos:mark', 'settings', 1, '{}', 1)").run();
 check((await call("/account/signin", { email: "mark@example.com", password: "wrong" })).status === 401, "Mark's password still has to be right");
 r = await call("/account/signin", { email: "Mark@example.com", password: "stremio pass" });
@@ -151,6 +153,19 @@ await call("/account/signin", { email: "nobody@example.com", password: "whatever
 check(stremioAsked === 0, "and with everyone moved, no one's password goes to Stremio");
 check((await call("/account/password", { email: "friend@example.com", new: "harrys own login" }, harry.token)).status === 409, "a login can't take someone else's email");
 check((await call("/account/password", { email: "harry@example.com", new: "harrys own login" }, harry.token)).status === 200 && (await call("/account/signin", { email: "harry@example.com", password: "harrys own login" })).json.account === harry.account, "an account without a login can be given one from a signed-in device");
+
+// An account from Stremio, no Lumen login: Manage Accounts has its Stremio email, learnt when an app next goes to Stremio
+await env.DB.prepare("INSERT INTO lumos_stremio (stremio, account, at) VALUES ('stremio-alex', 'lumos:alex', 1)").run();
+const alexIs = async () => (await call("/admin/accounts", {}, harry.token)).json.accounts.find((a) => a.account === "lumos:alex");
+r = await call("/signin/stremio", { authKey: "k", name: "Alex's TV" });
+check(r.json.account === "lumos:alex", "Alex's Stremio opens Alex's account");
+check((await alexIs()).email === "alex@example.com" && (await alexIs()).login === false, "and Manage Accounts shows their email, with no password to reset");
+await env.DB.prepare("UPDATE lumos_stremio SET email = NULL WHERE account = 'lumos:alex'").run();
+check((await alexIs()).email === null, "(not known: none)");
+await call("/import/stremio", { authKey: "k" }, r.json.token);
+check((await alexIs()).email === "alex@example.com", "an app keeping Stremio in step fills it in");
+check((await call("/account/me", {}, r.json.token)).json.email === null, "it isn't taken for a Lumen login");
+check((await call("/admin/accounts", {}, harry.token)).json.accounts.find((a) => a.account === friend.account).login === true, "a friend's own login is one");
 
 console.log(failures.length ? `\n${failures.length} failed` : "\nall passed");
 process.exit(failures.length ? 1 : 0);

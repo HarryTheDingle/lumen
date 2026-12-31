@@ -13,9 +13,9 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Seek bar previews | ✓ | ✓ | – | iOS always shows them |
 | Lumen login: email and password, create an account, wait to be approved | ✓ | ✓ | ✓ | Server: sync/accounts.js. New accounts wait until the owner approves them, once. Old Stremio details open the account they always did. TV: one QR code to the server's /signin page, or typed with the remote |
 | Set Up Streams from a TorBox key | ✓ | ✓ | ✓ | The server copies the owner's AIOStreams template with the person's own key and adds it to their addons. The owner's debrid and Easynews logins aren't copied. TV: QR to the /torbox page |
-| Manage Accounts: approve, block, new password, share my own streams, the AIOStreams template | – | ✓ | ✓ | The owner's login only (server secret LUMOS_OWNER). Not on the TV: it's all typing, and Harry runs it from a phone |
+| Manage Accounts: approve, block, new password, share my own streams, the AIOStreams template | – | ✓ | ✓ | The owner's login only (server secret LUMOS_OWNER). Not on the TV: it's all typing, and Harry runs it from a phone. People are listed by email; one from Stremio has its Stremio email once an app has synced with Stremio |
 | Addons, Preferred addon and Stremio import: the owner's login only | ✓ | ✓ | ✓ | Friends just have Set Up Streams |
-| Account: login, streams, sign in a device, Sign Out | ✓ | ✓ | ✓ | |
+| Account: login, streams, sign in a device, Sign Out | ✓ | ✓ | ✓ | Phones and iOS: a row for each part with what it does, words from engine AccountGuide.kt. TV: Settings → Account, with its own words for the remote |
 | Rate Movies & Series, and the rate star on title pages | ✓ | ✓ | ✓ | Titles from Cinemeta: RateTitles.kt (Android), DiscoverFeed (iOS). TV: Settings → Home |
 | Library calendar | ✓ | ✓ | ✓ | Phone: the calendar button in the Library (CalendarPage.kt) |
 | Franchises, Complete the Collection | ✓ | ✓ | ✓ | Android: the app's own list (franchises.json) and its order are shared (phone/Franchises.kt). iOS also adds TMDB's collections with a key |
@@ -39,6 +39,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Search finds studios and people | ✓ | ✓ | ✓ | One search in the engine (Studios.kt, TMDB with each app's key): chips beside the results open a studio's page (Popular, Newest, Best Loved, Series) or a person's |
 | Live TV providers: add, switch off, remove | ✓ | ✓ | ✓ | The account's list (`iptvSources`), synced. TV: QR to the phone page, Settings → Live TV. Phones: the TV tab's gear, paste the login message (engine ProviderForm.kt reads and checks it) |
 | Mark up to here as watched (earlier seasons too) | ✓ | ✓ | ✓ | Engine Phone.markWatchedUpTo; fetches the show if it isn't the open title |
+| Mark one episode as unwatched, finished or part-way through | ✓ | ✓ | ✓ | Hold on the episode. Engine Phone.markUnwatched: Up Next goes back to it when the show had only moved on to the one after |
 | Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |
 | Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |

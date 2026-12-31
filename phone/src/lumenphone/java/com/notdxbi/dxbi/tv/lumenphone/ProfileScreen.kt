@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Stars
@@ -57,6 +57,7 @@ import com.notdxbi.dxbi.tv.BuildConfigVersion
 import com.notdxbi.dxbi.tv.MainActivity
 import com.notdxbi.dxbi.tv.Updates
 import com.notdxbi.dxbi.tv.phone.Stremio
+import lumos.engine.AccountGuide
 
 private tailrec fun Context.profileActivity(): Activity? = when (this) {
     is Activity -> this
@@ -132,21 +133,13 @@ private fun ProfileHome(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, op
                         androidx.compose.material3.Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.size(22.dp))
                     }
                 }
-                row {
-                    Row(Modifier.fillMaxWidth().clickable { open(ProfilePageKey.Accounts) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(30.dp))
-                        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                            Text("Account", color = Dx.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                            Text("Your login, streams and devices", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        androidx.compose.material3.Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Dx.Faint, modifier = Modifier.size(22.dp))
-                    }
-                }
+                link(AccountGuide.account, Icons.Filled.AccountCircle) { open(ProfilePageKey.Accounts) }
+                // (only in the owner's login)
+                if (owner) link(AccountGuide.manage, Icons.Filled.Group) { open(ProfilePageKey.Manage) }
             }
         }
         item {
             ProfileGroup {
-                if (owner) link("Manage Accounts", icon = Icons.Filled.Group) { open(ProfilePageKey.Manage) }
                 link("Downloads", icon = Icons.Filled.Download) { open(ProfilePageKey.Downloads) }
                 link("Your Stats", icon = Icons.Filled.BarChart) { open(ProfilePageKey.Stats) }
                 link("Tune Suggestions", icon = Icons.Filled.AutoFixHigh, chevron = false) { taste?.tuning = true }

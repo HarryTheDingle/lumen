@@ -113,16 +113,171 @@ struct StreamsSetupView: View {
     }
 }
 
+/** The words of the account pages: the engine's, the same as the Android phones' */
+private let guide = AccountGuide.shared
+
+/** A row's name with what it's for under it */
+struct ExplainedLabel: View {
+    var words: Explained
+    var icon: String?
+    init(_ words: Explained, icon: String? = nil) { self.words = words; self.icon = icon }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let icon { Image(systemName: icon).font(.system(size: 18)).frame(width: 28) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words.title)
+                Text(words.note).font(.footnote).foregroundStyle(Dx.muted)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/** Something these pages ask of the server: one at a time, and what came of it in words */
+@MainActor @Observable private final class Asking {
+    var busy = false
+    var message: String?
+
+    func run(_ done: String?, _ what: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            do { try await what(); if let done { message = done } } catch { message = error.words }
+            busy = false
+        }
+    }
+}
+
 /**
- * Profile → Manage Accounts, only in the owner's login: who's asked to join, everyone who has, and the AIOStreams
- * template their streams are copied from. The server refuses all of it to anyone else.
+ * Profile → Manage Accounts, only in the owner's login: who's asked to join, and everyone who has, by their email. Each
+ * opens a page of what can be done; the AIOStreams template is a page of its own. The server refuses all of it to anyone else.
  */
 struct ManageAccountsView: View {
     @Environment(Stremio.self) private var stremio
     @State private var accounts: [ManagedAccount]?
-    @State private var picked: ManagedAccount?
-    @State private var message: String?
-    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            if let problem { Section { Text(problem) } }
+            if let accounts {
+                let asking = accounts.filter { $0.status == "waiting" }
+                Section {
+                    if asking.isEmpty { Text("No Requests").foregroundStyle(Dx.muted) }
+                    ForEach(asking, id: \.account) { row($0) }
+                } header: { Text("Waiting for You") } footer: { Text(guide.waiting) }
+                Section {
+                    ForEach(accounts.filter { $0.status != "waiting" }, id: \.account) { row($0) }
+                } header: { Text("Accounts") } footer: { Text(guide.accounts) }
+            } else if problem == nil { Section { ProgressView() } }
+            Section {
+                NavigationLink { StreamsTemplateView() } label: { ExplainedLabel(guide.everyone) }
+            }
+        }
+        .navigationTitle("Manage Accounts")
+        .refreshable { await load() }
+        // (again on coming back from someone's page, where they may have been let in or blocked)
+        .onAppear { Task { await load() } }
+    }
+
+    @ViewBuilder private func row(_ a: ManagedAccount) -> some View {
+        if a.owner { person(a) } else { NavigationLink { ManagedAccountView(person: a) } label: { person(a) } }
+    }
+
+    private func person(_ a: ManagedAccount) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(a.title).foregroundStyle(.white).lineLimit(1).truncationMode(.middle)
+                let note = a.note(now: Page.now)
+                if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Dx.muted) }
+            }
+            Spacer()
+            if a.owner { Text("You").foregroundStyle(Dx.muted) }
+            else if a.status == "blocked" { Text("Blocked").foregroundStyle(.red) }
+            else if a.shared { Text("Your Streams").font(.footnote).foregroundStyle(Dx.muted) }
+        }
+    }
+
+    private func load() async {
+        do { accounts = try await stremio.page.core.sync.accounts(); problem = nil } catch { problem = error.words }
+    }
+}
+
+/** One person on Manage Accounts: what the owner can do about them, each with what it does */
+private struct ManagedAccountView: View {
+    @Environment(Stremio.self) private var stremio
+    @Environment(\.dismiss) private var dismiss
+    @State var person: ManagedAccount
+    @State private var asking = Asking()
+    @State private var blocking = false
+    @State private var resetting = false
+
+    private var sync: LumosEngine.Sync { stremio.page.core.sync }
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(person.title).font(.headline).textSelection(.enabled)
+                    let note = person.note(now: Page.now)
+                    if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Dx.muted) }
+                }
+            }
+            if let message = asking.message { Section { Text(message).textSelection(.enabled) } }
+            Section {
+                switch person.status {
+                case "waiting":
+                    action(guide.approve) { set("ok", "\(person.title) is in.") }
+                    action(guide.decline, danger: true) {
+                        asking.run(nil) { try await sync.setAccount(account: person.account, status: "declined"); dismiss() }
+                    }
+                case "blocked":
+                    action(guide.unblock) { set("ok", "\(person.title) can use Lumen again.") }
+                default:
+                    if person.shared { action(guide.unshare) { share(false) } } else { action(guide.share) { share(true) } }
+                    if person.login { action(guide.reset) { resetting = true } }
+                    action(guide.block, danger: true) { blocking = true }
+                }
+            } footer: { if person.status == "ok" && !person.login { Text(guide.noLogin) } }
+        }
+        .disabled(asking.busy)
+        .navigationTitle("Account")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Block \(person.title)?", isPresented: $blocking, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { set("blocked", "\(person.title) is blocked.") }
+        } message: { Text(guide.block.note) }
+        .confirmationDialog("Reset the password for \(person.title)?", isPresented: $resetting, titleVisibility: .visible) {
+            Button("Reset Password") {
+                asking.run(nil) { asking.message = "New password for \(person.title): \(try await sync.resetPassword(account: person.account))" }
+            }
+        } message: { Text(guide.reset.note) }
+    }
+
+    private func action(_ words: Explained, danger: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) { ExplainedLabel(words) }.foregroundStyle(danger ? .red : .white)
+    }
+
+    private func set(_ status: String, _ done: String) {
+        asking.run(done) { try await sync.setAccount(account: person.account, status: status); try await again() }
+    }
+
+    private func share(_ on: Bool) {
+        asking.run(on ? "\(person.title) has your streams." : "\(person.title) no longer has your streams.") {
+            try await sync.shareStreams(account: person.account, on: on)
+            try await again()
+        }
+    }
+
+    private func again() async throws {
+        if let now = try await sync.accounts().first(where: { $0.account == person.account }) { person = now }
+    }
+}
+
+/** Manage Accounts → Streams for Everyone: the owner's AIOStreams configuration that everyone's are copied from */
+private struct StreamsTemplateView: View {
+    @Environment(Stremio.self) private var stremio
+    @State private var asking = Asking()
     @State private var isSet = false
     @State private var url = ""
     @State private var uuid = ""
@@ -133,116 +288,95 @@ struct ManageAccountsView: View {
 
     var body: some View {
         List {
-            if let message { Section { Text(message).textSelection(.enabled) } }
-            if let accounts {
-                let asking = accounts.filter { $0.status == "waiting" }
-                Section {
-                    if asking.isEmpty { Text("No Requests").foregroundStyle(Dx.muted) }
-                    ForEach(asking, id: \.account) { a in
-                        VStack(alignment: .leading, spacing: 10) {
-                            names(a)
-                            HStack(spacing: 12) {
-                                Button("Approve") { act("\(a.title) is in.") { try await sync.setAccount(account: a.account, status: "ok") } }
-                                    .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
-                                Button("Decline", role: .destructive) { act("Request declined.") { try await sync.setAccount(account: a.account, status: "declined") } }
-                                    .buttonStyle(.bordered)
-                            }
-                            .disabled(busy)
-                        }
-                        .padding(.vertical, 4)
-                    }
-                } header: { Text("Waiting for You") } footer: { if asking.isEmpty { Text("New requests to join show here.") } }
-                Section("Accounts") {
-                    ForEach(accounts.filter { $0.status != "waiting" }, id: \.account) { a in
-                        Button { picked = a } label: {
-                            HStack {
-                                names(a)
-                                Spacer()
-                                if a.owner { Text("You").foregroundStyle(Dx.muted) }
-                                if a.status == "blocked" { Text("Blocked").foregroundStyle(.red) }
-                                else if a.shared { Text("Your Streams").foregroundStyle(Dx.muted) }
-                            }
-                        }
-                        .disabled(a.owner || busy)
-                    }
-                }
-            } else { Section { ProgressView() } }
+            if let message = asking.message { Section { Text(message) } }
             Section {
                 TextField("https:// Address", text: $url).keyboardType(.URL)
                 TextField("Configuration UUID", text: $uuid)
                 SecureField(isSet ? "Password (Saved)" : "Configuration Password", text: $password).textContentType(.oneTimeCode) // (or iOS offers a made-up password over it)
                 SecureField("Access Key, If Yours Needs One", text: $accessKey).textContentType(.oneTimeCode)
-                Button(busy ? "Checking…" : "Check and Save") {
-                    act("AIOStreams is set up.") {
+                Button(asking.busy ? "Checking…" : "Check and Save") {
+                    asking.run("AIOStreams is set up.") {
                         show(try await sync.setStreamsTemplate(url: url, uuid: uuid.trimmingCharacters(in: .whitespaces), password: password, accessKey: accessKey))
                         password = ""
                         accessKey = ""
                     }
                 }
-                .disabled(busy || url.isEmpty || uuid.isEmpty)
-            } header: { Text("AIOStreams") } footer: {
-                Text("Everyone's streams are a copy of this configuration with their own TorBox key. Save one on your AIOStreams with your addons, filters and sorting. Your own debrid keys are never copied, but anything typed into an addon's own options is.")
-            }
+                .disabled(asking.busy || url.isEmpty || uuid.isEmpty)
+            } header: { Text("AIOStreams") } footer: { Text(guide.templateHelp) }
             .textInputAutocapitalization(.never).autocorrectionDisabled()
         }
-        .navigationTitle("Manage Accounts")
-        .refreshable { await load() }
-        .task {
-            await load()
-            if let got = try? await sync.streamsTemplate() { show(got) }
-        }
-        .confirmationDialog(picked?.title ?? "", isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } }), titleVisibility: .visible, presenting: picked) { a in
-            if a.status == "blocked" {
-                Button("Unblock") { act("\(a.title) can use Lumen again.") { try await sync.setAccount(account: a.account, status: "ok") } }
-            } else {
-                if a.shared {
-                    Button("Stop Sharing My Streams") { act("\(a.title) no longer has your streams.") { try await sync.shareStreams(account: a.account, on: false) } }
-                } else {
-                    Button("Share My Streams") { act("\(a.title) has your streams.") { try await sync.shareStreams(account: a.account, on: true) } }
-                }
-                Button("Block", role: .destructive) { act("\(a.title) is blocked.") { try await sync.setAccount(account: a.account, status: "blocked") } }
-            }
-            if a.email != nil {
-                Button("Reset Password") { act(nil) { message = "New password for \(a.title): \(try await sync.resetPassword(account: a.account))" } }
-            }
-        } message: { a in Text(a.note) }
-    }
-
-    private func names(_ a: ManagedAccount) -> some View {
-        VStack(alignment: .leading) {
-            Text(a.title).foregroundStyle(.white)
-            if !a.note.isEmpty { Text(a.note).font(.footnote).foregroundStyle(Dx.muted) }
-        }
+        .navigationTitle(guide.everyone.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if let got = try? await sync.streamsTemplate() { show(got) } }
     }
 
     private func show(_ t: StreamsTemplate) { isSet = t.set; url = t.url; uuid = t.uuid }
+}
 
-    private func load() async {
-        do { accounts = try await sync.accounts() } catch { message = error.words }
-    }
+/** Profile → Account: a row for each part of it, saying what it's for, and Sign Out. The owner also has Addons and Stremio */
+struct AccountSettingsView: View {
+    @Environment(Stremio.self) private var stremio
+    @State private var signingOut = false
 
-    private func act(_ done: String?, _ what: @escaping () async throws -> Void) {
-        busy = true
-        Task {
-            do { try await what(); if let done { message = done } } catch { message = error.words }
-            await load()
-            busy = false
+    private var page: Page { stremio.page }
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink { StreamsKeyView() } label: { ExplainedLabel(guide.streams, icon: "play.rectangle.on.rectangle.fill") }
+                if page.me.email != nil {
+                    NavigationLink { LoginView() } label: { ExplainedLabel(guide.login, icon: "envelope.fill") }
+                }
+                NavigationLink { DevicesView() } label: { ExplainedLabel(guide.devices, icon: "tv.and.mediabox.fill") }
+            } footer: { if let email = page.me.email, !email.isEmpty { Text("Signed in as \(email).") } }
+            // (only in the owner's login)
+            if page.me.owner {
+                Section {
+                    NavigationLink { AddonsView() } label: { ExplainedLabel(guide.addons, icon: "puzzlepiece.extension.fill") }
+                    NavigationLink { FromStremioView() } label: { ExplainedLabel(guide.stremio, icon: "arrow.triangle.2.circlepath") }
+                }
+            }
+            Section {
+                Button(guide.signOut.title, role: .destructive) { signingOut = true }
+                    .confirmationDialog("Sign out of Lumen on this device?", isPresented: $signingOut, titleVisibility: .visible) {
+                        Button("Sign Out", role: .destructive) { stremio.signOut() }
+                    }
+            } footer: { Text(guide.signOut.note) }
         }
+        .navigationTitle("Account")
     }
 }
 
-/** Profile → Account: streams from a TorBox key, the Lumen login and signing in other devices. The owner also has the addon links and Stremio */
-struct AccountSettingsView: View {
+/** Account → Streams: the TorBox key */
+private struct StreamsKeyView: View {
     @Environment(Stremio.self) private var stremio
+    @State private var asking = Asking()
     @State private var torBox = ""
-    @State private var code = ""
-    @State private var devices: [Device] = []
-    @State private var email = ""
-    @State private var password = ""
-    @State private var busy = false
-    @State private var message: String?
-    @State private var keepsStremio = false
-    @State private var signingOut = false
+
+    var body: some View {
+        List {
+            Section {
+                SecureField("TorBox API Key", text: $torBox).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button(asking.busy ? "One Moment…" : "Set Up Streams") {
+                    asking.run("Your streams are ready.") {
+                        try await stremio.page.setUpStreams(torBox)
+                        await stremio.loadHome()
+                    }
+                }
+                .disabled(asking.busy || torBox.isEmpty)
+            } footer: { Text(guide.streamsHelp) }
+            if let message = asking.message { Section { Text(message).font(.footnote) } }
+        }
+        .navigationTitle(guide.streams.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { torBox = stremio.page.torBoxKey }
+    }
+}
+
+/** Account → Email & Password: a password to change, or a first login for an account that came from Stremio */
+private struct LoginView: View {
+    @Environment(Stremio.self) private var stremio
+    @State private var asking = Asking()
     @State private var newEmail = ""
     @State private var oldPassword = ""
     @State private var newPassword = ""
@@ -250,110 +384,113 @@ struct AccountSettingsView: View {
     private var page: Page { stremio.page }
 
     var body: some View {
+        let login = page.me.email ?? ""
         List {
             Section {
-                SecureField("TorBox API key", text: $torBox).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(busy ? "One Moment…" : "Set Up Streams") {
-                    run("Your streams are ready.") {
-                        try await page.setUpStreams(torBox)
-                        await stremio.loadHome()
+                if login.isEmpty {
+                    TextField("Email", text: $newEmail).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                } else {
+                    SecureField("Current Password", text: $oldPassword).textContentType(.password)
+                }
+                SecureField("New Password", text: $newPassword).textContentType(.newPassword)
+                Button(login.isEmpty ? "Save Login" : "Change Password") {
+                    asking.run("Saved.") {
+                        if login.isEmpty { try await page.core.sync.setLogin(email: newEmail.trimmingCharacters(in: .whitespaces), password: newPassword) }
+                        else { try await page.core.sync.changePassword(old: oldPassword, new: newPassword) }
+                        oldPassword = ""
+                        newPassword = ""
+                        await page.readMe()
                     }
                 }
-                .disabled(busy || torBox.isEmpty)
-            } header: { Text("Streams") } footer: { Text("Your key is at torbox.app/settings. Paste it and Lumen sets up your streams with it, or changes the key they use.") }
-
-            // (a password to change, or a first login for an account that came from Stremio)
-            if let login = page.me.email {
-                Section {
-                    if login.isEmpty {
-                        TextField("Email", text: $newEmail).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    } else {
-                        SecureField("Current Password", text: $oldPassword).textContentType(.password)
-                    }
-                    SecureField("New Password", text: $newPassword).textContentType(.newPassword)
-                    Button(login.isEmpty ? "Save Login" : "Change Password") {
-                        run("Saved.") {
-                            if login.isEmpty { try await page.core.sync.setLogin(email: newEmail.trimmingCharacters(in: .whitespaces), password: newPassword) }
-                            else { try await page.core.sync.changePassword(old: oldPassword, new: newPassword) }
-                            oldPassword = ""
-                            newPassword = ""
-                            await page.readMe()
-                        }
-                    }
-                    .disabled(busy || newPassword.isEmpty)
-                } header: { Text("Lumen Login") } footer: {
-                    Text(login.isEmpty ? "Choose the email and password you'll sign in to Lumen with." : "You sign in as \(login).")
-                }
+                .disabled(asking.busy || newPassword.isEmpty)
+            } footer: {
+                Text(login.isEmpty ? "Choose the email and password you'll sign in to Lumen with." : "You sign in as \(login).")
             }
+            if let message = asking.message { Section { Text(message).font(.footnote) } }
+        }
+        .navigationTitle(guide.login.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
-            Section("Sign In a Device") {
-                TextField("Code shown on the other device", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Approve") { Task { await approve() } }.disabled(code.count < 8 || busy)
-                ForEach(devices, id: \.id) { d in
-                    HStack {
-                        Text(d.name + (d.current ? " (this one)" : ""))
-                        Spacer()
-                        if !d.current {
-                            Button("Sign Out", role: .destructive) { Task { try? await page.core.sync.signOut(device: d); await loadDevices() } }.font(.footnote)
-                        }
-                    }
-                }
-            }
+/** Account → Devices: let one in with its code, and the ones signed in */
+private struct DevicesView: View {
+    @Environment(Stremio.self) private var stremio
+    @State private var asking = Asking()
+    @State private var code = ""
+    @State private var devices: [Device] = []
 
-            // (only in the owner's login)
-            if page.me.owner { Section { NavigationLink("Addons") { AddonsView() } } footer: { Text("Add or remove addons by their link.") } }
-            if page.me.owner { Section {
-                TextField("Stremio email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Stremio password", text: $password).textContentType(.password)
-                Button("Bring My History and Addons Across") { Task { await importStremio() } }.disabled(email.isEmpty || password.isEmpty || busy)
-                if keepsStremio {
-                    Toggle("Keep Stremio in Step", isOn: Binding(get: { keepsStremio }, set: { if !$0 { page.keepStremio(nil); keepsStremio = false } }))
-                }
-            } header: { Text("From Lumen and Stremio") } footer: {
-                Text("Your stream addons, Lumen profiles, Continue Watching, watched titles and library come into Lumen. While you still use Lumen, what you watch here goes to Stremio and what you watch in Lumen comes back. Your password isn't kept.")
-            } }
+    private var page: Page { stremio.page }
 
-            if let message { Section { Text(message).font(.footnote) } }
-
+    var body: some View {
+        List {
             Section {
-                Button("Sign Out", role: .destructive) { signingOut = true }
-                    .confirmationDialog("Sign out of Lumen on this device?", isPresented: $signingOut, titleVisibility: .visible) {
-                        Button("Sign Out", role: .destructive) { stremio.signOut() }
+                TextField("Code on the Other Device", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Approve") {
+                    asking.run(nil) {
+                        asking.message = "\(try await page.core.approveSignIn(code: code)) is signed in."
+                        code = ""
+                        await load()
                     }
+                }
+                .disabled(code.count < 8 || asking.busy)
+            } header: { Text("Sign In a Device") } footer: { Text(guide.codeHelp) }
+            if let message = asking.message { Section { Text(message).font(.footnote) } }
+            if !devices.isEmpty {
+                Section {
+                    ForEach(devices, id: \.id) { d in
+                        HStack {
+                            Text(d.name)
+                            Spacer()
+                            if d.current { Text("This One").font(.footnote).foregroundStyle(Dx.muted) }
+                            else {
+                                Button("Sign Out", role: .destructive) { asking.run(nil) { try await page.core.sync.signOut(device: d); await load() } }.font(.footnote)
+                            }
+                        }
+                    }
+                } header: { Text("Signed In") } footer: { Text(guide.devicesHelp) }
             }
         }
-        .navigationTitle("Account")
-        .onAppear {
-            torBox = page.torBoxKey
-            keepsStremio = page.core.keepsStremio
+        .navigationTitle(guide.devices.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    private func load() async { devices = (try? await page.core.sync.devices()) ?? devices }
+}
+
+/** Account → Stremio, only in the owner's login: history and addons brought across, and the two kept in step */
+private struct FromStremioView: View {
+    @Environment(Stremio.self) private var stremio
+    @State private var asking = Asking()
+    @State private var email = ""
+    @State private var password = ""
+    @State private var keepsStremio = false
+
+    private var page: Page { stremio.page }
+
+    var body: some View {
+        List {
+            if keepsStremio {
+                Section {
+                    Toggle(guide.keepStremio.title, isOn: Binding(get: { keepsStremio }, set: { if !$0 { page.keepStremio(nil); keepsStremio = false } }))
+                } footer: { Text(guide.keepStremio.note) }
+            }
+            Section {
+                TextField("Stremio Email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                SecureField("Stremio Password", text: $password).textContentType(.password)
+                Button("Bring My History and Addons Across") { importStremio() }.disabled(email.isEmpty || password.isEmpty || asking.busy)
+            } header: { Text("Bring from Stremio") } footer: { Text(guide.stremioHelp) }
+            if let message = asking.message { Section { Text(message).font(.footnote) } }
         }
-        .task { await loadDevices() }
+        .navigationTitle(guide.stremio.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { keepsStremio = page.core.keepsStremio }
     }
 
-    private func run(_ done: String, _ what: @escaping () async throws -> Void) {
-        busy = true
-        Task {
-            do { try await what(); message = done } catch { message = error.words }
-            busy = false
-        }
-    }
-
-    private func loadDevices() async { devices = (try? await page.core.sync.devices()) ?? [] }
-
-    private func approve() async {
-        busy = true
-        do {
-            message = "\(try await page.core.approveSignIn(code: code)) is signed in."
-            code = ""
-            await loadDevices()
-        } catch { message = error.words }
-        busy = false
-    }
-
-    private func importStremio() async {
-        busy = true
-        message = "Bringing your history across…"
-        do {
+    private func importStremio() {
+        asking.message = "Bringing your history across…"
+        asking.run(nil) {
             let got = try await page.core.importStremio(email: email, password: password)
             password = ""
             page.keepStremio(got.stremioKey)
@@ -363,9 +500,8 @@ struct AccountSettingsView: View {
             await page.syncNow()
             await stremio.loadHome()
             stremio.refreshExtras()
-            message = "Done: \(got.titles) titles and \(new.count) stream addon\(new.count == 1 ? "" : "s") from Stremio."
-        } catch { message = error.words }
-        busy = false
+            asking.message = "Done: \(got.titles) titles and \(new.count) stream addon\(new.count == 1 ? "" : "s") from Stremio."
+        }
     }
 }
 

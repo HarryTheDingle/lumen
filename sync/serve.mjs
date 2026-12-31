@@ -13,5 +13,5 @@ createServer(async (req, res) => {
     method: req.method, headers: req.headers, body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
   }), env);
   res.writeHead(r.status, Object.fromEntries(r.headers));
-  res.end(await r.text());
+  res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(port, () => console.log(`Lumos sync on http://localhost:${port}`));

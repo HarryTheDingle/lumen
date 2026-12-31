@@ -122,17 +122,19 @@ fun PlayPill(
     modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.PlayArrow,
     loading: Boolean = false,
+    /** Sharing a phone's line with the round buttons: less room each side of the words, so they all fit */
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled || loading) 1f else 0.5f)).clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = 26.dp),
+        modifier.height(50.dp).widthIn(min = if (compact) 140.dp else 0.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled || loading) 1f else 0.5f)).clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = if (compact) 16.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         // (finding the streams: the button turns until it knows there's something to play)
         if (loading) androidx.compose.material3.CircularProgressIndicator(color = Color.Black, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
         else Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
-        Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -398,7 +400,11 @@ fun TitlePage(
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 // (why there's no Play: its dates, or that nothing has it yet)
                                 nothingNotice?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge) }
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // (Play and the round buttons on one line, closer together on a phone so "Resume S12, E10" fits; when its
+                                // words need still more room (larger text, a very small phone), the round ones go under it)
+                                val gap = if (wide) 12.dp else 8.dp
+                                val round = if (wide) 50.dp else 44.dp
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                                     fun toggleList() {
                                         stremio.listMarks.value = stremio.listMarks.value + (ref.id to !inList)
                                         stremio.setInList(!inList)
@@ -408,36 +414,38 @@ fun TitlePage(
                                     // (one button that turns, as the TV's: Play once there's a stream, else the free app or the Library)
                                     val libraryInstead = notOut || (available == false && free == null)
                                     when {
-                                        libraryInstead -> PlayPill(if (inList) "In your Library" else "Add to Library", modifier = Modifier.weight(1f, fill = false), icon = if (inList) Icons.Filled.Check else Icons.Filled.Add) { toggleList() }
-                                        available == false && free != null -> PlayPill("Watch on ${free.name}", modifier = Modifier.weight(1f, fill = false), icon = Icons.AutoMirrored.Filled.OpenInNew) { openFreeUkApp(context, free, title.name) }
-                                        else -> PlayPill(playLabel(d, ref.id, ref.type == "series"), enabled = ready, loading = ready && available == null, modifier = Modifier.weight(1f, fill = false)) { start(d?.let { nextVideo(it)?.id }) }
+                                        libraryInstead -> PlayPill(if (inList) "In your Library" else "Add to Library", icon = if (inList) Icons.Filled.Check else Icons.Filled.Add, compact = !wide) { toggleList() }
+                                        available == false && free != null -> PlayPill("Watch on ${free.name}", icon = Icons.AutoMirrored.Filled.OpenInNew, compact = !wide) { openFreeUkApp(context, free, title.name) }
+                                        else -> PlayPill(playLabel(d, ref.id, ref.type == "series"), enabled = ready, loading = ready && available == null, compact = !wide) { start(d?.let { nextVideo(it)?.id }) }
                                     }
-                                    if (!libraryInstead) GlassCircle(onClick = { toggleList() }) { Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = if (inList) "Remove from Library" else "Add to Library", tint = Color.White) }
-                                    GlassCircle(onClick = { rateOpen = true }) {
-                                        val r = myRating
-                                        Icon(if (r != null) Icons.Filled.Star else Icons.Filled.StarOutline, contentDescription = if (r != null) "Rated $r/10" else "Rate", tint = if (r != null) RateYellow else Color.White)
-                                    }
-                                    Box {
-                                        GlassCircle(size = 44.dp, onClick = { menu = true }) { Icon(Icons.Filled.MoreHoriz, contentDescription = "More", tint = Color.White) }
-                                        MoreMenu(menu, { menu = false }, stremio, ref, d, ready, title, current(), reviews != null,
-                                            fromStart = { start(d?.let { nextVideo(it)?.id }, fromStart = true) },
-                                            shuffle = { start(d?.shuffled()?.id, shuffle = true) },
-                                            chooseStream = { streamsOpen = true },
-                                            versions = versions,
-                                            chooseVersion = { v ->
-                                                scope.launch {
-                                                    stremio.chooseVersion(v.edition)
-                                                    versions = stremio.versions()
-                                                    choices = stremio.streams()
-                                                }
-                                            },
-                                            download = {
-                                                val next = d?.let { nextVideo(it) }
-                                                if (ref.type == "series") picker = setOfNotNull(next?.id) to (season ?: next?.season)
-                                                else { sizesFor = null; sizesOpen = true }
-                                            },
-                                            reviews = { reviewsOpen = true },
-                                            play = { o, t -> play(o, t) })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                                        if (!libraryInstead) GlassCircle(size = round, onClick = { toggleList() }) { Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, contentDescription = if (inList) "Remove from Library" else "Add to Library", tint = Color.White) }
+                                        GlassCircle(size = round, onClick = { rateOpen = true }) {
+                                            val r = myRating
+                                            Icon(if (r != null) Icons.Filled.Star else Icons.Filled.StarOutline, contentDescription = if (r != null) "Rated $r/10" else "Rate", tint = if (r != null) RateYellow else Color.White)
+                                        }
+                                        Box {
+                                            GlassCircle(size = 44.dp, onClick = { menu = true }) { Icon(Icons.Filled.MoreHoriz, contentDescription = "More", tint = Color.White) }
+                                            MoreMenu(menu, { menu = false }, stremio, ref, d, ready, title, current(), reviews != null,
+                                                fromStart = { start(d?.let { nextVideo(it)?.id }, fromStart = true) },
+                                                shuffle = { start(d?.shuffled()?.id, shuffle = true) },
+                                                chooseStream = { streamsOpen = true },
+                                                versions = versions,
+                                                chooseVersion = { v ->
+                                                    scope.launch {
+                                                        stremio.chooseVersion(v.edition)
+                                                        versions = stremio.versions()
+                                                        choices = stremio.streams()
+                                                    }
+                                                },
+                                                download = {
+                                                    val next = d?.let { nextVideo(it) }
+                                                    if (ref.type == "series") picker = setOfNotNull(next?.id) to (season ?: next?.season)
+                                                    else { sizesFor = null; sizesOpen = true }
+                                                },
+                                                reviews = { reviewsOpen = true },
+                                                play = { o, t -> play(o, t) })
+                                        }
                                     }
                                 }
                                 if (!wide) Credits(d)

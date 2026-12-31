@@ -93,10 +93,12 @@ CREATE INDEX IF NOT EXISTS lumos_logs_at ON lumos_logs (at);
 
 -- Sign in with Stremio: which Lumos account a Stremio account (Lumen's people) signs in to. Made by /import/stremio and
 -- by /signin/stremio (a new account for a Stremio account that used Lumen)
+-- (email: Stremio's, for Manage Accounts. A database made before 2026-12-31 needs: ALTER TABLE lumos_stremio ADD COLUMN email TEXT)
 CREATE TABLE IF NOT EXISTS lumos_stremio (
   stremio TEXT PRIMARY KEY,
   account TEXT NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  email TEXT
 );
 
 -- The dates a card's label comes from (labels.js): a film's cinema and digital releases, a series' first, last and next

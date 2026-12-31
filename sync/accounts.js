@@ -185,6 +185,9 @@ export async function listAccounts(env, me) {
     a.seen = Math.max(a.seen, d.seen);
     a.created = Math.min(a.created, d.created);
   }
+  // (no Lumen login yet: the email of the Stremio account it came from. login: whether there's a password to reset)
+  const from = new Map(((await env.DB.prepare("SELECT account, email FROM lumos_stremio WHERE email IS NOT NULL ORDER BY at DESC").all()).results || []).map((s) => [s.account, s.email]));
+  for (const a of all.values()) { a.login = !!a.email; a.email ||= from.get(a.account) || null; }
   const order = { waiting: 0, ok: 1, blocked: 2 };
   // (who has the owner's own streams: see shareStreams)
   const lists = mine.length ? (await env.DB.prepare("SELECT account, v FROM entries WHERE k = 'addons'").all()).results || [] : [];

@@ -1,3 +1,4 @@
+import LumosEngine
 import SwiftUI
 
 /** The first screen until they sign in (or choose to go without an account) */
@@ -117,21 +118,13 @@ struct AccountView: View {
                         }
                         .padding(.vertical, 6)
                     }
-                    NavigationLink { AccountSettingsView() } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "sparkles").frame(width: 30, height: 30)
-                            VStack(alignment: .leading) {
-                                Text("Account")
-                                Text("Your login, streams and devices").font(.footnote).foregroundStyle(Dx.muted)
-                            }
-                        }
+                    NavigationLink { AccountSettingsView() } label: { ExplainedLabel(AccountGuide.shared.account, icon: "person.crop.circle.fill") }
+                    // (only in the owner's login)
+                    if stremio.page.me.owner {
+                        NavigationLink { ManageAccountsView() } label: { ExplainedLabel(AccountGuide.shared.manage, icon: "person.2.fill") }
                     }
                 }
                 Section {
-                    // (friends just have their TorBox key, in Account)
-                    if stremio.page.me.owner {
-                        NavigationLink { ManageAccountsView() } label: { Label("Manage Accounts", systemImage: "person.2.fill") }
-                    }
                     NavigationLink { DownloadsView() } label: { Label("Downloads", systemImage: "arrow.down.circle.fill") }
                     NavigationLink { StatsView() } label: { Label("Your Stats", systemImage: "chart.bar.fill") }
                     Button { dismiss(); stremio.tuningPending = true } label: { Label("Tune Suggestions", systemImage: "wand.and.stars") }

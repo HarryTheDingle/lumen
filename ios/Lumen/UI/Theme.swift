@@ -275,6 +275,8 @@ struct PrimaryPill: View {
     var icon: String = "play.fill"
     /** Finding out whether there's anything to play: the button turns, and can't be pressed yet */
     var loading = false
+    /** Sharing a small phone's line with other buttons: the words a little smaller, so they're never cut off */
+    var compact = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -285,7 +287,7 @@ struct PrimaryPill: View {
                     Label(label, systemImage: icon)
                 }
             }
-                .font(.headline)
+                .font(compact ? .subheadline.weight(.semibold) : .headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 50)

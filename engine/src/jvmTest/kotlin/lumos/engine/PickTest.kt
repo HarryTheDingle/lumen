@@ -189,6 +189,32 @@ class PickTest {
         assertNull(lumos.phone.pick(list))
     }
 
+    /** An episode put back to unwatched: Play starts it, not the one after, nor the show's first */
+    @Test fun unwatchedEpisodeIsNextAgain() {
+        fun ep(s: Int, e: Int) = Video("tt9:$s:$e", "Ep", s, e, null, null, null)
+        val meta = Meta(MetaPreview("tt9", "series", "Show"), "40 min", emptyList(), emptyList(), emptyList(), listOf(ep(1, 1), ep(1, 2), ep(1, 3), ep(1, 4)))
+        val lumos = lumosWith(baseStreams, videoId = "tt9:1:3", type = "series", meta = meta).first
+        fun place() = lumos.continueWatching().firstOrNull { it.id == "tt9" }?.let { it.video to it.position.toLong() }
+        // part-way through
+        lumos.saveProgress("tt9", "series", "tt9:1:3", "Show", null, 300.0, 1000.0, 1)
+        lumos.phone.markUnwatched("tt9:1:3", 2)
+        assertEquals("tt9:1:3" to 0L, place())
+        // finished, and moved on to the next
+        lumos.setWatched("tt9:1:3", true, 3)
+        lumos.setUpNext("tt9", "tt9:1:4", "Show", null, 3)
+        lumos.phone.markUnwatched("tt9:1:3", 4)
+        assertEquals("tt9:1:3" to 0L, place())
+        assertTrue("tt9:1:3" !in lumos.watchedIds())
+        // an earlier one: where they'd got to stays
+        lumos.setWatched("tt9:1:1", true, 5)
+        lumos.phone.markUnwatched("tt9:1:1", 6)
+        assertEquals("tt9:1:3" to 0L, place())
+        // the first, part-way through: not started after all
+        lumos.saveProgress("tt9", "series", "tt9:1:1", "Show", null, 300.0, 1000.0, 7)
+        lumos.phone.markUnwatched("tt9:1:1", 8)
+        assertNull(place())
+    }
+
     @Test fun finishedThresholdAndEpisodeOrder() {
         val lumos = Lumos("https://sync.test")
         lumos.saveProgress("tt0903747", "series", "tt0903747:1:1", "Breaking Bad", null, 91.0, 100.0, 1L)

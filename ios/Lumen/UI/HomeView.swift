@@ -449,7 +449,7 @@ private struct Billboard: View {
         } buttons: {
             HStack(spacing: 14) {
                 NavigationLink(value: Route.title(TitleRef(type: title.type, id: title.id, name: title.name, play: true))) {
-                    Label(playLabels[title.id] ?? "Play", systemImage: "play.fill").font(.headline).frame(minWidth: 150).padding(.horizontal, 10).frame(height: 50)
+                    Label(playLabels[title.id] ?? "Play", systemImage: "play.fill").font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 150).padding(.horizontal, 10).frame(height: 50)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(.white)

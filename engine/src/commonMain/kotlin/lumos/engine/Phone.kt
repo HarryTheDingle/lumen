@@ -288,6 +288,25 @@ class Phone(private val lumos: Lumos) {
         return true
     }
 
+    /**
+     * One episode (or a film) not watched after all, part-way through or finished: its mark goes, and it starts from the
+     * beginning. The show stays on it (Up Next), so Play starts here, when its place was on this episode or had only moved
+     * on to the one after. Its very first episode: the show leaves Continue Watching, as if never started
+     */
+    fun markUnwatched(videoId: String, now: Long) {
+        val meta = openMeta?.takeIf { m -> openType == "series" && m.videos.any { it.id == videoId } }
+        val place = if (meta == null) null else lumos.continueWatching().firstOrNull { it.id == openId }
+        lumos.setWatched(videoId, false, now)
+        if (meta == null || place == null) return
+        val all = episodes(meta).map { it.id }
+        val at = all.indexOf(videoId)
+        if (at < 0) return
+        val here = place.video == videoId || (place.position <= 0 && place.video == all.getOrNull(at + 1))
+        if (!here) return
+        if (at == 0) lumos.forget(openId, now)
+        else lumos.setUpNext(openId, videoId, meta.preview.name, meta.preview.poster, now)
+    }
+
     /** A series episode's show id ("tt1:2:5" → "tt1", "kitsu:12:1:3" → "kitsu:12"), null for anything else */
     private fun showOf(videoId: String): String? {
         val parts = videoId.split(':')

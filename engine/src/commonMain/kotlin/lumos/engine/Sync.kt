@@ -29,13 +29,29 @@ data class Session(val token: String, val account: String, val waiting: Boolean 
 /** The signed-in account: [owner] has Manage Accounts and the advanced settings; [email] null: no Lumen login of its own yet */
 data class AccountInfo(val email: String?, val owner: Boolean, val streams: Boolean, val streamsReady: Boolean)
 
-/** One account on Manage Accounts; [shared]: they have the owner's own streams; [status]: "waiting", "ok" or "blocked"; [email] null: from Stremio, no Lumen login yet */
+/**
+ * One account on Manage Accounts; [shared]: they have the owner's own streams; [status]: "waiting", "ok" or "blocked";
+ * [email]: their Lumen login's, else their Stremio account's, null when the server hasn't heard it yet; [login]: they have
+ * a Lumen password (one that can be reset)
+ */
 data class ManagedAccount(
     val account: String, val email: String?, val name: String, val status: String,
-    val devices: List<String>, val seen: Long, val owner: Boolean, val shared: Boolean,
+    val seen: Long, val owner: Boolean, val shared: Boolean, val login: Boolean,
 ) {
-    val title: String get() = name.ifBlank { null } ?: email ?: devices.firstOrNull() ?: "Account"
-    val note: String get() = listOfNotNull(email?.takeIf { it != title }, devices.filter { it != title }.take(2).joinToString(", ").ifBlank { null }).joinToString(" · ")
+    /** Whose it is: their email, never one of their devices */
+    val title: String get() = email ?: name.ifBlank { null } ?: "Email not known yet"
+
+    /** Their name, and when they last used Lumen */
+    fun note(now: Long): String = listOfNotNull(name.ifBlank { null }?.takeIf { it != title }, lastUsed(now)).joinToString(" · ")
+
+    private fun lastUsed(now: Long): String? {
+        if (seen <= 0 || status == "waiting") return null
+        return when (val days = (now - seen) / 86_400_000) {
+            in Long.MIN_VALUE..0 -> "Used in the last day"
+            1L -> "Used yesterday"
+            else -> "Used $days days ago"
+        }
+    }
 }
 
 /** The AIOStreams configuration everyone's streams are copied from (its password never comes back) */
@@ -114,7 +130,7 @@ class Sync(private val server: String, private val http: HttpClient, var session
 
     @Throws(Exception::class)
     suspend fun accounts(): List<ManagedAccount> = call("/admin/accounts", JsonObject(emptyMap()), signed = true)["accounts"].arr().mapNotNull { it.obj() }.map { a ->
-        ManagedAccount(a.str("account") ?: "", a.str("email"), a.str("name") ?: "", a.str("status") ?: "ok", a.strings("devices"), a.long("seen") ?: 0, a.bool("owner") == true, a.bool("shared") == true)
+        ManagedAccount(a.str("account") ?: "", a.str("email"), a.str("name") ?: "", a.str("status") ?: "ok", a.long("seen") ?: 0, a.bool("owner") == true, a.bool("shared") == true, a.bool("login") ?: (a.str("email") != null))
     }
 
     /** [status]: "ok" (approve, or turn back on), "blocked", or "declined" (a new request only) */

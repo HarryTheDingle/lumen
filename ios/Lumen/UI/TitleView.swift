@@ -503,8 +503,11 @@ struct TitleView: View {
             HStack(alignment: .bottom, spacing: 30) {
                 info(wide: wide)
                     .frame(maxWidth: wide ? 520 : .infinity, alignment: .leading)
-                Spacer(minLength: 0)
-                if wide { credits.frame(maxWidth: 340, alignment: .leading) }
+                // (wide only: on a phone the spacer's gap took 30 points from Play's line)
+                if wide {
+                    Spacer(minLength: 0)
+                    credits.frame(maxWidth: 340, alignment: .leading)
+                }
             }
             // (a little further in than the rows on a phone: the words over the picture need room from the edge)
             .padding(.horizontal, wide ? 44 : 28)
@@ -657,106 +660,120 @@ struct TitleView: View {
         return ref.type == "series" ? "This episode isn't available to stream yet" : "Not available to stream yet"
     }
 
-    private var buttons: some View {
+    // (one button that turns, as the TV's: Play once there's a stream, else the free app that has it or the Library)
+    private var libraryInstead: Bool { notOut || (available == false && freeApps.isEmpty) }
+
+    private func toggleList() {
         let inList = title.inLibrary
-        let free = freeApps.first
-        // (one button that turns, as the TV's: Play once there's a stream, else the free app that has it or the Library)
-        let libraryInstead = notOut || (available == false && free == nil)
-        func toggleList() {
-            stremio.setInLibrary(!inList)
-            stremio.show(inList ? "Removed from your Library" : "Added to your Library")
+        stremio.setInLibrary(!inList)
+        stremio.show(inList ? "Removed from your Library" : "Added to your Library")
+    }
+
+    private var buttons: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let n = nothingNotice { Text(n).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85)) }
+            // (Play and the round buttons on one line, a little closer together and smaller on a small phone; when its words need more
+            // room than that leaves ("Resume S12, E10", or larger text), Play has the line to itself)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { mainButton(); roundButtons() }
+                HStack(spacing: 8) { mainButton(compact: true); roundButtons(size: 44) }
+                VStack(alignment: .leading, spacing: 10) { mainButton(); HStack(spacing: 12) { roundButtons(size: 44) } }
+            }
+            .frame(maxWidth: 400, alignment: .leading)
         }
-        return VStack(alignment: .leading, spacing: 14) {
-        if let n = nothingNotice { Text(n).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85)) }
-        HStack(spacing: 12) {
-            if libraryInstead {
-                PrimaryPill(label: inList ? "In your Library" : "Add to Library", icon: inList ? "checkmark" : "plus") { toggleList() }
-            } else if available == false, let free {
-                PrimaryPill(label: "Watch on \(free.name)", icon: "arrow.up.forward.app") {
-                    if let url = free.link(title.name) { openURL(url) }
-                }
-            } else {
-                PrimaryPill(label: playLabel, loading: details?.state == .ready && available == nil) { start(details.flatMap(nextVideo)?.id) }
-                    .disabled(details?.state != .ready)
+    }
+
+    @ViewBuilder private func mainButton(compact: Bool = false) -> some View {
+        let inList = title.inLibrary
+        if libraryInstead {
+            PrimaryPill(label: inList ? "In your Library" : "Add to Library", icon: inList ? "checkmark" : "plus", compact: compact) { toggleList() }
+        } else if available == false, let free = freeApps.first {
+            PrimaryPill(label: "Watch on \(free.name)", icon: "arrow.up.forward.app", compact: compact) {
+                if let url = free.link(title.name) { openURL(url) }
             }
-            if !libraryInstead {
-                GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? "Remove from Library" : "Add to Library") { toggleList() }
+        } else {
+            PrimaryPill(label: playLabel, loading: details?.state == .ready && available == nil, compact: compact) { start(details.flatMap(nextVideo)?.id) }
+                .disabled(details?.state != .ready)
+        }
+    }
+
+    @ViewBuilder private func roundButtons(size: CGFloat = 50) -> some View {
+        let inList = title.inLibrary
+        if !libraryInstead {
+            GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? "Remove from Library" : "Add to Library", size: size) { toggleList() }
+        }
+        GlassCircle(icon: userRating != nil ? "star.fill" : "star", label: userRating != nil ? "Rated \(userRating!)/10" : "Rate", size: size) {
+            ratingSheetOpen = true
+        }
+        .foregroundStyle(userRating != nil ? Color.yellow : Color.white)
+        .tint(userRating != nil ? Color.yellow : Color.white)
+        Menu {
+            if hasPlace {
+                Button { start(details.flatMap(nextVideo)?.id, fromStart: true) } label: { Label("Start from the Beginning", systemImage: "arrow.counterclockwise") }
             }
-            GlassCircle(icon: userRating != nil ? "star.fill" : "star", label: userRating != nil ? "Rated \(userRating!)/10" : "Rate") {
-                ratingSheetOpen = true
+            if ref.type == "series", let d = details, d.state == .ready {
+                Button { start(d.shuffled()?.id, shuffle: true) } label: { Label("Shuffle", systemImage: "shuffle") }
             }
-            .foregroundStyle(userRating != nil ? Color.yellow : Color.white)
-            .tint(userRating != nil ? Color.yellow : Color.white)
-            Menu {
-                if hasPlace {
-                    Button { start(details.flatMap(nextVideo)?.id, fromStart: true) } label: { Label("Start from the Beginning", systemImage: "arrow.counterclockwise") }
-                }
-                if ref.type == "series", let d = details, d.state == .ready {
-                    Button { start(d.shuffled()?.id, shuffle: true) } label: { Label("Shuffle", systemImage: "shuffle") }
-                }
-                if !title.watched {
-                    Button { stremio.setWatched(true) } label: { Label("Mark as Watched", systemImage: "eye") }
-                }
-                // (partly seen counts: Unwatched puts it back to the start)
-                if title.watched || (details?.resumeMs ?? 0) > 0 || stremio.isStarted(title) {
-                    Button { stremio.setWatched(false) } label: { Label("Mark as Unwatched", systemImage: "eye.slash") }
-                }
-                if let trailer = title.trailer, let url = URL(string: "https://www.youtube.com/watch?v=\(trailer)") {
-                    Link(destination: url) { Label("Trailer", systemImage: "film") }
-                }
-                Button { reviewsOpen = true } label: { Label("Reviews", systemImage: "star") }
-                // (another cut of the film in the streams: Extended, Encore, a Director's Cut. The tick is the one Play plays)
-                if versions.count > 1 {
-                    Section("Version") {
-                        ForEach(versions) { v in
-                            Button {
-                                Task {
-                                    await stremio.chooseVersion(v.edition)
-                                    versions = await stremio.versions()
-                                    choices = await stremio.streams()
-                                }
-                            } label: { Label("\(v.name) · \(v.label)", systemImage: v.chosen ? "checkmark" : "film.stack") }
-                        }
-                        // (what each version is: Choose a Stream then lists the chosen one's streams only)
-                        Button { versionsInfo = true } label: { Label("What's Different?", systemImage: "info.circle") }
-                    }
-                }
-                if details?.videoId != nil {
-                    Button { streamsOpen = true } label: { Label("Choose a Stream", systemImage: "list.bullet") }
-                }
-                if ref.type == "series", let d = details, d.state == .ready, let v = nextVideo(d) {
-                    Button { episodeDownload = EpisodePick(selected: [v.id], season: v.season ?? 1) } label: { Label("Download…", systemImage: "arrow.down.circle") }
-                }
-                if let pick = current?.picked {
-                    Button { play(pick, in: .otherApp) } label: { Label("Play with External Player", systemImage: "arrow.up.forward.app") }
-                    let sizes = StreamOption.downloadSizes(current?.items ?? [])
-                    if ref.type == "series" {
-                        // (a series: Download… above, with its episodes to tick)
-                    } else if sizes.isEmpty {
-                        // (no sizes known: the whole list, to choose from)
-                        Button { downloadsOpen = true } label: { Label("Download…", systemImage: "arrow.down.circle") }
-                    } else {
-                        Menu {
-                            ForEach(sizes, id: \.option.index) { size in
-                                Button { play(size.option, in: .download) } label: {
-                                    Text(size.name)
-                                    Text([size.option.quality, ByteCountFormatter.string(fromByteCount: Int64(size.option.size), countStyle: .file), size.option.mbpsText, size.option.provider.isEmpty ? nil : size.option.provider].compactMap { $0 }.joined(separator: " · "))
-                                }
+            if !title.watched {
+                Button { stremio.setWatched(true) } label: { Label("Mark as Watched", systemImage: "eye") }
+            }
+            // (partly seen counts: Unwatched puts it back to the start)
+            if title.watched || (details?.resumeMs ?? 0) > 0 || stremio.isStarted(title) {
+                Button { stremio.setWatched(false) } label: { Label("Mark as Unwatched", systemImage: "eye.slash") }
+            }
+            if let trailer = title.trailer, let url = URL(string: "https://www.youtube.com/watch?v=\(trailer)") {
+                Link(destination: url) { Label("Trailer", systemImage: "film") }
+            }
+            Button { reviewsOpen = true } label: { Label("Reviews", systemImage: "star") }
+            // (another cut of the film in the streams: Extended, Encore, a Director's Cut. The tick is the one Play plays)
+            if versions.count > 1 {
+                Section("Version") {
+                    ForEach(versions) { v in
+                        Button {
+                            Task {
+                                await stremio.chooseVersion(v.edition)
+                                versions = await stremio.versions()
+                                choices = await stremio.streams()
                             }
-                            Divider()
-                            // (every stream, with its size: to choose a file yourself)
-                            Button { downloadsOpen = true } label: { Label("More…", systemImage: "list.bullet") }
-                        } label: { Label("Download", systemImage: "arrow.down.circle") }
+                        } label: { Label("\(v.name) · \(v.label)", systemImage: v.chosen ? "checkmark" : "film.stack") }
                     }
+                    // (what each version is: Choose a Stream then lists the chosen one's streams only)
+                    Button { versionsInfo = true } label: { Label("What's Different?", systemImage: "info.circle") }
                 }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 36, height: 36)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            if details?.videoId != nil {
+                Button { streamsOpen = true } label: { Label("Choose a Stream", systemImage: "list.bullet") }
+            }
+            if ref.type == "series", let d = details, d.state == .ready, let v = nextVideo(d) {
+                Button { episodeDownload = EpisodePick(selected: [v.id], season: v.season ?? 1) } label: { Label("Download…", systemImage: "arrow.down.circle") }
+            }
+            if let pick = current?.picked {
+                Button { play(pick, in: .otherApp) } label: { Label("Play with External Player", systemImage: "arrow.up.forward.app") }
+                let sizes = StreamOption.downloadSizes(current?.items ?? [])
+                if ref.type == "series" {
+                    // (a series: Download… above, with its episodes to tick)
+                } else if sizes.isEmpty {
+                    // (no sizes known: the whole list, to choose from)
+                    Button { downloadsOpen = true } label: { Label("Download…", systemImage: "arrow.down.circle") }
+                } else {
+                    Menu {
+                        ForEach(sizes, id: \.option.index) { size in
+                            Button { play(size.option, in: .download) } label: {
+                                Text(size.name)
+                                Text([size.option.quality, ByteCountFormatter.string(fromByteCount: Int64(size.option.size), countStyle: .file), size.option.mbpsText, size.option.provider.isEmpty ? nil : size.option.provider].compactMap { $0 }.joined(separator: " · "))
+                            }
+                        }
+                        Divider()
+                        // (every stream, with its size: to choose a file yourself)
+                        Button { downloadsOpen = true } label: { Label("More…", systemImage: "list.bullet") }
+                    } label: { Label("Download", systemImage: "arrow.down.circle") }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: size - 14, height: size - 14)
         }
-        .frame(maxWidth: 400)
-        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
     }
 
     // MARK: - Trailers, related, about
@@ -966,10 +983,12 @@ struct TitleView: View {
                 } label: { Label("Download…", systemImage: "arrow.down.circle") }
             }
             Divider()
-            if v.watched {
-                Button { stremio.setWatched(video: v.id, false) } label: { Label("Mark as Unwatched", systemImage: "eye.slash") }
-            } else {
+            if !v.watched {
                 Button { stremio.setWatched(video: v.id, true) } label: { Label("Mark as Watched", systemImage: "eye") }
+            }
+            // (part-way through can go either way: unwatched puts it back to the start)
+            if v.watched || (v.progress ?? 0) > 0 {
+                Button { stremio.setWatched(video: v.id, false) } label: { Label("Mark as Unwatched", systemImage: "eye.slash") }
             }
             // (earlier seasons count too: the first of season 2 marks all of season 1)
             if (v.season ?? 0) > 0 && ((v.episode ?? 0) > 1 || (v.season ?? 0) > 1) {

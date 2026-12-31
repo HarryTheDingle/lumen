@@ -624,10 +624,10 @@ class Engine(context: Context) {
                     showOf(args.optString("id"))?.takeIf { it != details?.optJSONObject("meta")?.optString("id") }?.let { show ->
                         details = obj(runCatching { core.phone.open("series", show) }.getOrDefault("{}"))
                     }
-                } else {
-                    core.setWatched(args.optString("id"), args.optBoolean("value"), now())
-                    if (args.optBoolean("value")) core.phone.moveOn(setOf(args.optString("id")), now())
-                }
+                } else if (args.optBoolean("value")) {
+                    core.setWatched(args.optString("id"), true, now())
+                    core.phone.moveOn(setOf(args.optString("id")), now())
+                } else core.phone.markUnwatched(args.optString("id"), now())
                 changed()
             }
             "notInterested" -> {

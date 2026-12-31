@@ -259,6 +259,17 @@ async function stremioUser(authKey) {
   return user && typeof user._id === "string" ? user : null;
 }
 
+/**
+ * Which Lumos account a Stremio account signs in to (the first one stays), and its email, which Manage Accounts shows
+ * for the people who haven't a Lumen login yet. Written only when there's something new, as apps keeping Stremio in step
+ * come through here every few minutes
+ */
+async function rememberStremio(env, user, account) {
+  const email = typeof user.email === "string" ? user.email.trim().toLowerCase().slice(0, 200) || null : null;
+  await env.DB.prepare("INSERT INTO lumos_stremio (stremio, account, at, email) VALUES (?, ?, ?, ?) ON CONFLICT (stremio) DO UPDATE SET email = excluded.email WHERE excluded.email IS NOT NULL AND lumos_stremio.email IS NOT excluded.email")
+    .bind(user._id, account, Date.now(), email).run();
+}
+
 async function handleImport(body, env, account) {
   const authKey = typeof body.authKey === "string" ? body.authKey.trim() : "";
   if (!authKey || authKey.length > 200) return reply(400, { error: "Sign in to Stremio to bring your history across." });
@@ -270,7 +281,7 @@ async function handleImport(body, env, account) {
   }
   if (!user) return reply(401, { error: "Stremio doesn't know this session: sign in again." });
   // (this Stremio account now signs in to this Lumos account: Sign in with Stremio)
-  await env.DB.prepare("INSERT OR IGNORE INTO lumos_stremio (stremio, account, at) VALUES (?, ?, ?)").bind(user._id, account, Date.now()).run();
+  await rememberStremio(env, user, account);
   const r = await importLibrary(env, account, authKey, user);
   return reply(r.status, r.body);
 }
@@ -327,6 +338,7 @@ async function handleStremioSignIn(body, env) {
   const name = deviceName(body.name);
   const known = (await env.DB.prepare("SELECT account FROM lumos_stremio WHERE stremio = ?").bind(user._id).all()).results?.[0]?.account;
   if (known) {
+    await rememberStremio(env, user, known);
     const token = await newDevice(env, known, name);
     return reply(200, { token, account: known, created: false });
   }
@@ -336,7 +348,7 @@ async function handleStremioSignIn(body, env) {
   const listed = !usedLumen && email && (await env.DB.prepare("SELECT 1 n FROM lumos_allowed WHERE email = ?").bind(email).all()).results?.length > 0;
   if (!usedLumen && !listed) return reply(403, { error: `${email || "This Stremio account"} isn't on the list yet. Tell Harry your Stremio email and try again.` });
   const account = `lumos:${randomHex(12)}`;
-  await env.DB.prepare("INSERT OR IGNORE INTO lumos_stremio (stremio, account, at) VALUES (?, ?, ?)").bind(user._id, account, Date.now()).run();
+  await rememberStremio(env, user, account);
   // (two TVs at once: the first one's account)
   const mine = (await env.DB.prepare("SELECT account FROM lumos_stremio WHERE stremio = ?").bind(user._id).all()).results?.[0]?.account || account;
   if (mine === account) {

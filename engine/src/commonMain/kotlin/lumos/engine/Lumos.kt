@@ -405,13 +405,21 @@ class Lumos(private val syncServer: String) {
         // Unwatched is a clean slate (Harry's call): the mark goes, a show's episode marks go with it, and the place is
         // put back to 0 (kept as a removal, as Continue Watching's ✕ does, so other devices forget it too)
         val off = buildJsonObject { put("at", now); put("on", false) }
-        val episodes = if (id.count { it == ':' } == 0) titles("watched:$viewer").keys.filter { it.startsWith("$id:") } else emptyList()
+        val showOf = showOf(id)
+        val episodes = if (showOf == null) titles("watched:$viewer").keys.filter { it.startsWith("$id:") } else emptyList()
         put("watched:$viewer", JsonObject(titles("watched:$viewer") + (listOf(id) + episodes).associateWith { off }), now)
-        val show = id.substringBefore(':')
+        val show = showOf ?: id
         val place = progress()[show]?.obj()?.let(::resume)
         if (place != null && (show == id || place.video == id)) forget(show, now)
     }
 
+
+    /** An episode's show ("tt1:2:5" → "tt1", "kitsu:12:3" → "kitsu:12"), null for a film or a whole show */
+    internal fun showOf(id: String): String? {
+        val parts = id.split(':')
+        if (parts.size < 3) return null
+        return if (parts[0].startsWith("tt")) parts[0] else parts.take(2).joinToString(":")
+    }
 
     /** Several watched at once (one save, and so one sync, rather than one for each) */
     fun setWatchedAll(ids: Collection<String>, on: Boolean, now: Long) {
