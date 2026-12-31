@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import coil3.compose.AsyncImage
 import com.notdxbi.dxbi.tv.lumenphone.Dx
-import kotlin.math.abs
 
 /**
  * A channel as a rectangle tile in its own colour with its logo in white (as Freely and Sky Glass show them): Sky's
@@ -76,72 +75,23 @@ internal fun ChannelTile(
     }
 }
 
+/** A channel's logo alone, on whatever's behind it, or its name when there's none */
+@Composable
+internal fun ChannelMark(logoUrl: String?, name: String, modifier: Modifier = Modifier, textSize: Int = 13) {
+    val url = remember(logoUrl) { logoUrl?.trim()?.takeIf { it.isNotEmpty() }?.let(::sharperSkyLogo) }
+    var failed by remember(url) { mutableStateOf(false) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (url != null && !failed) AsyncImage(url, name, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.fillMaxSize())
+        else Text(name, color = Color.White, fontSize = textSize.sp, lineHeight = (textSize * 1.2f).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Sky's logos come at 150 px from the guide; tiles on a 4K TV want more */
 private fun sharperSkyLogo(url: String): String = url.replace("/newchanlogos/150/150/", "/newchanlogos/300/300/")
 
 private val NEUTRAL_TILE = Dx.Raised
 
-/** Muted tiles for channels with no brand colour known, steady per name */
-private val FALLBACK_TILES = listOf(
-    Color(0xFF2E3A4F), Color(0xFF3B2F4F), Color(0xFF2F4A43), Color(0xFF4A3A2C),
-    Color(0xFF433044), Color(0xFF2C4250), Color(0xFF3E3E46),
-)
-
-/** Brand colours by channel name (most specific first), close to the tiles UK guides use */
-private val BRAND_COLOURS: List<Pair<String, Long>> = listOf(
-    // BBC
-    "bbc one" to 0xFFD8202A, "bbc 1" to 0xFFD8202A, "bbc1" to 0xFFD8202A,
-    "bbc two" to 0xFF1F9C83, "bbc 2" to 0xFF1F9C83, "bbc2" to 0xFF1F9C83,
-    "bbc three" to 0xFFB0217A, "bbc four" to 0xFF2D3A8C, "bbc news" to 0xFFA4161A,
-    "bbc parliament" to 0xFF1E5C3A, "bbc scotland" to 0xFF233E8B, "bbc alba" to 0xFF2C5E8E,
-    "cbbc" to 0xFF5A9E1E, "cbeebies" to 0xFFE5A100,
-    // ITV
-    "itvbe" to 0xFFB8306E, "itv quiz" to 0xFFF04B4B, "itv4" to 0xFF1F5A41, "itv 4" to 0xFF1F5A41,
-    "itv3" to 0xFF3E1F6E, "itv 3" to 0xFF3E1F6E, "itv2" to 0xFF3D24C8, "itv 2" to 0xFF3D24C8,
-    "itv1" to 0xFF1D5566, "itv 1" to 0xFF1D5566, "itv" to 0xFF1D5566, "stv" to 0xFF1E5AA8,
-    // Channel 4 family
-    "film4" to 0xFF5B2A86, "film 4" to 0xFF5B2A86, "more4" to 0xFF1A7F7A, "more 4" to 0xFF1A7F7A,
-    "e4" to 0xFF6E2C8F, "4seven" to 0xFF2D2D6E, "channel 4" to 0xFF1E1E21,
-    // Channel 5 family
-    "5usa" to 0xFF1F3F8F, "5 usa" to 0xFF1F3F8F, "5star" to 0xFFB23A7A, "5 star" to 0xFFB23A7A,
-    "5action" to 0xFF8F1F1F, "channel 5" to 0xFF2D1B5E,
-    // Sky
-    "sky cinema" to 0xFFC4001A, "sky sports f1" to 0xFFC40000, "sky sports news" to 0xFF0B2A6F,
-    "sky sports premier" to 0xFF3D0A5A, "sky sports football" to 0xFF1B5E20, "sky sports cricket" to 0xFF0D5E3A,
-    "sky sports golf" to 0xFF1C5E2E, "sky sports" to 0xFF0B2A6F, "sky atlantic" to 0xFF0A3B5C,
-    "sky showcase" to 0xFF1F5FA8, "sky news" to 0xFFB4001C, "sky max" to 0xFF4E2A84, "sky witness" to 0xFF8E2B6E,
-    "sky comedy" to 0xFFC27A00, "sky crime" to 0xFFF2C200, "sky documentaries" to 0xFF00757F, "sky history" to 0xFFA4161A,
-    "sky nature" to 0xFF2E7D32, "sky arts" to 0xFF6A1B9A, "sky kids" to 0xFF0E7FC2, "sky mix" to 0xFF2B4FA8,
-    "sky replay" to 0xFF3B3B8F, "sky sci-fi" to 0xFF243A6E, "sky" to 0xFF1F5FA8,
-    // TNT, Premier, Eurosport
-    "tnt sports" to 0xFF2A1458, "premier sports" to 0xFF5A1A6E, "eurosport" to 0xFF102A6E, "laliga" to 0xFFD2232A,
-    "racing tv" to 0xFF1E5631, "sky sports racing" to 0xFF1E5631, "mutv" to 0xFFC8102E, "lfctv" to 0xFFC8102E,
-    // UKTV
-    "u&gold" to 0xFF2A2118, "u & gold" to 0xFF2A2118, "gold" to 0xFF2A2118,
-    "u&dave" to 0xFF0E2A44, "dave" to 0xFF0E2A44, "u&alibi" to 0xFF2A1840, "alibi" to 0xFF2A1840,
-    "u&drama" to 0xFF4A1030, "drama" to 0xFF4A1030, "u&w" to 0xFF3A1240, "u&yesterday" to 0xFF6E4A1E, "yesterday" to 0xFF6E4A1E,
-    "u&eden" to 0xFF2E7D32, "eden" to 0xFF2E7D32,
-    // Discovery / Warner
-    "discovery" to 0xFF0071CE, "dmax" to 0xFF2B2B2B, "quest red" to 0xFFB5122E, "quest" to 0xFFE4002B,
-    "really" to 0xFFE04A8A, "food network" to 0xFFD84315, "hgtv" to 0xFF2E7D32, "tlc" to 0xFF1E5AA8,
-    "animal planet" to 0xFF2E7D32, "investigation discovery" to 0xFF8E1B1B,
-    // others
-    "national geographic" to 0xFF3A3A40, "nat geo" to 0xFF3A3A40, "comedy central" to 0xFF1E1E21,
-    "mtv" to 0xFF2B2B2B, "nickelodeon" to 0xFFE65100, "nick jr" to 0xFF6A1B9A, "nicktoons" to 0xFFE65100,
-    "disney" to 0xFF113CCF, "cartoon network" to 0xFF2B2B2B, "boomerang" to 0xFF1E5AA8, "cartoonito" to 0xFF1E88E5,
-    "s4c" to 0xFFD9531E, "rte" to 0xFF1B4F8C, "virgin media" to 0xFFC8102E, "tg4" to 0xFF2C6E8E,
-    "gb news" to 0xFF1A2E5A, "talktv" to 0xFFB4001C, "al jazeera" to 0xFFC27A00, "cnn" to 0xFFCC0000,
-    "bloomberg" to 0xFF2B2B2B, "cnbc" to 0xFF1E5AA8, "euronews" to 0xFF1E5AA8, "france 24" to 0xFF1E5AA8,
-    "great movies" to 0xFF8E1B1B, "great tv" to 0xFF1E5AA8, "legend" to 0xFF5A1F1F, "talking pictures" to 0xFF3E3E46,
-    "pbs america" to 0xFF1E5AA8, "blaze" to 0xFFB5122E, "together" to 0xFF2E7D5B, "quidem" to 0xFF3E3E46,
-    "qvc" to 0xFF1E5AA8, "ideal world" to 0xFF2E7D32, "jewellery maker" to 0xFF6A1B9A,
-)
-
-internal fun channelBrandColour(name: String): Color {
-    val n = name.lowercase().replace(Regex("\\s+(hd|uhd|fhd|4k|sd|\\+1)\\b"), "").trim()
-    BRAND_COLOURS.firstOrNull { (key, _) -> n.startsWith(key) || n.contains(" $key") || n == key }?.let { return Color(it.second) }
-    return FALLBACK_TILES[abs(n.hashCode()) % FALLBACK_TILES.size]
-}
+internal fun channelBrandColour(name: String): Color = Color(lumos.engine.LivePages.channelColour(name))
 
 /** The guide's logo for a provider channel (Sky's white mark, for the coloured tile), or the provider's own */
 internal fun tileLogoFor(channel: lumos.iptv.CanonicalChannel): String? =

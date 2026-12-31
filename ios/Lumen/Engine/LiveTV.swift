@@ -74,6 +74,7 @@ struct GuideRow: Identifiable, Hashable {
     var favourite: Bool
     var quality: String?
     var catchup: Bool
+    var catchupDays: Int
     var programmes: [Programme]
 
     init?(_ o: JSON) {
@@ -86,6 +87,7 @@ struct GuideRow: Identifiable, Hashable {
         favourite = o.bool("favourite")
         quality = o.text("quality")
         catchup = o.bool("catchup")
+        catchupDays = o.int("catchupDays")
         programmes = o.objects("programmes").compactMap(Programme.init)
     }
 
@@ -132,10 +134,13 @@ struct Fixture: Identifiable, Hashable {
     var broadcasts: [String]
     var ukChannel: String?
     var channels: [Channel]
+    /** The sport's page it belongs on (the engine's LivePages.sportOf) */
+    var page: String
 
     init?(_ o: JSON) {
         guard let id = o.text("id") else { return nil }
         self.id = id
+        page = o.string("page")
         sport = o.string("sport")
         league = o.string("league")
         leagueName = o.string("leagueName")
@@ -194,6 +199,8 @@ final class LiveTV {
     var sportNow: [(channel: LiveChannel, programme: Programme)] = []
     var groups: [(name: String, count: Int)] = []
     var guide: [GuideRow] = []
+    /** The guide's own logos by channel (Sky's white marks, made for a coloured tile) */
+    private(set) var guideLogos: [String: URL] = [:]
     /** The guide's time window (it's asked again when the chosen time leaves it) */
     @ObservationIgnored private var guideWindow: ClosedRange<Date>?
     /** What's playing: the channel, its name and the stream tried (failing over counts up) */
@@ -304,7 +311,32 @@ final class LiveTV {
         let from = date.addingTimeInterval(-3600), to = date.addingTimeInterval(8 * 3600)
         let text = core.phoneLive.guide(nowMs: Self.now(), fromMs: Self.ms(from), toMs: Self.ms(to), sports: false)
         guide = (Json.decode(text) as? [Any])?.compactMap { ($0 as? JSON).flatMap(GuideRow.init) } ?? []
+        guideLogos = guide.reduce(into: [:]) { if let id = $1.channelId, let logo = $1.logo, $0[id] == nil { $0[id] = logo } }
         guideWindow = from...to
+    }
+
+    /** The guide's rows from [from] to [to], for the grid: the channels here to watch, or all of them when none is */
+    func rows(from: Date, to: Date) -> [GuideRow] {
+        guard let core else { return [] }
+        let all = (Json.decode(core.phoneLive.guide(nowMs: Self.now(), fromMs: Self.ms(from), toMs: Self.ms(to), sports: false)) as? [Any])?
+            .compactMap { ($0 as? JSON).flatMap(GuideRow.init) } ?? []
+        let mine = all.filter { $0.channelId != nil }
+        return mine.isEmpty ? all : mine
+    }
+
+    /** The day's guide when it isn't here yet (days gone by, for catch-up, and later in the week) */
+    func loadDay(from: Date, to: Date) async {
+        guard let core, (try? await core.phoneLive.fetchDay(fromMs: Self.ms(from), toMs: Self.ms(to)))?.boolValue == true else { return }
+        core.phoneLive.addDay()
+    }
+
+    /** Pictures found for programmes whose guide has none, by programme */
+    private(set) var backdrops: [String: URL] = [:]
+
+    func findBackdrop(_ p: Programme) async {
+        guard let core, p.icon == nil, !p.sport, backdrops[p.id] == nil else { return }
+        let found = try? await core.enrichEpgProgramme(title: p.title, channelId: p.channelId, category: p.category, description: p.description, imdb: false)
+        if let url = found?.backdrop.flatMap(URL.init(string:)) { backdrops[p.id] = url }
     }
 
     func channels(in group: String) -> [LiveChannel] {
@@ -358,12 +390,21 @@ final class LiveTV {
 
     /**
      * Plays a channel live, or [programme] from catch-up when it's over. [anyway]: after the viewer said Watch Anyway to
-     * someone else being on the provider
+     * someone else being on the provider. [fromStart]: what's on now, from its beginning
      */
-    func play(_ channel: String, name: String, programme: Programme? = nil, anyway: Bool = false) {
-        let catchup = programme.flatMap { $0.end < Date() ? ($0.start, $0.end) : nil }
+    func play(_ channel: String, name: String, programme: Programme? = nil, fromStart: Bool = false, anyway: Bool = false) {
+        let catchup = programme.flatMap { $0.end < Date() || fromStart ? ($0.start, $0.end) : nil }
+        catchupTitle = catchup == nil ? nil : programme?.title
         playing = (channel, name, 0, "", catchup)
         Task { await tune(anyway: anyway) }
+    }
+    /** The programme being caught up on */
+    @ObservationIgnored private var catchupTitle: String?
+
+    /** Watch Anyway: the same channel, or the same programme from catch-up */
+    func playOver(_ c: (channel: String, name: String, text: String, catchup: (Date, Date)?)) {
+        playing = (c.channel, c.name, 0, "", c.catchup)
+        Task { await tune(anyway: true) }
     }
 
     private func tune(anyway: Bool = false) async {
@@ -388,16 +429,16 @@ final class LiveTV {
             "live": p.channel,
             "url": o.string("url"),
             "headers": o.object("headers") ?? [:],
-            "title": p.catchup == nil ? p.name : (now?.title ?? p.name),
+            "title": p.catchup == nil ? p.name : (catchupTitle ?? p.name),
             "subtitle": p.catchup == nil ? (now.map { "\($0.title) · \($0.times)" } ?? "Live") : p.name,
             "streamId": o.string("streamId"),
         ]
         if let logo = o.text("logo") { payload["poster"] = logo }
         // (for the player's rewind: what's on, and whether the channel keeps catch-up)
         let ch = channel(p.channel)
-        if let prog = ch?.now {
-            payload["programmeStart"] = Double(Self.ms(prog.start))
-            payload["programmeEnd"] = Double(Self.ms(prog.end))
+        if let times = p.catchup ?? ch?.now.map({ ($0.start, $0.end) }) {
+            payload["programmeStart"] = Double(Self.ms(times.0))
+            payload["programmeEnd"] = Double(Self.ms(times.1))
         }
         payload["catchupChannel"] = (ch?.catchupDays ?? 0) > 0
         if let c = p.catchup { payload["catchupFrom"] = Double(Self.ms(c.0)) }
@@ -488,6 +529,50 @@ final class LiveTV {
                          upcoming: g.objects("upcoming").compactMap(Fixture.init))
         }
         sportsState = .ready
+    }
+
+    /** Competitions' own photos, by league (its fan art: a race, a fight), for matches with no two sides to show */
+    private(set) var leaguePhotos: [String: [URL]] = [:]
+
+    func photo(_ f: Fixture) -> URL? {
+        guard let list = leaguePhotos[f.league], !list.isEmpty else { return nil }
+        return list[abs(f.name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }) % list.count]
+    }
+
+    func loadPhotos(_ leagues: [String]) async {
+        let want = Set(leagues).filter { leaguePhotos[$0] == nil }.compactMap { l in LivePages.shared.leagueArt(league: l).map { (l, $0) } }
+        guard let core, !want.isEmpty, let text = try? await core.sportsArt(teams: want.map(\.1)), let all = (Json.decode(text) as? JSON)?.object("teams") else { return }
+        for (league, key) in want {
+            if let found = all.object(key)?.strings("fanart").compactMap(URL.init(string:)), !found.isEmpty { leaguePhotos[league] = found }
+        }
+    }
+
+    // MARK: Racing (a series' calendar and its championship)
+
+    struct Standing: Identifiable { var rank: String, name: String, points: String, team: String; var id: String { name } }
+    /** A racing series, by its replays page: ESPN's names for it */
+    static let racingCodes = ["f1": ("f1", "f1"), "indycar": ("indycar", "irl"), "nascar": ("nascar", "nascar-premier")]
+    private(set) var races: [String: [Fixture]] = [:]
+    private(set) var drivers: [String: [Standing]] = [:]
+    private(set) var constructors: [String: [Standing]] = [:]
+
+    func loadRacing(_ page: String) async {
+        guard let core, let (sport, code) = Self.racingCodes[page] else { return }
+        async let f = try? core.phoneLive.fixtures(sport: sport, date: nil, nowMs: Self.now())
+        async let s = try? core.f1Standings(series: code)
+        let (fText, sText) = await (f, s)
+        if let list = fText.flatMap({ Json.decode($0) as? [Any] }) {
+            races[page] = list.compactMap { ($0 as? JSON).flatMap(Fixture.init) }.filter { $0.league.lowercased() == code }.sorted { $0.start < $1.start }
+        }
+        if let o = sText.flatMap({ Json.decode($0) as? JSON }) {
+            func rows(_ key: String) -> [Standing] {
+                o.objects(key).map { r in
+                    let name = r.string("name")
+                    return Standing(rank: r.string("rank"), name: name, points: r.string("points"), team: key == "drivers" ? (page == "f1" ? LivePages.shared.driverTeam(driver: name) : "") : name)
+                }
+            }
+            drivers[page] = rows("drivers"); constructors[page] = rows("constructors")
+        }
     }
 
     func searchTeams(_ q: String) async -> [JSON] {

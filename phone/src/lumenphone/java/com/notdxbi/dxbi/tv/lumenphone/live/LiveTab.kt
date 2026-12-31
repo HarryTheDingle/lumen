@@ -1,8 +1,11 @@
 package com.notdxbi.dxbi.tv.lumenphone.live
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,19 +18,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,13 +38,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,10 +60,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,22 +84,26 @@ import com.notdxbi.dxbi.tv.live.LiveTvRuntime
 import com.notdxbi.dxbi.tv.live.LiveTvStore
 import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Dx
+import com.notdxbi.dxbi.tv.lumenphone.GlassCircle
 import com.notdxbi.dxbi.tv.lumenphone.InlineTitle
 import com.notdxbi.dxbi.tv.lumenphone.InlineTitleHeight
+import com.notdxbi.dxbi.tv.lumenphone.PlayPill
 import com.notdxbi.dxbi.tv.lumenphone.statusBarTop
 import com.notdxbi.dxbi.tv.phone.Stremio
+import java.util.Calendar
 import kotlinx.coroutines.delay
+import lumos.engine.LivePages
 import lumos.iptv.CanonicalChannel
 import lumos.iptv.EpgProgramme
-import lumos.iptv.GuideChannelRow
-import java.util.Calendar
+import lumos.iptv.SportsFixture
 
 internal enum class LivePage(val label: String) { Now("Now"), Guide("Guide"), Sports("Sports") }
 
 /**
- * The TV tab, as the iPhone's TVView has it: Live TV from the profile's providers (added on the TV). Three parts, picked
- * at the top: Now (sport on now, favourites, recently watched, every channel by group), the Guide (a time chosen along the
- * top, each channel's programme then) and Sports. A search under the title finds channels and programmes.
+ * The TV tab, as the iPhone's TVView has it: Live TV from the account's providers (the gear lists them), laid out as the TV
+ * app's is: one big picture, then rows to swipe. Three pages, named along the top over the picture: Now (what's on, by
+ * channel), the Guide (a grid: channels down the side, the day along the top) and Sports. The magnifying glass finds
+ * channels and programmes. Tapping something on now plays it.
  */
 @Composable
 fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
@@ -98,12 +113,16 @@ fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
     LaunchedEffect(Unit) { store.ensureLoaded() }
     var page by rememberSaveable { mutableStateOf(LivePage.Now) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var league by remember { mutableStateOf<Pair<String, List<SportsFixture>>?>(null) }
     var picked by remember { mutableStateOf<Picked?>(null) }
     val sources by store.sources.collectAsState()
+    val restored by store.restored.collectAsState()
     val ui by store.uiState.collectAsState()
-    val list = rememberLazyListState()
-    val collapsed by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    val now = rememberLazyListState()
+    val sports = rememberLazyListState()
+    val found = rememberLazyListState()
 
     // (providers: added, switched off and removed here, as on the TV)
     var providers by rememberSaveable { mutableStateOf(false) }
@@ -114,47 +133,73 @@ fun LiveTab(stremio: Stremio, layout: AppLayout, bottomSpace: Dp) {
         picked?.let { ProgrammeSheet(store, it, emptyList(), onDismiss = { picked = null }) }
         return
     }
+    league?.let { (name, matches) -> LeaguePage(store, name, matches, layout, bottomSpace) { league = null }; return }
 
-    val header: LazyListScope.() -> Unit = {
-        item(key = "title") {
-            Column(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.height(statusBarTop() + InlineTitleHeight))
-                Row(Modifier.fillMaxWidth().padding(start = layout.gutter, end = layout.gutter - 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("TV", color = Dx.Text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable { providers = true }.padding(8.dp)) {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Live TV providers", tint = Dx.Text)
-                    }
-                }
-                SearchField(query, { query = it }, "Channels and programmes", Modifier.padding(start = layout.gutter, end = layout.gutter, top = 10.dp))
-            }
-        }
-        item(key = "parts") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = layout.gutter, vertical = 14.dp), contentAlignment = Alignment.Center) {
-                Segmented(LivePage.entries.map { it.label }, page.ordinal) { page = LivePage.entries[it] }
-            }
-        }
-    }
+    fun stopSearching() { searching = false; query = "" }
+    BackHandler(enabled = searching) { stopSearching() }
 
-    Box(Modifier.fillMaxSize().background(Dx.Background)) {
-        val searching = query.isNotBlank()
-        if (page == LivePage.Sports && !searching && sources.isNotEmpty()) {
-            SportsPage(store, layout, bottomSpace, list, header)
-        } else LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomSpace + 30.dp)) {
-            header()
-            when {
-                searching -> searchResults(store, query.trim(), layout) { picked = it }
-                sources.isEmpty() && !ui.loading -> item(key = "none") {
-                    EmptyNote("No Live TV Yet", "Add your IPTV provider (an Xtream login, M3U link or Stalker portal) and your channels, guide and sport show here, and on your other devices too.") {
-                        LiveButton("Add a Provider", onClick = { providers = true })
-                    }
-                }
-                page == LivePage.Now -> nowPage(store, layout, onGroup = { group = it }) { picked = it }
-                else -> guidePage(store, layout) { picked = it }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Dx.Background)) {
+        val hero = heroHeight(layout, maxHeight)
+        val below = statusBarTop() + TopBarHeight
+        // (scrolled off the picture: the names along the top need something behind them)
+        val list = if (page == LivePage.Now) now else sports
+        val far = with(LocalDensity.current) { (hero * 0.45f).toPx() }
+        val past by remember(list, far) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > far } }
+        when {
+            searching -> LazyColumn(Modifier.fillMaxSize(), state = found, contentPadding = PaddingValues(top = below + 10.dp, bottom = bottomSpace + 30.dp)) {
+                if (query.isNotBlank()) searchResults(store, query.trim(), layout) { picked = it }
             }
+            // (Sports needs no provider: replays come from the addons, fixtures from the web)
+            sources.isEmpty() && restored && !ui.loading && page != LivePage.Sports -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyNote("No Live TV Yet", "Add your IPTV provider (an Xtream login, M3U link or Stalker portal) and your channels, guide and sport show here, and on your other devices too.") {
+                    LiveButton("Add a Provider", onClick = { providers = true })
+                }
+            }
+            page == LivePage.Now -> LazyColumn(Modifier.fillMaxSize(), state = now, contentPadding = PaddingValues(bottom = bottomSpace + 30.dp)) { nowPage(store, layout, hero, onGroup = { group = it }) { picked = it } }
+            page == LivePage.Guide -> TvGuide(store, layout, bottomSpace, below + 4.dp) { picked = it }
+            else -> SportsPage(store, layout, bottomSpace, hero, sports) { name, l -> league = name to l }
         }
-        InlineTitle(if (collapsed) "TV" else "", list)
+        TopBar(page, { page = it }, searching, query, { query = it }, solid = searching || page == LivePage.Guide || past, below = page != LivePage.Guide || searching, layout,
+            onSearch = { searching = true }, onCancel = ::stopSearching, onProviders = { providers = true })
     }
     picked?.let { ProgrammeSheet(store, it, emptyList(), onDismiss = { picked = null }) }
+}
+
+private val TopBarHeight = 52.dp
+
+/** The page names over the picture, with search and the providers beside them; or the search field */
+@Composable
+private fun TopBar(
+    page: LivePage, onPage: (LivePage) -> Unit, searching: Boolean, query: String, onQuery: (String) -> Unit, solid: Boolean, /** The page runs on under it */ below: Boolean,
+    layout: AppLayout, onSearch: () -> Unit, onCancel: () -> Unit, onProviders: () -> Unit,
+) {
+    val fade by animateFloatAsState(if (solid) 1f else 0f, label = "bar")
+    val focus = remember { FocusRequester() }
+    Box {
+        val tail = if (below) 18.dp else 0.dp
+        Box(Modifier.fillMaxWidth().height(statusBarTop() + TopBarHeight + tail).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.6f to Color.Black.copy(alpha = 0.5f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxWidth().height(statusBarTop() + TopBarHeight + tail).graphicsLayer { alpha = fade }.background(if (below) Brush.verticalGradient(0.7f to Color.Black, 1f to Color.Transparent) else SolidColor(Color.Black)))
+        Row(
+            Modifier.fillMaxWidth().padding(top = statusBarTop()).height(TopBarHeight).padding(start = if (searching) 14.dp else layout.gutter, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (searching) {
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                SearchField(query, onQuery, "Channels and programmes", Modifier.weight(1f).focusRequester(focus))
+                Text("Cancel", color = Dx.Text, fontSize = 17.sp, modifier = Modifier.clip(CircleShape).clickable(onClick = onCancel).padding(horizontal = 6.dp, vertical = 10.dp))
+            } else {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    LivePage.entries.forEach { p ->
+                        Box(Modifier.height(44.dp).clickable(remember { MutableInteractionSource() }, null) { onPage(p) }.semantics { selected = p == page }, contentAlignment = Alignment.Center) {
+                            Text(p.label, style = TextStyle(color = Color.White.copy(alpha = if (p == page) 1f else 0.66f), fontSize = 22.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Bold, shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 12f)), maxLines = 1)
+                        }
+                    }
+                }
+                GlassCircle(size = 44.dp, onClick = onSearch) { Icon(Icons.Filled.Search, "Search", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                GlassCircle(size = 44.dp, onClick = onProviders) { Icon(Icons.Outlined.Settings, "Live TV providers", tint = Color.White, modifier = Modifier.size(22.dp)) }
+            }
+        }
+    }
 }
 
 // MARK: - Pieces
@@ -220,7 +265,8 @@ internal fun ChannelLogo(url: String?, name: String, width: Dp = 64.dp, height: 
     }
 }
 
-internal fun logoOf(ch: CanonicalChannel): String? = ch.logoUrl?.takeIf { it.isNotBlank() } ?: tileLogoFor(ch)
+/** (the guide's logo first, as everywhere else in the tab) */
+internal fun logoOf(ch: CanonicalChannel): String? = tileLogoFor(ch)
 
 /** How far through a programme it is: a thin white line */
 @Composable
@@ -233,24 +279,6 @@ internal fun LiveProgress(value: Float, modifier: Modifier = Modifier) {
 private fun EpgProgramme.progress(now: Long) = ((now - startMs).toFloat() / (endMs - startMs).coerceAtLeast(1L))
 private fun EpgProgramme.isOn(now: Long) = startMs <= now && endMs > now
 private fun EpgProgramme.times() = LiveTime.range(startMs, endMs)
-
-/** A channel as a card: its logo, what's on and how far through */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ChannelCard(ch: CanonicalChannel, now: EpgProgramme?, nowMs: Long, width: Dp, onClick: () -> Unit, onLong: () -> Unit) {
-    Column(
-        Modifier.width(width).height(width * 0.62f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF1C1C1C))
-            .combinedClickable(onClick = onClick, onLongClick = onLong).padding(12.dp),
-    ) {
-        ChannelLogo(logoOf(ch), ch.name, 84.dp, 48.dp)
-        Spacer(Modifier.weight(1f))
-        Text(now?.title ?: ch.name, color = Dx.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (now != null) {
-            LiveProgress(now.progress(nowMs), Modifier.padding(top = 6.dp))
-            Text("${((now.endMs - nowMs) / 60_000L).coerceAtLeast(0)} min left", color = Dx.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-    }
-}
 
 /** A channel in a list: logo, what's on now (with how far through) and what's next */
 @OptIn(ExperimentalFoundationApi::class)
@@ -274,7 +302,7 @@ private fun ChannelLine(store: LiveTvStore, ch: CanonicalChannel, nowMs: Long, f
 
 // MARK: - Now
 
-private fun LazyListScope.nowPage(store: LiveTvStore, layout: AppLayout, onGroup: (String) -> Unit, onPick: (Picked) -> Unit) {
+private fun LazyListScope.nowPage(store: LiveTvStore, layout: AppLayout, hero: Dp, onGroup: (String) -> Unit, onPick: (Picked) -> Unit) {
     item(key = "now") {
         val context = LocalContext.current
         val channels by store.channels.collectAsState()
@@ -283,36 +311,57 @@ private fun LazyListScope.nowPage(store: LiveTvStore, layout: AppLayout, onGroup
         val favs by store.favourites.collectAsState()
         val recents by store.recents.collectAsState()
         val categories by store.categories.collectAsState()
+        val version by store.epgVersion.collectAsState()
+        val found by store.enrichments.collectAsState()
         val nowMs = rememberMinute()
-        when {
-            channels.isEmpty() && (ui.loading || ui.refreshing) -> Row(Modifier.fillMaxWidth().padding(top = 60.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (channels.isEmpty()) {
+            if (ui.error != null && !ui.loading && !ui.refreshing) EmptyNote("Live TV Didn't Load", ui.error!!, Modifier.padding(top = hero * 0.4f))
+            else Row(Modifier.fillMaxWidth().padding(top = hero * 0.7f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 LiveSpinner(Modifier.size(20.dp)); Text("  Finding your channels…", color = Dx.Muted)
             }
-            channels.isEmpty() && ui.error != null -> EmptyNote("Live TV Didn't Load", ui.error!!)
-            else -> Column {
-                @Composable
-                fun cards(title: String, list: List<Pair<CanonicalChannel, EpgProgramme?>>, width: Dp) {
-                    Column(Modifier.padding(bottom = 28.dp)) {
-                        Text(title, color = Dx.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = layout.gutter).padding(bottom = 10.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = layout.gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(list, key = { it.first.id }) { (ch, p) ->
-                                ChannelCard(ch, p, nowMs, width, onClick = { store.playLive(context, ch) }, onLong = { onPick(Picked(ch, p)) })
+            return@item
+        }
+        val mine = remember(favs, version, nowMs) { favs.map { it to store.nowAndNext(it, nowMs).first } }
+        val seen = remember(recents, version, nowMs) { recents.take(12).map { it to store.nowAndNext(it, nowMs).first } }
+        // What the big picture shows: live sport with a photo, then something with one on a channel you watch, then whatever's on
+        val top: Pair<CanonicalChannel, EpgProgramme?>? = remember(sport, mine, seen) {
+            val on = (seen + mine).filter { it.second != null }
+            sport.firstOrNull { !it.second.iconUrl.isNullOrBlank() } ?: on.firstOrNull { !it.second?.iconUrl.isNullOrBlank() } ?: on.firstOrNull() ?: sport.firstOrNull() ?: seen.firstOrNull() ?: mine.firstOrNull()
+        }
+        Column {
+            if (top != null) {
+                val (ch, p) = top
+                LaunchedEffect(p?.id) { if (p != null && !p.isLiveSport && p.iconUrl.isNullOrBlank()) store.enrichIfMissing(ch.id, p, forceArtwork = true) }
+                val photo = p?.let { it.iconUrl?.takeIf { u -> u.isNotBlank() } ?: found[it.id]?.backdrop?.takeIf { u -> u.isNotBlank() } }
+                val favourite = favs.any { it.id == ch.id }
+                TvHero(photo?.let { TvArt.Photo(it, null, channelBrandColour(ch.name)) } ?: TvArt.Channel(ch.name, tileLogoFor(ch)),
+                    if (p == null) "Last watched" else ch.name, p?.title ?: ch.name, p?.let { "On now until ${LiveTime.hm(it.endMs)}" } ?: "On now", hero, layout, live = true) {
+                    PlayPill("Watch Live", modifier = Modifier.weight(1f)) { store.playLive(context, ch) }
+                    GlassCircle(onClick = { store.toggleFavourite(ch.id) }) { Icon(if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (favourite) "Remove from Favourites" else "Add to Favourites", tint = Color.White) }
+                }
+            } else TvHero(TvArt.Symbol(Icons.Filled.Tv), "Live TV", "%,d channels".format(channels.size), "Tap a group to see what's on.", hero * 0.75f, layout) {}
+            @Composable
+            fun cards(title: String, list: List<Pair<CanonicalChannel, EpgProgramme?>>) = Shelf(title, layout) {
+                items(list, key = { it.first.id }) { (ch, p) ->
+                    ChannelCard(ch, p, nowMs, if (layout.compact) 164.dp else 200.dp, onClick = { store.playLive(context, ch) }, onLong = { onPick(Picked(ch, p)) })
+                }
+            }
+            if (mine.isNotEmpty()) cards("Favourites", mine)
+            if (sport.isNotEmpty()) cards("Sport On Now", sport.distinctBy { it.first.id })
+            if (seen.isNotEmpty()) cards("Recently Watched", seen)
+            Column(Modifier.padding(horizontal = layout.gutter).padding(top = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Browse Channels", color = Dx.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                val across = columns(layout)
+                categories.filter { it.second > 0 }.chunked(across).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (cat, count) ->
+                            Column(Modifier.weight(1f).height(84.dp).clip(RoundedCornerShape(16.dp)).background(Color(LivePages.groupColour(cat.label))).clickable { onGroup(cat.name) }.padding(14.dp)) {
+                                Text(cat.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.weight(1f))
+                                Text("$count channel${if (count == 1) "" else "s"}", color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
                         }
-                    }
-                }
-                if (sport.isNotEmpty()) cards("Sport On Now", sport, 240.dp)
-                if (favs.isNotEmpty()) cards("Favourites", favs.map { it to store.nowAndNext(it, nowMs).first }, 200.dp)
-                if (recents.isNotEmpty()) cards("Recently Watched", recents.take(12).map { it to store.nowAndNext(it, nowMs).first }, 200.dp)
-                Column(Modifier.padding(horizontal = layout.gutter)) {
-                    Text("All Channels", color = Dx.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-                    categories.filter { it.second > 0 }.forEach { (cat, count) ->
-                        Row(Modifier.fillMaxWidth().clickable { onGroup(cat.name) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(cat.label, color = Dx.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text("$count", color = Dx.Muted, fontSize = 17.sp)
-                            Icon(Icons.Filled.ChevronRight, null, tint = Dx.Faint, modifier = Modifier.padding(start = 4.dp).size(18.dp))
-                        }
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.16f)))
+                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -320,27 +369,38 @@ private fun LazyListScope.nowPage(store: LiveTvStore, layout: AppLayout, onGroup
     }
 }
 
-/** Every channel in a group (Entertainment, Sports, News…) */
+/** How many tiles go across, each at least 150 wide */
+private fun columns(layout: AppLayout): Int = ((layout.contentWidth - layout.gutter * 2 + 14.dp) / 164.dp).toInt().coerceAtLeast(2)
+
+/** Every channel in a group (Entertainment, Sports, News…), as tiles */
 @Composable
 private fun ChannelGroup(store: LiveTvStore, group: String, layout: AppLayout, bottomSpace: Dp, onBack: () -> Unit, onPick: (Picked) -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val channels by store.channels.collectAsState()
     val prefs by store.prefs.collectAsState()
-    val shown = remember(channels, prefs, group) { channels.filter { it.category.name == group && it.id !in prefs.hiddenChannels } }
+    val version by store.epgVersion.collectAsState()
+    val shown = remember(channels, prefs, group) { channels.filter { it.category.name == group && it.id !in prefs.hiddenChannels }.sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.name })) }
     val zap = remember(shown) { shown.map { it.id } }
     val label = shown.firstOrNull()?.category?.label ?: group
-    val list = rememberLazyListState()
+    val grid = rememberLazyGridState()
+    val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 4 } }
     val nowMs = rememberMinute()
+    val across = columns(layout)
+    val width = (layout.contentWidth - layout.gutter * 2 - 14.dp * (across - 1)) / across
     Box(Modifier.fillMaxSize().background(Dx.Background)) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = statusBarTop() + InlineTitleHeight + 4.dp, bottom = bottomSpace + 24.dp)) {
+        LazyVerticalGrid(
+            GridCells.Fixed(across), Modifier.fillMaxSize(), state = grid,
+            contentPadding = PaddingValues(start = layout.gutter, end = layout.gutter, top = statusBarTop() + InlineTitleHeight + 10.dp, bottom = bottomSpace + 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
             items(shown, key = { it.id }) { ch ->
-                ChannelLine(store, ch, nowMs, ch.id in prefs.favourites, layout,
-                    onClick = { store.playLive(context, ch, zapChannelIds = zap) },
-                    onLong = { onPick(Picked(ch, store.nowAndNext(ch, nowMs).first)) })
+                val now = remember(ch.id, version, nowMs) { store.nowAndNext(ch, nowMs).first }
+                LaunchedEffect(ch.id, now == null) { if (now == null) store.fetchChannelEpgIfMissing(ch) }
+                ChannelCard(ch, now, nowMs, width, onClick = { store.playLive(context, ch, zapChannelIds = zap) }, onLong = { onPick(Picked(ch, now)) })
             }
         }
-        InlineTitle(label, list)
+        InlineTitle(label, scrolled)
         BackButton(onBack)
     }
 }
@@ -354,15 +414,7 @@ internal fun BackButton(onBack: () -> Unit) {
     }
 }
 
-// MARK: - Guide
-
-private fun halfHours(now: Long): List<Long> {
-    val c = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-    val m = c.get(Calendar.MINUTE)
-    c.set(Calendar.MINUTE, if (m < 30) 30 else 0)
-    if (m >= 30) c.add(Calendar.HOUR_OF_DAY, 1)
-    return (0 until 48).map { c.timeInMillis + it * 1_800_000L }
-}
+// MARK: - Search
 
 private fun dayPrefix(t: Long): String {
     val today = Calendar.getInstance()
@@ -370,102 +422,6 @@ private fun dayPrefix(t: Long): String {
     val days = (d.get(Calendar.YEAR) * 400 + d.get(Calendar.DAY_OF_YEAR)) - (today.get(Calendar.YEAR) * 400 + today.get(Calendar.DAY_OF_YEAR))
     return when (days) { 0 -> ""; 1 -> "Tomorrow "; else -> java.text.SimpleDateFormat("EEE ", java.util.Locale.UK).format(java.util.Date(t)) }
 }
-
-@Composable
-private fun TimeChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(CircleShape).background(if (on) Color.White else Color(0xFF292929)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text(text, color = if (on) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-}
-
-private fun LazyListScope.guidePage(store: LiveTvStore, layout: AppLayout, onPick: (Picked) -> Unit) {
-    item(key = "guide") {
-        val context = LocalContext.current
-        val rows by store.mainGuideRows.collectAsState()
-        val prefs by store.prefs.collectAsState()
-        val channels by store.channels.collectAsState()
-        val version by store.epgVersion.collectAsState()
-        val ui by store.uiState.collectAsState()
-        val nowMs = rememberMinute()
-        var at by rememberSaveable { mutableStateOf<Long?>(null) }
-        val whenMs = at ?: nowMs
-        val times = remember(nowMs / 1_800_000L) { halfHours(nowMs) }
-        val visible = remember(rows, prefs, channels) {
-            val playable = rows.filter { it.isPlayable && it.linkedChannel != null && it.linkedChannel!!.id !in prefs.hiddenChannels }
-            playable.ifEmpty { if (channels.isEmpty()) emptyList() else rows.filter { it.linkedChannel?.id !in prefs.hiddenChannels } }
-        }
-        val zap = remember(visible) { visible.mapNotNull { it.linkedChannel?.id } }
-        Column {
-            LazyRow(contentPadding = PaddingValues(horizontal = layout.gutter), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                item { TimeChip("Now", at == null) { at = null } }
-                items(times) { t -> TimeChip(dayPrefix(t) + LiveTime.hm(t), at == t) { at = t } }
-            }
-            if (visible.isEmpty()) {
-                if (ui.loading || ui.refreshing) Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) { LiveSpinner() }
-                else EmptyNote("No Guide", "The TV guide didn't load. Try again in a moment.")
-            }
-            visible.forEach { row -> GuideLine(store, row, whenMs, nowMs, version, layout, zap, onPick) }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun GuideLine(store: LiveTvStore, row: GuideChannelRow, whenMs: Long, nowMs: Long, version: Long, layout: AppLayout, zap: List<String>, onPick: (Picked) -> Unit) {
-    val context = LocalContext.current
-    val ch = row.linkedChannel
-    val progs = remember(row, version, whenMs / 60_000) {
-        store.programmesForWindow(ch, row.guideChannel.id, whenMs - 6 * 3_600_000L, whenMs + 10 * 3_600_000L).sortedBy { it.startMs }
-    }
-    LaunchedEffect(ch?.id, progs.isEmpty()) { if (ch != null && progs.isEmpty()) store.fetchChannelEpgIfMissing(ch) }
-    val p = progs.firstOrNull { it.startMs <= whenMs && it.endMs > whenMs }
-    val next = p?.let { cur -> progs.firstOrNull { it.startMs >= cur.endMs } }
-    val onNow = p?.isOn(nowMs) == true
-    val wide = !layout.compact
-    Row(
-        Modifier.fillMaxWidth()
-            .combinedClickable(
-                onClick = { if (onNow && ch != null) store.playGuideRow(context, row, zap) else if (ch != null) onPick(Picked(ch, p)) },
-                onLongClick = { if (ch != null) onPick(Picked(ch, p)) },
-            )
-            .padding(horizontal = layout.gutter, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ChannelLogo(row.logoUrl, row.guideChannel.name)
-        Column(Modifier.then(if (wide) Modifier.width(320.dp) else Modifier.weight(1f)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(p?.title ?: "No information", color = if (p == null) Dx.Muted else Dx.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (p != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(p.times(), color = Dx.Muted, fontSize = 12.sp)
-                if (onNow) LiveProgress(p.progress(nowMs), Modifier.width(60.dp))
-            }
-            if (next != null && !wide) Text("Then ${next.title}", color = Dx.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        // A tablet's width: what's on after, side by side, like a TV guide
-        if (wide && next != null && ch != null) {
-            Later(next) { onPick(Picked(ch, next)) }
-            progs.firstOrNull { it.startMs >= next.endMs }?.let { then -> Later(then) { onPick(Picked(ch, then)) } }
-        }
-        if (wide) Spacer(Modifier.weight(1f))
-        if (ch == null) Text("Not on your providers", color = Dx.Faint, fontSize = 11.sp)
-        else if (onNow) Icon(Icons.Filled.PlayCircle, "Watch", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(30.dp))
-    }
-    Box(Modifier.padding(start = layout.gutter + 78.dp).fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.14f)))
-}
-
-@Composable
-private fun Later(p: EpgProgramme, onClick: () -> Unit) {
-    Row(Modifier.width(220.dp).clickable(onClick = onClick)) {
-        Box(Modifier.width(1.dp).height(36.dp).background(Color.White.copy(alpha = 0.12f)))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(p.title, color = Dx.Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(p.times(), color = Dx.Faint, fontSize = 12.sp)
-        }
-    }
-}
-
-// MARK: - Search
 
 private fun LazyListScope.searchResults(store: LiveTvStore, query: String, layout: AppLayout, onPick: (Picked) -> Unit) {
     item(key = "search") {

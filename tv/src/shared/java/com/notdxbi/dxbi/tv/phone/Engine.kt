@@ -43,7 +43,7 @@ class Engine(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + one)
 
     /** The Lumos engine: addons, TorBox, sync */
-    val core = Lumos(SYNC)
+    val core = Lumos(server(app))
 
     private val states = HashMap<String, MutableStateFlow<JSONObject?>>()
 
@@ -1161,6 +1161,12 @@ class Engine(context: Context) {
 
     companion object {
         const val SYNC = "https://lumos-sync.hedigital.workers.dev"
+
+        /** The sync server; a debug build can be pointed at a local one (sync/serve.mjs): adb shell settings put global lumen_sync http://localhost:8787 */
+        private fun server(app: Context): String {
+            val debug = app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            return if (debug) android.provider.Settings.Global.getString(app.contentResolver, "lumen_sync")?.takeIf { it.isNotBlank() } ?: SYNC else SYNC
+        }
         const val CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
         /** The subtitle language a video starts in (Lumen took Stremio's, English); it shows only when the audio isn't in it */
         const val SUBTITLES = "eng"

@@ -450,6 +450,24 @@ class ChannelNormalizerTest {
     }
 
     @Test
+    fun generalUsGroupsMakeUsTvAndLocalStationsStayOut() {
+        val channels = ChannelNormalizer.normalizeAndMerge(
+            sources = listOf(xtreamSrc),
+            rawStreams = listOf(
+                rawStream("tv", xtreamSrc, "US: BRAVO HD", group = "US| TV ᴴᴰ", url = "https://x.test/1.ts"),
+                rawStream("prime", xtreamSrc, "US: HGTV", group = "US| PRIME ᴿᴬᵂ", url = "https://x.test/2.ts"),
+                rawStream("named", xtreamSrc, "USA | Lifetime", group = "4K| UHD", url = "https://x.test/3.ts"),
+                rawStream("local", xtreamSrc, "US: NBC 4 NEW YORK", group = "US| NBC NETWORK", url = "https://x.test/4.ts"),
+                rawStream("uk", xtreamSrc, "UK: BBC One", group = "UK| GENERAL", url = "https://x.test/5.ts"),
+            ),
+            prefs = IptvProfilePrefs(showNonUk = false),
+        )
+        assertEquals("US TV", ChannelCategory.US_ENGLISH.label)
+        assertEquals(setOf("tv", "prime", "named"), channels.filter { it.category == ChannelCategory.US_ENGLISH }.flatMap { c -> c.streams.map { it.id } }.toSet())
+        assertFalse(channels.any { c -> c.streams.any { it.id == "local" } })
+    }
+
+    @Test
     fun keepsNigmaTvSuperscriptUkGroupsAndFiltersForeignAndBloatBouquets() {
         val keptGroups = listOf(
             "UK| GENERAL ᴴᴰ/ᴿᴬᵂ",

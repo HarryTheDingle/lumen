@@ -9,6 +9,8 @@ struct RaceReplay: Identifiable, Hashable {
     let position: Double, duration: Double, watched: Bool
 
     var id: String { key }
+    /** The race itself, not qualifying or a show */
+    var isRace: Bool { session.isEmpty || session == "Race" }
     /** How far through, for the bar on its card; 0 when it's not started or done */
     var progress: Double { watched || duration <= 0 ? 0 : position / duration }
 

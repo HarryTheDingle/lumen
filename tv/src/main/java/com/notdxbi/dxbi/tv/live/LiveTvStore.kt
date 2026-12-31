@@ -470,6 +470,30 @@ class LiveTvStore(
         }
     }
 
+    /** The guide's days fetched one at a time (beyond the day back and five on that a refresh brings), and the refresh they add to */
+    private val guideDays = mutableSetOf<Long>()
+    private var guideDaysOf = -1L
+
+    /** Fetches the UK guide between [fromMs] and [toMs] when it isn't here yet: days gone by for catch-up, and later in the week */
+    suspend fun loadGuideDay(fromMs: Long, toMs: Long) = withContext(Dispatchers.IO) {
+        val at = lastUkEpgFetchedAtMs
+        synchronized(epgLock) { if (guideDaysOf != at) { guideDays.clear(); guideDaysOf = at } }
+        if (at > 0L && fromMs >= at - EPG_PAST_WINDOW_MS && toMs <= at + EPG_FUTURE_WINDOW_MS) return@withContext
+        if (synchronized(epgLock) { fromMs in guideDays } || !engine.core.signedIn) return@withContext
+        val json = runCatching { engine.core.ukEpg(fromMs, toMs) }.getOrNull() ?: return@withContext
+        // (read aside, so the guide on screen isn't held up)
+        val aside = engine.core.newIptvRepository()
+        runCatching { aside.loadUkEpgJson(json) }
+        val list = aside.epg.exportBuiltInProgrammes()
+        if (list.isEmpty()) return@withContext
+        synchronized(epgLock) { repo.epg.putBuiltInUkEpg(list); guideDays += fromMs }
+        _epgVersion.value = _epgVersion.value + 1L
+    }
+
+    /** A racing series' races on ESPN's board for now (the day's own board leaves some out) */
+    suspend fun raceFixtures(sport: String, leagueCode: String): List<SportsFixture> =
+        runCatching { engine.sportsFixtures(sport) }.getOrDefault(emptyList()).filter { it.league.equals(leagueCode, true) }.sortedBy { it.startMs }
+
     fun catchupFor(channel: CanonicalChannel, nowMs: Long = System.currentTimeMillis()): List<EpgProgramme> =
         synchronized(epgLock) { repo.epg.catchupProgrammes(channel, nowMs) }
 

@@ -66,6 +66,11 @@ final class Page: NSObject {
         // (the engine has no clock of its own: without this, what it keeps for a while it keeps for ever)
         core.clock = { KotlinLong(value: Page.now) }
         if let saved = try? String(contentsOf: stateFile, encoding: .utf8) { core.restore(saved: saved) }
+        #if DEBUG
+        // (a test launch against a local server, sync/serve.mjs: an unsigned simulator build's Keychain keeps nothing)
+        let env = ProcessInfo.processInfo.environment
+        if env["LUMOS_SYNC"]?.isEmpty == false, let token = env["LUMOS_TOKEN"] { Keychain.set("token", token); Keychain.set("account", "lumos:test"); core.useSession(token: token, account: "lumos:test") }
+        #endif
         if let token = Keychain.get("token"), let account = Keychain.get("account") { core.useSession(token: token, account: account) }
         core.useStremio(authKey: Keychain.get("stremio"))
         configure()

@@ -1,5 +1,13 @@
 package com.notdxbi.dxbi.tv.lumenphone.live
 
+import lumos.iptv.CanonicalChannel
+import com.notdxbi.dxbi.tv.lumenphone.PlayPill
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +62,7 @@ import org.json.JSONObject
 /** One match: the score between the crests, the goals and cards, the stats and the line-ups (refreshed every half minute while live) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MatchSheet(store: LiveTvStore, fixture: SportsFixture, hideScores: Boolean, reminded: Boolean, onWatch: () -> Unit, onRemind: () -> Unit, onDismiss: () -> Unit) {
+internal fun MatchSheet(store: LiveTvStore, fixture: SportsFixture, hideScores: Boolean, reminded: Boolean, /** The channels here with it on */ here: List<CanonicalChannel>, photo: String?, onWatch: (CanonicalChannel?) -> Unit, onRemind: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var match by remember { mutableStateOf<JSONObject?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -73,38 +81,28 @@ internal fun MatchSheet(store: LiveTvStore, fixture: SportsFixture, hideScores: 
     val live = status == "LIVE"
     val home = m?.optJSONObject("home"); val away = m?.optJSONObject("away")
     fun nm(o: JSONObject?, f: String?) = o?.optString("name")?.takeIf { it.isNotBlank() && it != "null" } ?: f ?: ""
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF111A2C)) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Crest(home?.optString("logoUrl") ?: fixture.home?.logoUrl, nm(home, fixture.home?.name), 64.dp)
-                    Text(nm(home, fixture.home?.name), color = Dx.Text, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        when (status) { "LIVE" -> "Live" + (m?.optString("clock")?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""); "FINAL" -> "Full time"; else -> "Kick-off ${LiveTime.hm(fixture.startMs)}" },
-                        color = if (live) Color(0xFFE5484D) else Dx.Text, style = MaterialTheme.typography.labelLarge,
-                    )
-                    Text(
-                        if (status == "UPCOMING") "v" else if (hideScores) "–" else "${home?.optString("score") ?: fixture.home?.score ?: "0"} – ${away?.optString("score") ?: fixture.away?.score ?: "0"}",
-                        color = Dx.Text, style = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
-                    )
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Crest(away?.optString("logoUrl") ?: fixture.away?.logoUrl, nm(away, fixture.away?.name), 64.dp)
-                    Text(nm(away, fixture.away?.name), color = Dx.Text, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
-                }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1C1C1E)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
+            Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(20.dp)).background(Dx.Raised), contentAlignment = Alignment.Center) {
+                if (fixture.sided) Row(Modifier.fillMaxSize().teamColours(fixture.home!!.name, fixture.away!!.name), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Crest(fixture.home, 84.dp) }
+                    if (status != "UPCOMING" && !hideScores) Text("${home?.optString("score") ?: fixture.home?.score ?: "0"} – ${away?.optString("score") ?: fixture.away?.score ?: "0"}", color = Color.White, style = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Crest(fixture.away, 84.dp) }
+                } else if (photo != null) AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Text(listOfNotNull(fixture.leagueName.takeIf { it.isNotBlank() }, m?.optString("venue")?.takeIf { it.isNotBlank() && it != "null" }, fixture.ukChannelName).joinToString("  ·  "), color = Dx.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            Text(fixture.title, color = Dx.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 14.dp))
+            Text(listOfNotNull(fixture.leagueName, m?.optString("venue")?.takeIf { it != "null" } ?: fixture.venue).filter { it.isNotBlank() }.joinToString(" · "), color = Dx.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(if (live) listOfNotNull("Live", m?.optString("clock")?.takeIf { it.isNotBlank() && it != "null" } ?: fixture.clock).joinToString(" · ") else fixture.line(true, here.firstOrNull()?.name), color = Dx.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+            Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    live -> LiveButton("Watch" + (fixture.ukChannelName?.let { " on $it" } ?: ""), onClick = onWatch)
-                    status == "UPCOMING" -> LiveButton(if (reminded) "Reminder set" else "Remind me", primary = !reminded, onClick = onRemind)
-                    else -> replay?.let { r -> LiveButton("Watch replay on ${r.channel.name}", onClick = { onDismiss(); store.playReplay(context, r) }) }
+                    live && here.isEmpty() -> Text("It isn't on any of your channels.", color = Dx.Muted, fontSize = 15.sp)
+                    live && here.size == 1 -> PlayPill("Watch Live", modifier = Modifier.fillMaxWidth()) { onWatch(null) }
+                    live -> here.take(6).forEach { c -> PlayPill(c.name, modifier = Modifier.fillMaxWidth()) { onWatch(c) } }
+                    status == "UPCOMING" -> PlayPill(if (reminded) "Reminder Set" else "Remind Me", modifier = Modifier.fillMaxWidth(), icon = if (reminded) Icons.Filled.NotificationsActive else Icons.Filled.Notifications, onClick = onRemind)
+                    else -> replay?.let { r -> PlayPill("Watch Replay", modifier = Modifier.fillMaxWidth()) { onDismiss(); store.playReplay(context, r) } }
                 }
             }
-            if (m == null) Text(if (failed) "Match details aren't available for this one." else "Getting the match details…", color = Dx.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            else if (status != "UPCOMING" && !hideScores) {
+            if (m != null && status != "UPCOMING" && !hideScores) {
                 Heading("Match events")
                 val events = m.optJSONArray("events") ?: JSONArray()
                 if (events.length() == 0) Text("No events yet.", color = Dx.Muted)

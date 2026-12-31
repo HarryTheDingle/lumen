@@ -54,7 +54,7 @@ object ChannelNormalizer {
     )
 
     private val BLOAT_OVERFLOW_GROUP_REGEX = Regex(
-        """(?i)(?:^(?:\[\s*)?(?:US|USA)(?:\s*\])?\s*[|:/-]\s*(?:ROKU|AT&T|PRIME|NBC|FOX|CBS|ABC|CW|TV\b|CINEMA\s+TV\s+SHOWS|ESPN\+\s*PPV|FLO\b|DISNEY\+\s*PPV)|^8K\s*[|:/-]\s*SPORT\s+ON\s+AIR)"""
+        """(?i)(?:^(?:\[\s*)?(?:US|USA)(?:\s*\])?\s*[|:/-]\s*(?:ROKU|NBC|FOX|CBS|ABC|CW|TV\s+SHOWS|CINEMA\s+TV\s+SHOWS|ESPN\+\s*PPV|FLO\b|DISNEY\+\s*PPV)|^8K\s*[|:/-]\s*SPORT\s+ON\s+AIR)"""
     )
 
     private val BRACKETED_TECH_REGEX = Regex(
@@ -311,7 +311,8 @@ object ChannelNormalizer {
     }
 
     /**
-     * True when [groupTitle] is a non-linear 24/7, VOD/replay, or massive US/8K overflow bouquet
+     * True when [groupTitle] is a non-linear 24/7, VOD/replay, or massive US/8K overflow bouquet (Roku, pay-per-view, and the
+     * networks' hundreds of local stations; the general US groups are kept, for US TV)
      * that should be excluded when filtering down to live UK/English linear TV.
      */
     fun isBloatNonLinearGroup(groupTitle: String): Boolean {
@@ -389,15 +390,18 @@ object ChannelNormalizer {
         val groups = linkedMapOf<String, ChannelAccumulator>()
         for (stream in deduped.values) {
             val cleaned = cleanChannelTitle(stream.rawName)
-            val entry = UkChannelRegistry.match(cleaned, stream.tvgId, stream.groupTitle)
+            val american = extractRegion(stream.rawName) == "US" || CAT_US_REGEX.containsMatchIn(foldSuperscripts(stream.groupTitle).lowercase())
+            // (America's HGTV or Discovery is another channel, not a stream of ours)
+            val known = UkChannelRegistry.match(cleaned, stream.tvgId, stream.groupTitle)
+            val entry = known?.takeUnless { american && it.category != ChannelCategory.US_ENGLISH }
             val isEvent = if (entry != null) {
                 entry.id.contains("box.office")
             } else {
                 detectEventChannel(stream.rawName, stream.groupTitle)
             }
 
-            val canonicalId = entry?.id ?: buildCustomChannelId(cleaned, isEvent)
-            val category = entry?.category ?: inferCategory(stream.groupTitle, cleaned, isEvent)
+            val canonicalId = entry?.id ?: buildCustomChannelId(if (known != null && entry == null) "us $cleaned" else cleaned, isEvent)
+            val category = entry?.category ?: inferCategory(stream.groupTitle, cleaned, isEvent, american)
 
             if (canonicalId in prefs.hiddenChannels) continue
             if (category.name in prefs.hiddenCategories || category.label in prefs.hiddenCategories) continue
@@ -566,14 +570,14 @@ object ChannelNormalizer {
         return if (isEvent) "event.$slug" else "custom.$slug"
     }
 
-    private fun inferCategory(groupTitle: String, cleanedName: String, isEvent: Boolean): ChannelCategory {
+    private fun inferCategory(groupTitle: String, cleanedName: String, isEvent: Boolean, american: Boolean): ChannelCategory {
         if (isEvent) return ChannelCategory.EVENTS
         val g = groupTitle.lowercase()
         val n = cleanedName.lowercase()
         val combined = "$g $n"
         return when {
             CAT_IRELAND_REGEX.containsMatchIn(g) -> ChannelCategory.IRELAND
-            CAT_US_REGEX.containsMatchIn(g) -> ChannelCategory.US_ENGLISH
+            american -> ChannelCategory.US_ENGLISH
             CAT_SPORTS_REGEX.containsMatchIn(combined) -> ChannelCategory.SPORTS
             CAT_MOVIES_REGEX.containsMatchIn(combined) -> ChannelCategory.MOVIES
             CAT_NEWS_REGEX.containsMatchIn(combined) -> ChannelCategory.NEWS

@@ -87,7 +87,7 @@ class PhoneLive(private val lumos: Lumos) {
                 }
                 val ukJson = guide.await()
                 val took = !ukJson.isNullOrBlank() && withContext(Dispatchers.Default) { runCatching { staging.loadUkEpgJson(ukJson!!) }.getOrDefault(0) } > 0
-                if (took) guideAt = nowMs else {
+                if (took) { guideAt = nowMs; days.clear() } else {
                     if (oldGuide.isNotEmpty()) staging.epg.putGuideChannels(oldGuide)
                     if (oldBuiltIn.isNotEmpty()) staging.epg.putBuiltInUkEpg(oldBuiltIn)
                 }
@@ -107,6 +107,33 @@ class PhoneLive(private val lumos: Lumos) {
             put("guide", guideRows.size)
             error?.let { put("error", it) }
         }.toString()
+    }
+
+    /** The guide beyond what [load] fetches (six hours back, two days on), a day at a time as the Guide's asked for it */
+    private val days = mutableSetOf<Long>()
+    private var fetched: Pair<Long, List<EpgProgramme>>? = null
+
+    /** Fetches the guide from [fromMs] to [toMs] when it isn't here yet. True when there's a new day: [addDay] puts it in */
+    suspend fun fetchDay(fromMs: Long, toMs: Long): Boolean {
+        val here = fromMs >= guideAt - 6 * 3_600_000L && toMs <= guideAt + 48 * 3_600_000L
+        if (here || fromMs in days || !lumos.signedIn) return false
+        val json = runCatching { lumos.ukEpg(fromMs, toMs) }.getOrNull() ?: return false
+        val list = withContext(Dispatchers.Default) {
+            val aside = lumos.newIptvRepository()
+            runCatching { aside.loadUkEpgJson(json) }
+            aside.epg.exportBuiltInProgrammes()
+        }
+        if (list.isEmpty()) return false
+        fetched = fromMs to list
+        return true
+    }
+
+    /** Puts what [fetchDay] found in the guide (called where the guide is read, so the two never overlap) */
+    fun addDay() {
+        val (from, list) = fetched ?: return
+        fetched = null
+        repo.epg.putBuiltInUkEpg(list)
+        days += from
     }
 
     private suspend fun derive(all: List<CanonicalChannel>, nowMs: Long) = withContext(Dispatchers.Default) {
@@ -205,6 +232,7 @@ class PhoneLive(private val lumos: Lumos) {
         put("playable", r.isPlayable)
         r.qualityBadge?.let { put("quality", it) }
         put("catchup", r.hasCatchup)
+        put("catchupDays", if (r.hasCatchup) r.linkedChannel?.maxCatchupDays ?: 0 else 0)
         val list = repo.epg.programmesInWindow(r.guideChannel.id, fromMs, toMs).ifEmpty {
             r.linkedChannel?.let { repo.epg.programmesInWindow(it, fromMs, toMs) }.orEmpty()
         }
@@ -361,6 +389,7 @@ class PhoneLive(private val lumos: Lumos) {
             f, visible, repo.health, prefs, sources.associate { it.id to it.priority }, nowMs, maxHeight, bandwidth,
         )
         return JsonObject(base + mapOf(
+            "page" to JsonPrimitive(LivePages.sportOf(f)),
             "channels" to buildJsonArray {
                 watch.distinctBy { it.channel.id }.take(4).forEach { w ->
                     add(buildJsonObject { put("id", w.channel.id); put("name", w.channel.name); w.channel.logoUrl?.let { put("logo", it) } })

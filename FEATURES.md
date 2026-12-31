@@ -29,7 +29,11 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Your Stats | ✓ | ✓ | ✓ | |
 | Downloads | – | ✓ | ✓ | |
 | Download chosen episodes: a button on each episode card, and Download… beside the season | – | ✓ | ✓ | No downloads on TV. One picker for a season (tick episodes, one size), queued one after another. Ring while downloading, ✓ when on the device. iOS built, not yet seen on screen |
-| Live TV, Guide | ✓ | ✓ | ✓ | |
+| Live TV, Guide | ✓ | ✓ | ✓ | Phones and tablets (2026-12-31): Now, Guide and Sports named over one big picture, then rows to swipe (LiveTab.kt, TVView.swift). Colours and which sport a match is: engine LivePages.kt |
+| Guide stretched sideways to read the names | – | ✓ | ✓ | A pinch, like a video editor's timeline; the width is kept. Touch only |
+| Back in time in the guide: past days, played from the start | ✓ | ✓ | ✓ | As far back as the provider keeps programmes (a week at most), marked ↺; the others are dimmed. A day not in the guide yet is fetched when it's chosen |
+| US TV as a group of channels | ✓ | ✓ | ✓ | Engine ChannelNormalizer.kt; local stations stay out. TV gets it with its next release |
+| Show channels from other countries | ✓ | ✓ | ✗ | Live TV settings. iOS has no switch yet |
 | Live TV hidden from the menu until a provider is added | ✓ | – | – | TV only (Harry's TV list, 2026-12-19). Added from Settings → Live TV → Add a TV provider. The phones' TV tab still shows, with its Add a Provider note |
 | Back puts Skip Intro away | ✓ | – | – | TV only (Harry's TV list, 2026-12-19); with the controls up too. Phones close Skip by touch |
 | Changing stream keeps the film's own sound | ✓ | ✓ | ✗ | The Android player checks the new file's sound again (a dub it starts on is moved off). iOS not checked |
@@ -42,9 +46,10 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Mark up to here as watched (earlier seasons too) | ✓ | ✓ | ✓ | Engine Phone.markWatchedUpTo; fetches the show if it isn't the open title |
 | Mark one episode as unwatched, finished or part-way through | ✓ | ✓ | ✓ | Hold on the episode. Engine Phone.markUnwatched: Up Next goes back to it when the show had only moved on to the one after |
 | Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |
-| Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
+| Sports | ✓ | ✓ | ✓ | Phones and tablets: For You, then a page a sport (Football, Motorsport with its series and weekends, NFL, NBA…). Line-ups and stats in a match's sheet are Android's only |
+| Match reminders | ✓ | ✓ | ✓ | iOS: MatchReminders.swift, a notification before the start |
 | Sports: race replays (F1, IndyCar, NASCAR, MotoGP and more) | ✓ | ✓ | ✓ | Engine Replays.kt: the lists of the Nuvio Live Sports and SeriousSportSync addons, only races found to have a video, asked one at a time while the page is up. Its own places, not in Continue Watching. Football and other sports' replays still to do |
-| Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
+| Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Tried on phones and iPads with a test provider, not yet on a real one |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
 | New version told | ✓ | ✓ | ✓ | Android: the in-app Update panel. iOS: reads the SideStore source (ios-source/source.json); an alert when open, a notification from iOS's background app refresh (Updates.swift) |
 | Adaptive / app icon | ✓ | ✓ | ✓ | TV launchers show banner.png |

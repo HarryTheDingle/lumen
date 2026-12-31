@@ -107,7 +107,7 @@ enum class ChannelCategory(val label: String, val order: Int) {
     MUSIC("Music", 8),
     EVENTS("Live Events", 9),
     IRELAND("Ireland", 10),
-    US_ENGLISH("US English", 11),
+    US_ENGLISH("US TV", 11),
     OTHER("Other", 12),
 }
 

@@ -6,17 +6,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -27,12 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,42 +39,11 @@ import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Art
 import com.notdxbi.dxbi.tv.lumenphone.Dx
 import com.notdxbi.dxbi.tv.lumenphone.ProgressLine
-import kotlinx.coroutines.launch
 
-/**
- * A series' past races, set out as a show's episodes are: the months (Formula 1: the weekends) as its seasons, and every race
- * in one row under them. Only races with a video are here; a tap plays it over the page, a hold offers it from the start.
- */
-internal fun LazyListScope.raceReplays(page: String, races: List<RaceReplay>, looking: Boolean, opening: String?, layout: AppLayout, onPlay: (RaceReplay, fromStart: Boolean) -> Unit) {
-    if (races.isEmpty() && !looking) return
-    item(key = "replays:$page") {
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (races.isEmpty()) "Looking for replays…" else "Replays", color = if (races.isEmpty()) Dx.Muted else Dx.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = layout.gutter))
-            if (races.isNotEmpty()) RaceRow(races, opening, layout, onPlay)
-        }
-    }
-}
-
-@Composable
-private fun RaceRow(races: List<RaceReplay>, opening: String?, layout: AppLayout, onPlay: (RaceReplay, Boolean) -> Unit) {
-    val tabs = remember(races) { races.map { it.tab }.distinct() }
-    val row = rememberLazyListState()
-    val tabRow = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    // (the tab follows the race at the front of the row, as it's swiped)
-    val tab by remember(races) { derivedStateOf { races.getOrNull(row.firstVisibleItemIndex)?.tab ?: races.first().tab } }
-    LaunchedEffect(tab) { tabs.indexOf(tab).let { i -> if (i >= 0 && tabRow.layoutInfo.visibleItemsInfo.none { it.index == i && it.offset >= 0 }) tabRow.animateScrollToItem(i) } }
-    LazyRow(state = tabRow, contentPadding = PaddingValues(horizontal = layout.gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(tabs, key = { it }) { t -> LiveChip(t, t == tab, onClick = { scope.launch { row.animateScrollToItem(races.indexOfFirst { it.tab == t }.coerceAtLeast(0)) } }) }
-    }
-    LazyRow(state = row, contentPadding = PaddingValues(horizontal = layout.gutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        items(races, key = { it.key }) { r -> RaceCard(r, layout.episodeCard, busy = opening == r.key, onPlay = { fromStart -> onPlay(r, fromStart) }) }
-    }
-}
-
+/** A past race: a tap plays it over the page, a hold offers it from the start */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RaceCard(r: RaceReplay, width: Dp, busy: Boolean, onPlay: (fromStart: Boolean) -> Unit) {
+internal fun RaceCard(r: RaceReplay, width: Dp, busy: Boolean, /** Beside other series': which it is, over the race */ showsSeries: Boolean, onPlay: (fromStart: Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     // (the photo; when it can't be had, the addon's own copy of it)
     var spare by remember(r.key) { mutableStateOf(false) }
@@ -100,8 +61,8 @@ private fun RaceCard(r: RaceReplay, width: Dp, busy: Boolean, onPlay: (fromStart
             }
         }
         Column {
-            Text(r.dayText, color = Dx.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            Text(r.title, color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (showsSeries) r.seriesName else r.dayText, color = Dx.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (showsSeries) r.name else r.title, color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
