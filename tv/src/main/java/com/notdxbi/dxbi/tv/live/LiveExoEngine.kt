@@ -98,6 +98,8 @@ class LiveExoEngine(
     private class LiveRenderersFactory(
         context: Context,
         private val sound: SoundMode,
+        /** Playing along with another app's music: Dolby sent straight on can't be turned down or share the output */
+        private val mixing: Boolean,
     ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
@@ -105,7 +107,7 @@ class LiveExoEngine(
             enableAudioTrackPlaybackParams: Boolean,
         ): AudioSink {
             LipSync.load(context)
-            val builder = if (PlayerActivity.passthroughEnabled(context)) {
+            val builder = if (!mixing && PlayerActivity.passthroughEnabled(context)) {
                 DefaultAudioSink.Builder(context)
             } else {
                 @Suppress("DEPRECATION")
@@ -169,6 +171,14 @@ class LiveExoEngine(
 
     private val _soundModeLabel = MutableStateFlow(currentSoundMode.label)
     val soundModeLabel: StateFlow<String> = _soundModeLabel.asStateFlow()
+
+    /** Playing along with another app's music, without taking the sound from it (see [OtherSound]) */
+    private var mixing = false
+    private var releasedAtMs = 0L
+    private val _tvVolumeLabel = MutableStateFlow<String?>(null)
+
+    /** The channel's volume beside another app's music; null when nothing else has been playing */
+    val tvVolumeLabel: StateFlow<String?> = _tvVolumeLabel.asStateFlow()
 
     private val _zoomMode = MutableStateFlow(LiveZoomMode.FIT)
     val zoomMode: StateFlow<LiveZoomMode> = _zoomMode.asStateFlow()
@@ -257,7 +267,9 @@ class LiveExoEngine(
         com.notdxbi.dxbi.tv.HeldPlayer.release()
         val sound = SoundMode().also { it.mode = currentSoundMode }
         soundProcessor = sound
-        val renderers = LiveRenderersFactory(appContext, sound)
+        // (changing channel: as it was. Otherwise look whether anything else is playing)
+        if (SystemClock.elapsedRealtime() - releasedAtMs > CHANNEL_CHANGE_MS) mixing = OtherSound.playing(appContext)
+        val renderers = LiveRenderersFactory(appContext, sound, mixing)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
@@ -267,19 +279,14 @@ class LiveExoEngine(
 
         val exo = ExoPlayer.Builder(appContext, renderers)
             .setLoadControl(loadControl)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                true,
-            )
+            .setAudioAttributes(SOUND, !mixing)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000L)
             .setSeekForwardIncrementMs(10_000L)
             .build()
 
         player = exo
+        applyMix(exo)
         attachedView?.let { view ->
             view.resizeMode = _zoomMode.value.resizeMode
             view.player = exo
@@ -354,6 +361,24 @@ class LiveExoEngine(
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (tuneGen != generation) return
+                // (another app started playing, Spotify sent to the TV from a phone say: the picture carries on beside it
+                // instead of stopping)
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && OtherSound.supported) {
+                    android.util.Log.i("lumos-live", "another app took the sound: playing along")
+                    mixing = true
+                    if (sentStraightOn(exo.audioFormat)) {
+                        // (the output has to be made again as plain sound; not from inside the player's own call)
+                        scope.launch {
+                            delay(1)
+                            if (tuneGen != generation) return@launch
+                            if (readyFired) tune(resolved, onReady = {}, onFail = { onStallFailover(it) }) else tune(resolved, onReady, onFail)
+                        }
+                    } else {
+                        applyMix(exo)
+                        exo.playWhenReady = true
+                    }
+                    return
+                }
                 _isPaused.value = !playWhenReady
                 if (!playWhenReady) {
                     bufferingSinceMs = 0L
@@ -387,6 +412,7 @@ class LiveExoEngine(
             var slowWindowStartMs = 0L
             var slowWindowFrames = 0
             val tuneStartedAt = SystemClock.elapsedRealtime()
+            var aloneSinceMs = 0L
             while (isActive && tuneGen == generation && !terminalFired) {
                 delay(500L)
                 if (tuneGen != generation || terminalFired) break
@@ -399,6 +425,23 @@ class LiveExoEngine(
                     val dur = exo.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
                     _positionMs.value = pos
                     _durationMs.value = dur
+                }
+
+                // (the other music's over: the channel's own sound comes back. A few seconds' grace covers the gap between
+                // songs; just after tuning it's quicker, as what was heard may only have been a trailer of Lumen's closing)
+                if (mixing && exo.isPlaying) {
+                    if (OtherSound.playing(appContext)) {
+                        aloneSinceMs = 0L
+                    } else {
+                        if (aloneSinceMs == 0L) aloneSinceMs = now
+                        val grace = if (now - tuneStartedAt < 5_000L) 1_000L else ALONE_GRACE_MS
+                        if (now - aloneSinceMs >= grace) {
+                            android.util.Log.i("lumos-live", "nothing else playing: the channel has the sound")
+                            mixing = false
+                            aloneSinceMs = 0L
+                            applyMix(exo)
+                        }
+                    }
                 }
 
                 if (!exo.playWhenReady) {
@@ -493,6 +536,7 @@ class LiveExoEngine(
         watchdogJob = null
         attachedView?.player = null
         player?.let { exo ->
+            releasedAtMs = SystemClock.elapsedRealtime()
             runCatching { exo.stop() }
             runCatching { exo.release() }
         }
@@ -571,6 +615,30 @@ class LiveExoEngine(
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
+    }
+
+    /** Takes the sound, or leaves it to the other app and plays at the volume chosen */
+    private fun applyMix(exo: ExoPlayer, aloneLabel: String? = null) {
+        exo.volume = if (mixing) OtherSound.level(appContext).volume else 1f
+        exo.setAudioAttributes(SOUND, !mixing)
+        _tvVolumeLabel.value = if (mixing) OtherSound.level(appContext).label else aloneLabel
+    }
+
+    /** The channel's volume beside the other music: silent, louder in steps, then on its own (which stops the music) */
+    fun cycleTvVolume() {
+        val exo = player ?: return
+        val levels = OtherSound.Level.entries
+        val next = if (mixing) levels.getOrNull(OtherSound.level(appContext).ordinal + 1) else levels.first()
+        mixing = next != null
+        if (next != null) OtherSound.setLevel(appContext, next)
+        // (the button's still there to press again, so the remote's place isn't lost)
+        applyMix(exo, aloneLabel = OtherSound.TV_ONLY)
+    }
+
+    /** Dolby or DTS going to the TV or receiver as it is, which Lumen can't turn down */
+    private fun sentStraightOn(format: Format?): Boolean = PlayerActivity.passthroughEnabled(appContext) && when (format?.sampleMimeType) {
+        null, MimeTypes.AUDIO_AAC, MimeTypes.AUDIO_MPEG, MimeTypes.AUDIO_MPEG_L2 -> false
+        else -> true
     }
 
     fun cycleSoundMode() {
@@ -750,6 +818,11 @@ class LiveExoEngine(
     }
 
     companion object {
+        private val SOUND = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        /** A channel tuned this soon after the last one is a change of channel */
+        private const val CHANNEL_CHANGE_MS = 3_000L
+        private const val ALONE_GRACE_MS = 6_000L
+
         // a player name every IPTV panel knows (some refuse names they don't recognise)
         private const val DEFAULT_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
         /** The provider says all of the line's connections are in use: its other feeds would say the same */

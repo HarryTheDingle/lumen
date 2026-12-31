@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -96,6 +98,8 @@ data class LiveOverlayState(
     val bufferedMs: Long,
     val scrub: LiveScrubState,
     val soundModeLabel: String,
+    /** The channel's volume beside another app's music (TV only); null when there's none */
+    val tvVolumeLabel: String? = null,
     val zoomMode: LiveZoomMode,
     val miniGuideChannels: List<Pair<CanonicalChannel, EpgProgramme?>>,
     val zapBannerVisible: Boolean = false,
@@ -132,6 +136,7 @@ data class LiveOverlayActions(
     val onZapPrev: () -> Unit,
     val onZapNext: () -> Unit,
     val onCycleSoundMode: () -> Unit,
+    val onCycleTvVolume: () -> Unit = {},
     val onCycleZoom: () -> Unit,
     val onZapChannel: (CanonicalChannel) -> Unit,
     val onRetry: () -> Unit,
@@ -367,6 +372,10 @@ class LivePlayerActivity : AppCompatActivity() {
                 exoEngine.cycleSoundMode()
                 pokeOsd()
             },
+            onCycleTvVolume = {
+                exoEngine.cycleTvVolume()
+                pokeOsd()
+            },
             onCycleZoom = {
                 exoEngine.cycleZoom()
                 pokeOsd()
@@ -436,6 +445,7 @@ class LivePlayerActivity : AppCompatActivity() {
         )
 
         observeBufferingState()
+        observeOtherMusic()
         startEpgTicker()
 
         if (resumedSession != null) {
@@ -1144,6 +1154,23 @@ class LivePlayerActivity : AppCompatActivity() {
         }
     }
 
+    /** Says once why the channel has no sound (or less), when another app's music is playing */
+    private fun observeOtherMusic() {
+        lifecycleScope.launch {
+            exoEngine.tvVolumeLabel.map { it != null && it != OtherSound.TV_ONLY }.distinctUntilChanged().drop(1).collectLatest { along ->
+                if (!along) return@collectLatest
+                val label = exoEngine.tvVolumeLabel.value ?: return@collectLatest
+                val message = "Music is playing · TV volume: $label"
+                LivePlayerExtras.numberMessage.value = message
+                try {
+                    delay(OTHER_MUSIC_MESSAGE_MS)
+                } finally {
+                    if (LivePlayerExtras.numberMessage.value == message) LivePlayerExtras.numberMessage.value = ""
+                }
+            }
+        }
+    }
+
     private fun startEpgTicker() {
         lifecycleScope.launch {
             while (isActive) {
@@ -1189,8 +1216,9 @@ class LivePlayerActivity : AppCompatActivity() {
             exoEngine.zoomMode,
             activeStreamIdFlow,
             catchupStartOffsetFlow,
-        ) { soundLabel, zoom, activeStreamId, catchupOffset ->
-            BaseMetaSlice(soundLabel, zoom, activeStreamId, catchupOffset)
+            exoEngine.tvVolumeLabel,
+        ) { soundLabel, zoom, activeStreamId, catchupOffset, tvVolume ->
+            BaseMetaSlice(soundLabel, zoom, activeStreamId, catchupOffset, tvVolume)
         }
 
         val metaFlow = combine(
@@ -1201,6 +1229,7 @@ class LivePlayerActivity : AppCompatActivity() {
         ) { baseMeta, zapVisible, conflict, altStream ->
             MetaSlice(
                 soundLabel = baseMeta.soundLabel,
+                tvVolumeLabel = baseMeta.tvVolumeLabel,
                 zoom = baseMeta.zoom,
                 activeStreamId = baseMeta.activeStreamId,
                 catchupStartOffsetMs = baseMeta.catchupStartOffsetMs,
@@ -1305,6 +1334,7 @@ class LivePlayerActivity : AppCompatActivity() {
                 bufferedMs = timing.bufMs,
                 scrub = timing.scrub,
                 soundModeLabel = meta.soundLabel,
+                tvVolumeLabel = meta.tvVolumeLabel,
                 zoomMode = meta.zoom,
                 miniGuideChannels = guide.miniGuideChannels,
                 zapBannerVisible = meta.zapBannerVisible,
@@ -1722,9 +1752,11 @@ class LivePlayerActivity : AppCompatActivity() {
         val zoom: LiveZoomMode,
         val activeStreamId: String?,
         val catchupStartOffsetMs: Long,
+        val tvVolumeLabel: String?,
     )
 
     private data class MetaSlice(
+        val tvVolumeLabel: String?,
         val soundLabel: String,
         val zoom: LiveZoomMode,
         val activeStreamId: String?,
@@ -1743,6 +1775,7 @@ class LivePlayerActivity : AppCompatActivity() {
     )
 
     companion object {
+        private const val OTHER_MUSIC_MESSAGE_MS = 6_000L
         private const val TAG = "lumos-live-player"
         const val EXTRA_CHANNEL_ID = "channel_id"
         const val EXTRA_STREAM_ID = "stream_id"

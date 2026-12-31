@@ -289,6 +289,8 @@ fun LivePlayerOverlay(
                     soundModeLabel = state.soundModeLabel,
                     onCycleZoom = actions.onCycleZoom,
                     onCycleSoundMode = actions.onCycleSoundMode,
+                    tvVolumeLabel = state.tvVolumeLabel,
+                    onCycleTvVolume = actions.onCycleTvVolume,
                     onClose = actions.onClosePanel,
                 )
                 LiveOverlayPanel.SUBTITLES -> SubtitlesPanel(
@@ -521,6 +523,8 @@ private fun ControlsRow(state: LiveOverlayState, actions: LiveOverlayActions, pl
             com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.Replay10, "Watch from start", actions.onWatchFromStart, expands = true)
         }
         Spacer(Modifier.weight(1f))
+        // (another app's music is playing: how loud the channel is beside it)
+        state.tvVolumeLabel?.let { com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.AutoMirrored.Filled.VolumeUp, "TV volume: $it", actions.onCycleTvVolume, expands = true) }
         com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.Audiotrack, "Audio", { actions.onOpenPanel(LiveOverlayPanel.AUDIO) }, Modifier.focusRequester(panelButtons.getValue(LiveOverlayPanel.AUDIO)), expands = true)
         com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.ClosedCaption, "Subtitles", { actions.onOpenPanel(LiveOverlayPanel.SUBTITLES) }, Modifier.focusRequester(panelButtons.getValue(LiveOverlayPanel.SUBTITLES)), expands = true)
         com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.AspectRatio, "Picture: ${state.zoomMode.label}", actions.onCycleZoom, expands = true)
@@ -1296,6 +1300,8 @@ private fun MorePanel(
     soundModeLabel: String,
     onCycleZoom: () -> Unit,
     onCycleSoundMode: () -> Unit,
+    tvVolumeLabel: String?,
+    onCycleTvVolume: () -> Unit,
     onClose: () -> Unit,
 ) {
     val firstFocus = remember { FocusRequester() }
@@ -1335,6 +1341,9 @@ private fun MorePanel(
             }
             item {
                 PanelRow(title = "Subtitles", subtitle = subtitleLabel, selected = false, onClick = { onOpenPanel(LiveOverlayPanel.SUBTITLES) })
+            }
+            tvVolumeLabel?.let { label ->
+                item { PanelRow(title = "TV volume beside your music", subtitle = label, selected = false, onClick = onCycleTvVolume) }
             }
             item { PanelSectionLabel("Picture") }
             item {
