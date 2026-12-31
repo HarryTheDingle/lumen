@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.16.0",
+          "buildVersion": "262",
+          "date": "2026-12-31T10:36:36Z",
+          "localizedDescription": "Clearer Account and Manage Accounts pages, with people listed by email. The Resume button shows its full text. Hold an episode to mark it as unwatched.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.0/Lumen.ipa",
+          "size": 26573865,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.15.2",
           "buildVersion": "260",
           "date": "2026-12-30T23:54:25Z",
@@ -204,11 +213,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.15.2",
-      "versionDate": "2026-12-30T23:54:25Z",
-      "versionDescription": "Play now skips Dolby Vision-only streams, which showed green and purple, and lists them last.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.15.2/Lumen.ipa",
-      "size": 26540007
+      "version": "3.16.0",
+      "versionDate": "2026-12-31T10:36:36Z",
+      "versionDescription": "Clearer Account and Manage Accounts pages, with people listed by email. The Resume button shows its full text. Hold an episode to mark it as unwatched.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.0/Lumen.ipa",
+      "size": 26573865
     }
   ],
   "news": []
