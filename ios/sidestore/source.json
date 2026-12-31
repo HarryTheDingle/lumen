@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.17.0",
+          "buildVersion": "268",
+          "date": "2026-12-31T13:14:37Z",
+          "localizedDescription": "Race replays in TV, Sports: past Formula 1, IndyCar, NASCAR, MotoGP and more, by weekend or month. Only races with a video are listed, and each keeps your place.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.17.0/Lumen.ipa",
+          "size": 26702045,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.16.1",
           "buildVersion": "266",
           "date": "2026-12-31T12:34:31Z",
@@ -222,11 +231,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.16.1",
-      "versionDate": "2026-12-31T12:34:31Z",
-      "versionDescription": "Streams that aren't cached are never played by themselves, and are hidden while one is ready. Play moves on quickly from a stream that doesn't answer, and avoids ones listed at a size that can't be right.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.1/Lumen.ipa",
-      "size": 26593503
+      "version": "3.17.0",
+      "versionDate": "2026-12-31T13:14:37Z",
+      "versionDescription": "Race replays in TV, Sports: past Formula 1, IndyCar, NASCAR, MotoGP and more, by weekend or month. Only races with a video are listed, and each keeps your place.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.17.0/Lumen.ipa",
+      "size": 26702045
     }
   ],
   "news": []
