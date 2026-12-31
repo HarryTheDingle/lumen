@@ -36,7 +36,45 @@ data class Described(
     val edition: String? = null,
 )
 
+/** What an addon said about a debrid stream being ready to play ([Describe.mark]) */
+enum class Mark {
+    /** Cached: plays at once */
+    Ready,
+    /** Not cached: the debrid service would have to download it first, and sends a short clip saying so meanwhile */
+    NotReady,
+    /** Names a debrid service and says neither: not ready only when the same addon marks others as ready */
+    Service,
+    None,
+}
+
 object Describe {
+    // (each addon writes it its own way, and AIOStreams has several styles: "[TB+]" / "[TB download]", "[TB⚡]" / "[TB⏳]",
+    // "(Instant TB)" / "(TB)", "⚡Ready" / "❌ Not Ready" in the description, "🎫" / "🎟️")
+    private val SERVICES = "RD|AD|PM|TB|DL|ED|OC"
+    private val READY = listOf(Regex("""⚡|🎫"""), Regex("""\[[^\]\n]*\b(?:$SERVICES)\+[^\]\n]*\]"""), re("""\binstant\b"""))
+    // (an hourglass before a length, "⏳ 22m", is how long it runs)
+    private val NOT_READY = listOf(
+        Regex("""[⏳⌛](?!\uFE0F?\s*\d{1,3}\s*(?:h|m|:))|🎟"""),
+        re("""\buncached\b|\bnot[ _-]?cached\b|\bnot ready\b"""),
+        re("""\[(?:$SERVICES)\b[^\]\n]*(?:download|⬇|📥)[^\]\n]*\]"""),
+    )
+    private val CACHED = re("""\bcached\b""")
+    private val SERVICE = Regex("""\[(?:$SERVICES)\b[^\]\n]*\]|\((?:$SERVICES)\)""")
+    private val READY_LINE = re("""⚡\uFE0F?\s*ready\b""")
+    private val NOT_READY_LINE = re("""❌\s*not ready\b""")
+
+    /**
+     * Whether a stream is cached, from what its addon wrote: [name] is the addon's own label (never Lumen's name for the
+     * addon put before it: that hid the mark, and Play took a stream that wasn't cached), [about] its description
+     */
+    fun mark(name: String, about: String = "", bingeGroup: String? = null): Mark = when {
+        READY.any { it.on(name) } || READY_LINE.on(about) -> Mark.Ready
+        NOT_READY.any { it.on(name) } || NOT_READY_LINE.on(about) || bingeGroup?.contains("uncached", true) == true -> Mark.NotReady
+        CACHED.on(name) -> Mark.Ready
+        SERVICE.on(name) -> Mark.Service
+        else -> Mark.None
+    }
+
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
     private fun Regex.on(s: String) = containsMatchIn(s)
 
@@ -77,13 +115,12 @@ object Describe {
         720.takeIf { Q720.on(text) }, 480.takeIf { QSD.on(text) },
     )
 
-    /** [name]: the addon's name line(s); [all]: the name and everything else it wrote (title, description, file name) */
-    fun stream(name: String, all: String): Described {
+    /** [name]: the addon's name line(s); [all]: the name and everything else it wrote (title, description, file name); [mark]: see [mark] */
+    fun stream(name: String, all: String, mark: Mark = mark(name)): Described {
         val firstLine = name.lineSequence().firstOrNull()?.trim().orEmpty().ifEmpty { "Unknown" }
-        val bracket = Regex("""^\s*\[([^\]]+)\]""").find(firstLine)?.groupValues?.get(1)
         val provider = firstLine.replace(Regex("""^\s*\[[^\]]*\]\s*"""), "").trim().ifEmpty { firstLine }
-        val instant = (bracket != null && re("""\+|⚡|instant|cached""").on(bracket)) || re("""⚡|\binstant\b|\bcached\b""").on(firstLine)
-        val pending = !instant && re("""\[(?:RD|AD|PM|TB|DL|ED|OC)\b[^\]]*\]""").on(firstLine)
+        val instant = mark == Mark.Ready
+        val pending = mark == Mark.NotReady
 
         val rest = if (all.startsWith(name)) all.substring(name.length) else all
         val said = qualities(rest).ifEmpty { qualities(name) }

@@ -545,13 +545,23 @@ class Phone(private val lumos: Lumos) {
         misnamed = wrongName
         val all = named
             .filter { Matching.episodeTitled(it, epTitle) }
-            .map { s -> s to Describe.stream(listOfNotNull(s.source, s.name).joinToString("\n"), s.text) }
+            .let { list ->
+                val marks = list.map { Describe.mark(it.name.orEmpty(), it.title.orEmpty(), it.bingeGroup) }
+                // (addons that say which of theirs are ready: one of theirs that only names the service isn't)
+                val marking = list.indices.filter { marks[it] == Mark.Ready }.mapTo(HashSet()) { list[it].source }
+                list.mapIndexed { i, s ->
+                    val mark = if (marks[i] == Mark.Service && s.source in marking) Mark.NotReady else marks[i]
+                    s to Describe.stream(listOfNotNull(s.source, s.name).joinToString("\n"), s.text, mark)
+                }
+            }
         // (never cinema recordings; low-res rips only when nothing in HD is there, as for an old show that was only on DVD)
         val keep = all.filter { (_, d) -> !d.sample && d.source != "CAM" }.let { l -> l.filter { !it.second.upscaled }.ifEmpty { l } }
             // (no foreign dubs, Harry's call: an English-language title's are never listed; one made in another language
             // keeps its own language's, and English, but not a third language's dub. Its language not known: English
             // ones only, while there are any)
             .let { l -> Describe.keepLanguage(l, openMeta?.language) }
+            // (not cached: left out while anything here is ready to play, and marked NOT CACHED when nothing is)
+            .let { l -> if (l.any { ready(it.first, it.second) }) l.filter { !it.second.pending } else l }
             .let { l -> if (l.any { it.second.res >= 720 }) l.filter { it.second.res == 0 || it.second.res >= 720 } else l }
         return ranked(keep)
     }
@@ -819,6 +829,7 @@ class Phone(private val lumos: Lumos) {
         val INFO_HASH = Regex("""(?i)(?:^|[^0-9a-f])([0-9a-f]{40})(?:[^0-9a-f]|$)""")
         const val WARM_MS = 5 * 60_000L
         const val WARM_CAP = 24
+        const val QUIET_MS = 2 * 60_000L
         const val MAX_DOWNLOAD_SLOTS = 3
     }
 
@@ -852,7 +863,7 @@ class Phone(private val lumos: Lumos) {
     internal fun pick(list: List<Pair<Stream, Described>>): Pick? {
         val candidates = list.withIndex().filter { (_, p) ->
             !p.second.pending && !p.second.sample && p.second.source != "CAM" && ready(p.first, p.second) && key(p.first) !in rejected
-        }
+        }.let { l -> l.filter { !silent(it.value.first) }.ifEmpty { l } }
         if (candidates.isEmpty()) return null
         // Search-based addons (Easynews) are a last resort: picked only once every addon has answered and none of the
         // others' plays, or after several of theirs turned out not to (Easynews has played another show's episode)
@@ -880,13 +891,15 @@ class Phone(private val lumos: Lumos) {
         // (the one chosen by hand is gone: "Show me the list" leaves it to them)
         if (memory != null && remembered == null && lumos.fallbackAsk) return null
         val rate = { x: IndexedValue<Pair<Stream, Described>> -> mbps(x.value.first, x.value.second) }
-        var fit = usable
+        // (a size that can't be this video's own, a whole season's as one episode's: only when there's nothing else)
+        val trusted = usable.filter { !unlikely(it.value.first, it.value.second) }.ifEmpty { usable }
+        var fit = trusted
         if (fitSpeed > 0) {
             // (a 4K file's busy scenes run well above its average: it needs a fifth more room to play through them)
             val peak = { x: IndexedValue<Pair<Stream, Described>> -> if (x.value.second.res >= 2160) Speed.PEAK_4K else 1.0 }
-            val fits = usable.filter { rate(it) * peak(it) <= fitSpeed * Speed.HEADROOM }
-            val lightest = usable.minOf(rate)
-            fit = fits.ifEmpty { usable.filter { rate(it) == lightest } }
+            val fits = trusted.filter { rate(it) * peak(it) <= fitSpeed * Speed.HEADROOM }
+            val lightest = trusted.minOf(rate)
+            fit = fits.ifEmpty { trusted.filter { rate(it) == lightest } }
         }
         // (the preferred addon's, when it has any that suit)
         val want = lumos.preferredAddon.trim().lowercase()
@@ -896,7 +909,7 @@ class Phone(private val lumos: Lumos) {
         val lowest = fit.minOf { it.value.second.res }
         val pool = allowed.ifEmpty { fit.filter { it.value.second.res == lowest } }
         val chosen = best(pool, 1).first()
-        val top = best(usable, 1).first()
+        val top = best(trusted, 1).first()
         // (an old memory below 4K, maybe never chosen by hand: kept only when there's no 4K the connection easily plays)
         if (remembered != null && !(chosen.value.second.res >= 2160 && rate(chosen) * Speed.PEAK_4K <= fitSpeed * Speed.HEADROOM))
             return Pick(remembered.index, "same", null)
@@ -963,6 +976,9 @@ class Phone(private val lumos: Lumos) {
     private var playing: Stream? = null
     /** Streams that turned out not to be videos (an addon's error page or clip): never picked again by themselves */
     private val rejected = mutableSetOf<String>()
+    /** Streams whose server didn't answer the check before playing, and when: passed over for a couple of minutes, while there's another */
+    private val quiet = mutableMapOf<String, Long>()
+    private fun silent(s: Stream) = quiet[key(s)]?.let { lumos.clock() - it < QUIET_MS } == true
 
     private fun key(s: Stream) = s.url ?: "${s.infoHash}:${s.fileIdx}"
     private fun same(a: Stream, b: Stream) = if (b.url != null) a.url == b.url else a.infoHash == b.infoHash && a.fileIdx == b.fileIdx
@@ -998,10 +1014,24 @@ class Phone(private val lumos: Lumos) {
         return mapOf(2160 to 20.0, 1440 to 12.0, 1080 to 8.0, 720 to 4.0, 480 to 2.0)[d.res] ?: 8.0
     }
 
+    /**
+     * The size listed can't be this video's: it would need a bitrate no release of its kind has (New Girl's 22 minutes at
+     * 60 Mbps, "1080p Web": a season's size on one episode). The limits are well over the heaviest real ones
+     */
+    internal fun unlikely(s: Stream, d: Described): Boolean {
+        if (size(s, d) <= 0 || minutes <= 0) return false
+        val most = when (d.source) {
+            "Remux" -> when (d.res) { 2160 -> 160; 1440, 1080 -> 60; else -> 40 }
+            "BluRay" -> when (d.res) { 2160 -> 140; 1440, 1080 -> 60; else -> 40 }
+            else -> when (d.res) { 2160 -> 100; 1440, 1080 -> 35; 720 -> 20; 480 -> 12; else -> 100 }
+        }
+        return mbps(s, d) > most
+    }
+
     /** Unified ranking: ready, resolution, IMAX preference, DV/HDR, source, bitrate, demoting lesser (3D/HFR/upscaled) */
     internal fun rank(s: Stream, d: Described): Double {
         val range = if (d.dv) 3 else if (d.hdr) 2 else 0
-        val rate = if (size(s, d) > 0 && minutes > 0) minOf(10.0, mbps(s, d) / 10) else 0.0
+        val rate = if (size(s, d) > 0 && minutes > 0 && !unlikely(s, d)) minOf(10.0, mbps(s, d) / 10) else 0.0
         val source = mapOf("Remux" to 6, "BluRay" to 4, "WEB" to 2, "HDTV" to 1, "CAM" to -10)[d.source] ?: 0
         val imax = if (d.imax && lumos.preferImax) 20 else 0
         // (another version (Extended, Encore...) only where the film as released isn't there at the same quality)
@@ -1117,7 +1147,24 @@ class Phone(private val lumos: Lumos) {
     fun probe(index: Int): String? {
         val (s, d) = shown.getOrNull(index) ?: return null
         val url = s.url?.takeIf { it.startsWith("http") } ?: return null
-        return buildJsonObject { put("url", url); putJsonObject("headers") { s.headers.forEach { (k, v) -> put(k, v) } }; put("size", size(s, d)) }.toString()
+        return buildJsonObject { put("url", url); putJsonObject("headers") { s.headers.forEach { (k, v) -> put(k, v) } }; put("size", size(s, d)); put("about", about(s, d)) }.toString()
+    }
+
+    /** A stream in a line for the log: its addon, server (never its whole address, which can carry a key), cached mark, size and label */
+    private fun about(s: Stream, d: Described): String = listOfNotNull(
+        s.source,
+        s.url?.substringAfter("://", "")?.substringBefore('/')?.substringAfterLast('@')?.takeIf { it.isNotEmpty() },
+        if (d.instant) "cached" else if (d.pending) "NOT cached" else "no cached mark",
+        qualityName(d.res) + " " + d.source,
+        "${round1(size(s, d) / 1e9)} GB, ${round1(mbps(s, d))} Mbps" + if (unlikely(s, d)) " (unlikely size)" else "",
+        s.name?.replace(Regex("""\s+"""), " ")?.take(80)?.let { "\"$it\"" },
+    ).joinToString(" · ")
+
+    /** Its server didn't answer in time: passed over for now, not for good (it may only be slow, or the connection is) */
+    fun noAnswer(index: Int): Boolean {
+        val (s, _) = shown.getOrNull(index) ?: return false
+        quiet[key(s)] = lumos.clock()
+        return true
     }
 
     /** A stream that turned out not to be a video: Just press Play passes it over from now on */

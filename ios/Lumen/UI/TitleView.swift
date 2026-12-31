@@ -380,6 +380,9 @@ struct TitleView: View {
         // (and a little more every second, so the bar never stands still while addons are slow)
         let progress = min(0.25 + 0.55 * (d.addonsAsked == 0 ? 0 : Double(d.addonsAnswered) / Double(d.addonsAsked)) + 0.01 * waited, 0.85)
         if let c = current, c.settled, c.picked == nil {
+            if !c.items.isEmpty, c.items.allSatisfy(\.pending) {
+                return stremio.failLaunch("Nothing's ready to play yet", "Its streams aren't cached: try … → Choose a Stream to download one to TorBox.")
+            }
             return stremio.failLaunch("No streams found", "Your addons may not have this one yet.")
         }
         let addons = d.addonsAsked == 0 ? "Asking your addons" : found == 0 ? "\(d.addonsAnswered) of \(d.addonsAsked) addons answered" : "\(found) streams from \(d.addonsAnswered) of \(d.addonsAsked) addons"

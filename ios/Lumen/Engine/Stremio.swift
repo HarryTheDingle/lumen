@@ -824,17 +824,41 @@ final class Stremio {
         nextTarget = target == .player && otherApp != nil ? .otherApp : target
         Task {
             var chosen = option
+            // (put in the chosen one's place here: not remembered as the person's own choice)
+            var swapped = own
             // A stream whose server answers with an error, or with a clip saying so (ElfHosted's "Couldn't fetch
             // this release"), is passed over before it's played: the next best goes in its place
             if target == .player {
                 var good = false
+                // (chosen by hand from the list: a slow answer doesn't change it)
+                let current = await streams()
+                let byHand = current?.picked.map { $0.play != option.play } ?? true
+                // Servers that didn't answer: another goes first, for now. After three it's the connection rather than
+                // them, or when there's nothing else: the best of them is played, and the player decides
+                var silent: [StreamOption] = []
+                func again() async -> StreamOption? {
+                    guard let s = silent.first else { return nil }
+                    return await streams()?.items.first { $0.play == s.play } ?? s
+                }
                 for _ in 0..<8 {
                     guard let why = await whyNotVideo(chosen) else { good = true; break }
+                    if why == Self.silentServer {
+                        // (on mobile data nothing is chosen in its place)
+                        if (byHand && silent.isEmpty && chosen.play == option.play) || NetworkStatus.shared.saving { good = true; break }
+                        silent.append(chosen)
+                        _ = await dx("phone.noAnswer", chosen.index)
+                        if silent.count >= 3, let s = await again() { chosen = s; swapped = true; good = true; break }
+                    } else {
+                        _ = await dx("phone.reject", chosen.index, why)
+                    }
                     Log.note("passed over before playing: \(why)")
-                    _ = await dx("phone.reject", chosen.index, why)
                     if let now = launch { stepLaunch(now.text, detail: now.detail, progress: 0.85) }
+                    let following = NetworkStatus.shared.saving ? nil : await streams()?.picked
+                    if following == nil || silent.contains(where: { $0.play == following?.play }), let s = await again() {
+                        chosen = s; swapped = true; good = true; break
+                    }
                     // (on mobile data the best left may be a 4K one: asked, not chosen)
-                    guard !NetworkStatus.shared.saving, let next = await streams()?.picked else {
+                    guard let next = following else {
                         if launch != nil { failLaunch("Couldn't find a stream that plays", "Try … → Choose a Stream on the title's page.") }
                         return
                     }
@@ -847,7 +871,7 @@ final class Stremio {
                     return
                 }
             }
-            let link = await dx("phone.play", chosen.index, NetworkStatus.shared.saving, own) as? String ?? chosen.play
+            let link = await dx("phone.play", chosen.index, NetworkStatus.shared.saving, swapped) as? String ?? chosen.play
             // (for Play or Resume on this film or episode again: straight back to this stream, PlayedLinks)
             if target == .player { PlayedLinks.put(link) }
             await ask("play", ["link": link])
@@ -892,18 +916,32 @@ final class Stremio {
         }
     }
 
+    /** The check's answer when the server didn't: passed over for now, not for good */
+    private static let silentServer = "The server didn't answer in time"
+
     private func probe(_ option: StreamOption) async -> String? {
         guard let p = await dx("phone.probe", option.index) as? [String: Any],
               let address = p["url"] as? String, var url = URL(string: address) else { return nil }
         let headers = p["headers"] as? [String: String] ?? [:]
         let listed = (p["size"] as? Double) ?? 0
+        Log.note("checking \((p["about"] as? String) ?? "")")
         let session = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
+        // (two seconds for each server on the way, four for them all: an uncached stream took fifteen to send its error clip)
+        let began = Date()
         for _ in 0..<6 {
-            var request = URLRequest(url: url, timeoutInterval: 5)
+            if Date().timeIntervalSince(began) > 4 { return Self.silentServer }
+            var request = URLRequest(url: url, timeoutInterval: 2)
             for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
             request.setValue("bytes=0-2047", forHTTPHeaderField: "Range")
             // (the answer's headers only: a server that ignores the range would send the whole file)
-            guard let (bytes, response) = try? await session.bytes(for: request), let http = response as? HTTPURLResponse else { return nil }
+            let answer: (URLSession.AsyncBytes, URLResponse)
+            do { answer = try await session.bytes(for: request) } catch {
+                guard (error as? URLError)?.code == .timedOut else { return nil }
+                Log.note("check: \(url.host() ?? "") said nothing in \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+                return Self.silentServer
+            }
+            let bytes = answer.0
+            guard let http = answer.1 as? HTTPURLResponse else { return nil }
             defer { bytes.task.cancel() }
             if (300..<400).contains(http.statusCode) {
                 guard let to = http.value(forHTTPHeaderField: "Location"), let next = URL(string: to, relativeTo: url)?.absoluteURL else { return nil }

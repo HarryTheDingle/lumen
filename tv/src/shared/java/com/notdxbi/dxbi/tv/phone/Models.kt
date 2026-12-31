@@ -256,6 +256,8 @@ data class StreamChoices(
         val note: String get() = "${name(to)} rather than ${name(from)}: " + if (why == "cap") "this network's quality is capped" else "the connection's speed"
     }
     val picked: StreamOption? get() = items.getOrNull(pick)
+    /** There are streams, and none is cached: they'd have to be downloaded first */
+    val onlyUncached: Boolean get() = items.isNotEmpty() && items.all { it.pending }
 
     /**
      * The same choices, with a Dolby Vision-only stream (no HDR10 under it: a profile 5 file, which comes out green and purple

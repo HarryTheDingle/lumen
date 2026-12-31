@@ -92,7 +92,7 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
     /** Starts a stream chosen from the list */
     fun play(t: Title, option: StreamOption, episodeLine: String?) = begin(t) {
         episode = episodeLine
-        starting(option)
+        starting(option, chosen = true)
     }
 
     private var warming: Job? = null
@@ -329,6 +329,7 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
                 mark("picked ${pick.quality} ${pick.bitrateText.orEmpty()} from ${pick.addon} (${if (c.sameAsLastTime) "same as last time" else if (c.settled) "all answered" else if (fromTop) "first addon ready" else if (soon) "ready 4K" else "waited 6 s"})" + (c.lowered?.let { " — " + it.note } ?: ""))
                 return starting(pick)
             }
+            if (c != null && c.settled && pick == null && c.onlyUncached) return fail("Nothing's ready to play yet", "Its streams aren't cached: open the title page, then … → Choose a stream to download one to TorBox.")
             if (c != null && c.settled && pick == null) return fail("No streams found", "Your addons may not have this one yet.")
             delay(400)
         }
@@ -340,19 +341,12 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
     private var lastOption: StreamOption? = null
     private var failures = 0
 
-    private suspend fun starting(first: StreamOption) {
-        var option = first
+    private suspend fun starting(first: StreamOption, chosen: Boolean = false) {
         // A stream whose server answers with an error, or with a clip saying so (ElfHosted's "Couldn't fetch this
-        // release"), is passed over before it's played: the next best goes in its place
-        for (tried in 0 until 8) {
-            val why = stremio.whyNotVideo(option) ?: break
-            if (tried == 7) return fail("Couldn't find a stream that plays", "The providers are returning errors. Try again in a few minutes.")
-            android.util.Log.w("dxbi-player", "stream passed over before playing: $why")
-            stremio.reject(option, why)
-            // (quietly: the next best goes in its place, and only when none plays does the screen say anything went wrong)
-            step = step.copy(progress = 0.85f)
-            option = stremio.streams()?.picked ?: return fail("Couldn't find a stream that plays", "Open the title page, then … → Choose a stream.")
-        }
+        // release"), or doesn't answer, is passed over before it's played: the next best goes in its place
+        // (quietly: only when none plays does the screen say anything went wrong)
+        val option = stremio.firstThatPlays(first, chosen, onPass = { step = step.copy(progress = 0.85f) }) { stremio.streams()?.picked }
+            ?: return fail("Couldn't find a stream that plays", "Open the title page, then … → Choose a stream.")
         mark("stream checked")
         val what = listOfNotNull(option.quality, if (option.dv) "Dolby Vision" else if (option.hdr) "HDR" else null).joinToString(" · ")
         step = Step("Starting $what", listOf(option.provider, option.sizeText.orEmpty(), option.bitrateText?.let { "$it stream" }.orEmpty(), internet.orEmpty(), option.source).filter { it.isNotEmpty() && it != "Other" }.joinToString(" · "), 0.88f)

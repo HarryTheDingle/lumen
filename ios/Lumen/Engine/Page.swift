@@ -635,6 +635,8 @@ final class Page: NSObject {
             return number(args, 0).flatMap { core.phone.probe(index: Int32($0)) }.flatMap(parse)
         case "phone.reject":
             return number(args, 0).map { core.phone.reject(index: Int32($0)) }
+        case "phone.noAnswer":
+            return number(args, 0).map { core.phone.noAnswer(index: Int32($0)) }
         // Search's studios and people, and a studio's page: the engine's TMDB search, the same as the TV and the phones
         case "phone.searchMore":
             return Json.decode((try? await core.phone.searchMore(query: text(args, 0), tmdbKey: Self.tmdbKey)) ?? "{}") ?? JSON()

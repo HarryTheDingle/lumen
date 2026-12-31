@@ -719,9 +719,35 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      * saying so), or null when it looks fine or can't be told. Torrents aren't looked at.
      */
     suspend fun whyNotVideo(option: StreamOption): String? {
-        val ahead = probes.remove(option.play)
-        if (ahead != null) return kotlinx.coroutines.withTimeoutOrNull(8_000) { ahead.await() }
-        return kotlinx.coroutines.withTimeoutOrNull(8_000) { probe(option) }
+        val check = probes.remove(option.play) ?: scope.async { probe(option) }
+        return kotlinx.coroutines.withTimeoutOrNull(8_000) { check.await() }
+    }
+
+    /**
+     * [first], or the first after it that looks like a video: one that errors is passed over for good, one that doesn't
+     * answer for now. Three that don't answer: it's the connection rather than them, so the best of those is played and
+     * the player decides. Null when none is left. [next]: the pick once one's been passed over; [chosen]: picked by
+     * hand, so a slow answer doesn't change it
+     */
+    suspend fun firstThatPlays(first: StreamOption, chosen: Boolean = false, onPass: () -> Unit = {}, next: suspend (StreamOption) -> StreamOption?): StreamOption? {
+        val silent = mutableListOf<StreamOption>()
+        // (found again by its link: the list may have grown, and its number changed. Not the person's own choice)
+        suspend fun again() = silent.firstOrNull()?.let { s -> (streams()?.items?.firstOrNull { it.play == s.play } ?: s).copy(ownPick = true) }
+        var option = first
+        repeat(8) {
+            val why = whyNotVideo(option) ?: return option
+            if (why == StreamProbe.SILENT) {
+                if (chosen && option === first) return option
+                silent += option
+                dx("phone.noAnswer", option.index)
+                if (silent.size >= 3) return again()
+            } else reject(option, why)
+            android.util.Log.w("lumen-play", "passed over before playing: $why")
+            onPass()
+            option = next(option) ?: return again()
+            if (silent.any { it.play == option.play }) return again()
+        }
+        return again()
     }
 
     /** Checks the likely pick while the addons are still answering, so Play doesn't wait for it (and the debrid server has the file ready) */
@@ -735,6 +761,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
 
     private suspend fun probe(option: StreamOption): String? {
         val p = dx("phone.probe", option.index) as? JSONObject ?: return null
+        android.util.Log.i("lumen-play", "checking ${p.optString("about")}")
         val headers = p.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.optString(it) } }.orEmpty()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StreamProbe.check(p.optString("url"), headers, p.optDouble("size", 0.0)) }
     }

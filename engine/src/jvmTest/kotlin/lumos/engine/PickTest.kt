@@ -255,33 +255,17 @@ class PickTest {
         assertEquals(2160, picked.res)
     }
 
+    /** The mark is in the stream's own label, as addons write it (this test had it in the addon's name, and missed that Lumen never saw it) */
     @Test fun pendingStreamWithUrlIsNotReady() {
-        val uncached = s(
-            source = "[TB] StremThru",
-            name = "4K HDR",
-            title = "Dune.2160p.HDR.BluRay",
-            url = "https://stremthru.example/playback/abcdef0123456789abcdef0123456789abcdef01/0",
-        )
-        val cached = s(
-            source = "[TB+] StremThru",
-            name = "1080p WEB",
-            title = "Dune.1080p.WEB-DL",
-            url = "https://stremthru.example/playback/1111111111111111111111111111111111111111/0",
-        )
-        val (lumos, list) = lumosWith(listOf(uncached, cached))
-        val uncachedPair = list.first { it.first.source == "[TB] StremThru" }
-        assertTrue(uncachedPair.second.pending)
-        assertEquals(false, lumos.phone.ready(uncachedPair.first, uncachedPair.second))
-
+        val uncached = s("StremThru", "[TB⏳] 4K HDR", title = "Dune.2160p.HDR.BluRay", url = "https://stremthru.example/playback/abc/0")
+        val (lumos, list) = lumosWith(listOf(uncached))
+        assertTrue(list.single().second.pending)
+        assertEquals(false, lumos.phone.ready(uncached, list.single().second))
         val payload = json.parseToJsonElement(lumos.phone.streams()).obj()!!
-        val items = payload["items"].arr().map { it.obj()!! }
-        val uncachedOption = items.first { it.str("addon") == "[TB] StremThru" }
-        assertEquals(false, uncachedOption.bool("instant"))
-        assertEquals(true, uncachedOption.bool("pending"))
-
-        // Cached 1080p ranks above uncached 4K and is picked
-        val pick = lumos.phone.pick(list)!!
-        assertEquals("[TB+] StremThru", list[pick.index].first.source)
+        val option = payload["items"].arr().single().obj()!!
+        assertEquals(false, option.bool("instant"))
+        assertEquals(true, option.bool("pending"))
+        assertEquals("-1", payload["pick"].toString())
     }
 
     @Test fun extractInfoHashFromFieldAndUrl() {
@@ -302,5 +286,76 @@ class PickTest {
 
         val noHash = s("Web", "1080p", url = "https://cdn.example/video/12345.mp4", hash = null)
         assertNull(lumos.phone.extractInfoHash(noHash))
+    }
+
+    // ---- Cached or not ----
+
+    /** Every way AIOStreams' own styles (and the addons themselves) say it, as they come: without Lumen's name for the addon */
+    @Test fun cachedMarks() {
+        for (n in listOf("[TB+] Torz 1080p", "[TB⚡] Torz 1080p", "🕵️ [TB☁️⚡] Torz", "Torz (Instant TB) (1080p)", "🧿1080p 🎫 ", "⚡ [TB] Torz", "[TB cached] X"))
+            assertEquals(Mark.Ready, Describe.mark(n), n)
+        for (n in listOf("[TB download] Torz 1080p", "[TB⏳] Torz 1080p", "[TB] uncached 1080p", "[TB⬇️] Comet", "🧿1080p 🎟️ ", "1080P ⏳", "[TB] not cached"))
+            assertEquals(Mark.NotReady, Describe.mark(n), n)
+        assertEquals(Mark.Ready, Describe.mark("1080p", "Show\n⚡Ready (TB)"))
+        assertEquals(Mark.NotReady, Describe.mark("1080p", "Show\n❌ Not Ready (TB)"))
+        assertEquals(Mark.NotReady, Describe.mark("1080p", "", "aio|torbox|uncached|1080p"))
+        assertEquals(Mark.Service, Describe.mark("Torz (TB) (1080p)"))
+        assertEquals(Mark.None, Describe.mark("Easynews 1080p ⏳ 22m HDR10+"))
+    }
+
+    @Test fun uncachedIsNeverPickedAndHiddenWhenAnythingIsReady() {
+        val (l, all) = lumosWith(listOf(
+            s("AIOStreams", "[TB⏳] Torz 4K", title = "Dune.2160p.Remux"),
+            s("AIOStreams", "[TB⚡] Torz 1080p", title = "Dune.1080p.WEB-DL"),
+        ))
+        assertEquals(listOf("Dune.1080p.WEB-DL"), all.map { it.first.title })
+        assertEquals("Dune.1080p.WEB-DL", all[l.phone.pick(all)!!.index].first.title)
+    }
+
+    @Test fun uncachedIsListedButNotPickedWhenItIsAllThereIs() {
+        val (l, all) = lumosWith(listOf(s("AIOStreams", "[TB⏳] Torz 4K", title = "Dune.2160p.Remux")))
+        assertTrue(all.single().second.pending)
+        assertNull(l.phone.pick(all))
+    }
+
+    @Test fun aServiceAloneIsNotReadyOnlyWhereTheAddonMarksOthers() {
+        val plain = s("Other", "[TB] 1080p", title = "Dune.1080p.WEB-DL")
+        val (l, all) = lumosWith(listOf(plain))
+        assertNotNull(l.phone.pick(all))
+        val (_, marked) = lumosWith(listOf(plain, s("Other", "[TB+] 720p", title = "Dune.720p.WEB-DL")))
+        assertEquals(listOf("Dune.720p.WEB-DL"), marked.map { it.first.title })
+    }
+
+    // ---- Sizes that can't be right, and servers that don't answer ----
+
+    private val newGirl = Meta(MetaPreview(id = "tt1826940", type = "series", name = "New Girl"), runtime = "22 min", cast = emptyList(), director = emptyList(), trailers = emptyList(), videos = emptyList())
+
+    @Test fun aSeasonsSizeOnAnEpisodeIsPassedOver() {
+        val pack = s("Torz", "1080p A", title = "New.Girl.S01E01.1080p.WEB-DL", size = 10_000_000_000)
+        val real = s("Torz", "1080p B", title = "New.Girl.S01E01.1080p.WEB-DL", size = 1_200_000_000)
+        val (l, all) = lumosWith(listOf(pack, real), videoId = "tt1826940:1:1", type = "series", speed = 89.7, meta = newGirl)
+        assertEquals(real.url, all[l.phone.pick(all)!!.index].first.url)
+        val (only, one) = lumosWith(listOf(pack), videoId = "tt1826940:1:1", type = "series", speed = 89.7, meta = newGirl)
+        assertNotNull(only.phone.pick(one))
+    }
+
+    @Test fun aSilentStreamIsPassedOverForNow() {
+        val (l, _) = lumosWith(listOf(s("Torz", "4K", title = "Dune.2160p.WEB-DL"), s("Torz", "1080p", title = "Dune.1080p.WEB-DL")))
+        l.phone.streams()
+        val all = l.phone.described()
+        assertEquals(2160, all[l.phone.pick(all)!!.index].second.res)
+        l.phone.noAnswer(l.phone.pick(all)!!.index)
+        assertEquals(1080, all[l.phone.pick(all)!!.index].second.res)
+        // (none answers: the best of them again, rather than nothing)
+        l.phone.noAnswer(l.phone.pick(all)!!.index)
+        assertEquals(2160, all[l.phone.pick(all)!!.index].second.res)
+    }
+
+    @Test fun theLogLineNamesTheServerAndMarkButNoKey() {
+        val (l, _) = lumosWith(listOf(s("AIOStreams", "[TB⚡] Torz 1080p", title = "Dune.1080p.WEB-DL", url = "https://me:pw@host.example/SECRETKEY/file")))
+        l.phone.streams()
+        val line = l.phone.probe(0)!!.substringAfter("\"about\"")
+        assertTrue("host.example" in line && "· cached ·" in line, line)
+        assertTrue("SECRET" !in line && "pw@" !in line, line)
     }
 }

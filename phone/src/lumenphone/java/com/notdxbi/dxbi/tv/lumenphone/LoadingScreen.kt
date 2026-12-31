@@ -294,6 +294,7 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
             // Good enough not to wait for the slower addons: ready at once (cached) and 4K, or most have answered
             val soon = pick != null && pick.instant && groups.isNotEmpty() && (pick.res >= 2160 || answered * 3 >= groups.size * 2)
             if (pick != null && mine != null && (mine.sameAsLastTime || mine.settled || waited > 6_000 || soon)) return starting(pick, Phone.Target.Player)
+            if (mine != null && mine.settled && pick == null && mine.onlyUncached) return fail("Nothing's ready to play yet", "Its streams aren't cached: try ⋯ → Choose a Stream to download one to TorBox.")
             if (mine != null && mine.settled && pick == null) return fail("No streams found", "Your addons may not have this one yet.")
             delay(400)
         }
@@ -308,23 +309,18 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
     /** 4. The stream chosen: off to the player (the loading screen goes once it's up). [chosen]: picked by hand, so not changed for this phone */
     private suspend fun starting(first: StreamOption, target: Phone.Target, chosen: Boolean = false) {
         var option = first
-        // A stream whose server answers with an error, or with a clip saying so, is passed over before it's
+        // A stream whose server answers with an error, or with a clip saying so, or doesn't answer, is passed over before it's
         // played: the next best goes in its place. (Not for a download, another app or a cast: they check for themselves)
-        if (target == Phone.Target.Player) for (tried in 0 until 8) {
-            val why = stremio.whyNotVideo(option) ?: break
-            if (tried == 7) return fail("Couldn't find a stream that plays", "The providers are returning errors. Try again in a few minutes.")
-            android.util.Log.w(TAG, "stream ${option.index} passed over before playing: $why")
-            stremio.reject(option, why)
-            step = Step("That stream isn't available", "Trying another…", 0.85f)
+        if (target == Phone.Target.Player) option = stremio.firstThatPlays(first, chosen, onPass = { step = Step("That stream isn't available", "Trying another…", 0.85f) }) { passed ->
             var next: StreamOption? = null
             // (the page rebuilds its list a moment after a rejection: a few looks before giving up)
             for (look in 0 until 4) {
                 next = streams()?.let { PlayerCaps.pick(it) }
-                if (next != null && next.index != option.index) break
+                if (next != null && next.play != passed.play) break
                 delay(600)
             }
-            option = next ?: return fail("Couldn't find a stream that plays", "Try ⋯ → Choose a Stream on the title's page.")
-        }
+            next
+        } ?: return fail("Couldn't find a stream that plays", "Try ⋯ → Choose a Stream on the title's page.")
         val what = listOfNotNull(option.quality, if (option.dv) "Dolby Vision" else if (option.hdr) "HDR" else null).joinToString(" · ")
         step = Step("Starting $what", listOf(option.provider, option.sizeText.orEmpty(), option.bitrateText?.let { "$it stream" }.orEmpty(), internet.orEmpty(), option.source).filter { it.isNotEmpty() && it != "Other" }.joinToString(" · "), 0.88f)
         android.util.Log.i(TAG, "starting stream ${option.index} (${option.quality}${if (option.dv) " DV" else ""}) to $target")
