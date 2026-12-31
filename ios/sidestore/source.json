@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.16.1",
+          "buildVersion": "266",
+          "date": "2026-12-31T12:34:31Z",
+          "localizedDescription": "Streams that aren't cached are never played by themselves, and are hidden while one is ready. Play moves on quickly from a stream that doesn't answer, and avoids ones listed at a size that can't be right.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.1/Lumen.ipa",
+          "size": 26593503,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.16.0",
           "buildVersion": "262",
           "date": "2026-12-31T10:36:36Z",
@@ -213,11 +222,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.16.0",
-      "versionDate": "2026-12-31T10:36:36Z",
-      "versionDescription": "Clearer Account and Manage Accounts pages, with people listed by email. The Resume button shows its full text. Hold an episode to mark it as unwatched.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.0/Lumen.ipa",
-      "size": 26573865
+      "version": "3.16.1",
+      "versionDate": "2026-12-31T12:34:31Z",
+      "versionDescription": "Streams that aren't cached are never played by themselves, and are hidden while one is ready. Play moves on quickly from a stream that doesn't answer, and avoids ones listed at a size that can't be right.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.16.1/Lumen.ipa",
+      "size": 26593503
     }
   ],
   "news": []
