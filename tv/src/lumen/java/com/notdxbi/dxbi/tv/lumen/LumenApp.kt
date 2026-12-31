@@ -488,21 +488,22 @@ fun Field(
     // once, which found nothing and dropped the remote on the screen's name in the corner. [then]: a move to make after, as
     // Down out of the box with the keyboard away goes on to the results)
     var refocus by remember { mutableStateOf<androidx.compose.ui.focus.FocusDirection?>(null) }
-    var refocusAsked by remember { mutableStateOf(false) }
+    // (counted, not a flag set back: setting it back restarted the effect below, which stopped before it had moved)
+    var refocusAsked by remember { mutableStateOf(0) }
     var boxFocused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     fun done(then: androidx.compose.ui.focus.FocusDirection? = null) {
         keyboard?.hide()
         editing = false
         refocus = then
-        refocusAsked = true
+        refocusAsked++
     }
-    LaunchedEffect(editing, refocusAsked) {
-        if (editing || !refocusAsked) return@LaunchedEffect
-        refocusAsked = false
+    LaunchedEffect(refocusAsked) {
+        if (refocusAsked == 0) return@LaunchedEffect
         // (a few frames at most for the box to be drawn and take it)
         for (i in 0 until 20) {
             androidx.compose.runtime.withFrameNanos { }
+            if (editing) return@LaunchedEffect
             if (boxFocused) break
             runCatching { box.requestFocus() }
         }
@@ -554,7 +555,8 @@ fun Field(
         )
     } else {
         Surface(
-            onClick = { editing = true },
+            // (the box goes while typing without saying it lost the remote: left as focused, it never asked for it back)
+            onClick = { boxFocused = false; editing = true },
             modifier = modifier.fillMaxWidth().focusRequester(box).onFocusChanged { boxFocused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = ClickableSurfaceDefaults.colors(

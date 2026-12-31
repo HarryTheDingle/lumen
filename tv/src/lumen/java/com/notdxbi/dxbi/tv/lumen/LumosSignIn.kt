@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import coil3.compose.AsyncImage
@@ -66,12 +67,21 @@ private fun Qr(text: String?, size: androidx.compose.ui.unit.Dp, what: String) {
 private fun CodeText(code: String?) =
     Text(code ?: "· · · ·", style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Color.White, fontFeatureSettings = "tnum"))
 
+/**
+ * Lit from its own focus rather than the Button's: focused the moment its screen opens, the Button isn't listening yet
+ * and stays dark (Mi Box, 3.15.0's test)
+ */
 @Composable
-private fun WhiteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Button(
-    onClick = onClick,
-    modifier = modifier,
-    colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+private fun WhiteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var lit by remember { mutableStateOf(false) }
+    val container = if (lit) Color.White else Color.White.copy(alpha = 0.12f)
+    val content = if (lit) Color.Black else Color.White
+    Button(
+        onClick = onClick,
+        modifier = Modifier.onFocusChanged { lit = it.hasFocus }.then(modifier),
+        colors = ButtonDefaults.colors(containerColor = container, contentColor = content, focusedContainerColor = container, focusedContentColor = content),
+    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+}
 
 /**
  * Signing this TV in, with one Lumen login and one code:
@@ -116,8 +126,8 @@ fun LumosSignIn(stremio: Stremio) {
             Logo(90.dp)
             Text("Sign in to Lumen", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Scan the code with your phone to sign in or create an account. Or type your email and password here.", fontSize = 15.sp, lineHeight = 22.sp, color = Dx.Muted)
-            Field("Email", email, { email = it }, KeyboardType.Email, Modifier.focusRequester(first))
-            Field("Password", password, { password = it }, KeyboardType.Password)
+            Field("Email", email, { email = it }, KeyboardType.Email, Modifier.focusRequester(first), downWhenDone = true)
+            Field("Password", password, { password = it }, KeyboardType.Password, downWhenDone = true)
             (status ?: turnedDown)?.let { Text(it, fontSize = 15.sp, color = Color.White) }
             WhiteButton(if (busy) "Signing in…" else "Sign In", {
                 if (!busy && email.isNotBlank() && password.isNotEmpty()) {
@@ -250,11 +260,7 @@ fun LumosAddons(stremio: Stremio) {
                 fontSize = 14.sp, color = Dx.Muted, textAlign = TextAlign.Center,
             )
             status?.let { Text(it, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center) }
-            Button(
-                onClick = { engine.bringing.value = false },
-                modifier = Modifier.focusRequester(skip),
-                colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-            ) { Text("Cancel", fontSize = 16.sp) }
+            WhiteButton("Cancel", { engine.bringing.value = false }, Modifier.focusRequester(skip))
         }
     }
 }
