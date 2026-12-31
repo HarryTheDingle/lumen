@@ -22,7 +22,7 @@ object HeldPlayer {
      * The player and the parts of it its screen had (the sound processing, the subtitle delay, subtitles left hidden after a
      * go back); [video] what it was playing (an episode's or a film's id)
      */
-    class Kept(val exo: ExoPlayer, val sound: SoundMode, val delay: SubtitleDelay, val url: String, val video: String, val subtitlesHidden: Boolean = false, val key: String = "")
+    class Kept(val exo: ExoPlayer, val sound: SoundMode, val delay: SubtitleDelay, val url: String, val video: String, val subtitlesHidden: Boolean = false, val key: String = "", val rate: VideoRate = VideoRate())
 
     private var kept: Kept? = null
     private val handler = Handler(Looper.getMainLooper())

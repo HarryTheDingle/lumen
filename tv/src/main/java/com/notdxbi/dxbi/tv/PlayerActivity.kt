@@ -172,6 +172,9 @@ class PlayerActivity : AppCompatActivity() {
     private var dropped = 0
     /** The TV's display mode was looked at for this video's frame rate (once a stream) */
     private var rateMatched = false
+    /** The frame rate the file itself says (an MKV's, which ExoPlayer leaves out), and the meter for one that doesn't say */
+    private var videoRate = VideoRate()
+    private var rateMeter: RateMeter? = null
     private var clipChecked = false
     // Lumen's Streams list: the sources a swap changes headers on, the subtitles to keep, which stream plays, and
     // where a stream chosen from the list goes back to if it won't play
@@ -319,6 +322,7 @@ class PlayerActivity : AppCompatActivity() {
         if (held != null) {
             sound = held.sound
             subtitleDelay = held.delay
+            videoRate = held.rate
             reused = true
             // (its address from before: what it's playing)
             currentUrl = held.url
@@ -361,7 +365,7 @@ class PlayerActivity : AppCompatActivity() {
         val exo = held?.exo ?: ExoPlayer.Builder(applicationContext, renderers)
             .setLoadControl(loadControl)
             .setBandwidthMeter(bandwidth)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(extras?.dataSource(online) ?: online))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(extras?.dataSource(online) ?: online, RateExtractors(videoRate)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
@@ -858,6 +862,10 @@ class PlayerActivity : AppCompatActivity() {
         currentHeaders = headers
         // (the new file's own first sound may be a dub: it's checked again, as at the start, so the film's own plays)
         audioChecked = false
+        // (and its frame rate may be another)
+        rateMatched = false
+        videoRate.fps = 0f
+        stopMeter()
         playKey = key
         playIndex = index
         exo.setMediaItem(mediaItem(url), positionMs)
@@ -1080,25 +1088,48 @@ class PlayerActivity : AppCompatActivity() {
      * as it changes; Lumen's loading screen is still up then. Back to the TV's own mode when the player closes.
      */
     private fun matchFrameRate(format: androidx.media3.common.Format) {
-        if (rateMatched || phone || format.frameRate <= 0f) return
+        if (rateMatched || phone) return
         rateMatched = true
-        val fps = format.frameRate
+        val video = "video ${format.width}x${format.height}"
+        if (!matchFrameRateEnabled(this)) { android.util.Log.i("lumen-play", "$video (Match Frame Rate off)"); return }
+        val fps = format.frameRate.takeIf { it > 0f } ?: videoRate.fps
+        // (one it doesn't say, or a wrong one no TV has: worked out from the frames as they play)
+        if (fps > 0f && toFrameRate(fps, video)) return
+        val exo = player ?: return
+        stopMeter()
+        rateMeter = RateMeter { measured ->
+            handler.post {
+                if (closed || rateMeter == null) return@post
+                stopMeter()
+                toFrameRate(measured, "$video, measured")
+            }
+        }.also { exo.setVideoFrameMetadataListener(it) }
+        android.util.Log.i("lumen-play", "$video: ${if (fps > 0f) "says %.3f fps".format(fps) else "doesn't say its frame rate"}, measuring it")
+    }
+
+    private fun stopMeter() {
+        rateMeter?.let { player?.clearVideoFrameMetadataListener(it) }
+        rateMeter = null
+    }
+
+    /** Changes the TV to the mode for [fps]; false when it has none */
+    private fun toFrameRate(fps: Float, video: String): Boolean {
         val display = (if (android.os.Build.VERSION.SDK_INT >= 30) display else null) ?: @Suppress("DEPRECATION") windowManager.defaultDisplay
         val current = display.mode
         val modes = display.supportedModes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
         // (how far a refresh rate is from a whole number of the video's frames: 0 for 23.976 at 23.976, 0.001 for it at 24 Hz)
         fun off(rate: Float): Double { val k = Math.round(rate / fps).coerceAtLeast(1); return Math.abs(rate - k * fps) / (k * fps).toDouble() }
-        val desc = "video ${format.width}x${format.height} %.3f fps, screen ${current.physicalWidth}x${current.physicalHeight} %.3f Hz".format(fps, current.refreshRate)
-        if (!matchFrameRateEnabled(this)) { android.util.Log.i("lumen-play", "$desc (Match Frame Rate off)"); return }
-        if (off(current.refreshRate) < 0.0005) { android.util.Log.i("lumen-play", "$desc: already matches"); return }
+        val desc = "$video %.3f fps, screen ${current.physicalWidth}x${current.physicalHeight} %.3f Hz".format(fps, current.refreshRate)
+        if (off(current.refreshRate) < 0.0005) { android.util.Log.i("lumen-play", "$desc: already matches"); return true }
         // (the closest match; of equals the higher rate, 50 Hz rather than 25 for 25 fps)
         val best = modes.filter { off(it.refreshRate) < 0.002 }.minWithOrNull(compareBy({ Math.round(off(it.refreshRate) * 10_000) }, { -it.refreshRate }))
         if (best == null) {
             android.util.Log.i("lumen-play", "$desc: no mode for it (the TV has ${display.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@%.3f".format(it.refreshRate) }})")
-            return
+            return false
         }
         android.util.Log.i("lumen-play", "$desc: to %.3f Hz".format(best.refreshRate))
         window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
+        return true
     }
 
     /** Closes the player and says how it went ([positionMs]/[durationMs]: where another app left it, instead of this one) */
@@ -1106,6 +1137,7 @@ class PlayerActivity : AppCompatActivity() {
         if (closed) return
         closed = true
         handler.removeCallbacksAndMessages(null)
+        stopMeter()
         if (::controls.isInitialized) controls.release()
         val exo = player
         val duration = durationMs?.takeIf { it > 0 } ?: exo?.duration?.takeIf { it != C.TIME_UNSET } ?: 0L
@@ -1129,7 +1161,7 @@ class PlayerActivity : AppCompatActivity() {
             exoListeners.forEach { exoNow.removeListener(it) }
             exoNow.pause()
             playerView.player = null
-            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey), this)
+            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey, videoRate), this)
             player = null
         }
         // (the picture is on a surface of its own that doesn't move with the window as it closes: left showing, a strip of
