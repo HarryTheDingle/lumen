@@ -85,11 +85,15 @@ import java.util.Date
 import java.util.Locale
 
 /** The racing series on the Formula 1 page: ESPN's league code, and the Worker's sport name */
-internal class MotorData(val coming: List<SportsFixture>, val rounds: List<LiveTvStore.MotorRound>, val standings: org.json.JSONObject?, val at: Long)
+internal class MotorData(val coming: List<SportsFixture>, val standings: org.json.JSONObject?, val at: Long)
 private object MotorCache { val map = HashMap<Series, MotorData>() }
 
-private enum class Series(val label: String, val code: String, val sport: String, /** TheSportsDB's league */ val sportsDb: String) {
-    F1("Formula 1", "f1", "f1", "4370"), INDY("IndyCar", "irl", "indycar", "4373"), NASCAR("NASCAR", "nascar-premier", "nascar", "4393")
+private enum class Series(val label: String, val code: String, val sport: String, /** TheSportsDB's league */ val sportsDb: String, /** Its page of past races */ val replays: String) {
+    F1("Formula 1", "f1", "f1", "4370", "f1"), INDY("IndyCar", "irl", "indycar", "4373", "indycar"), NASCAR("NASCAR", "nascar-premier", "nascar", "4393", "nascar"),
+    // (past races only: ESPN has no calendar or table for these)
+    MOTOGP("MotoGP", "", "", "", "motogp"), MORE("More", "", "", "", "more");
+
+    val hasCalendar get() = code.isNotEmpty()
 }
 
 private fun SportsFixture.isRacing() =
@@ -154,7 +158,9 @@ fun SportsHomeView(
     var matchFromLink by remember { mutableStateOf(false) }
     var series by remember { mutableStateOf(Series.F1) }
     var standings by remember { mutableStateOf<org.json.JSONObject?>(null) }
-    var rounds by remember { mutableStateOf<List<LiveTvStore.MotorRound>>(emptyList()) }
+    val races by store.replays.races.collectAsState()
+    val racesLooking by store.replays.looking.collectAsState()
+    val raceOpening by store.replays.opening.collectAsState()
     var comingRaces by remember { mutableStateOf<List<SportsFixture>>(emptyList()) }
     var focusedMatch by remember { mutableStateOf<SportsFixture?>(null) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -241,6 +247,7 @@ fun SportsHomeView(
     // (the three series' extras are fetched together as the page opens and kept for a few minutes, so the Motorsports tab is
     // there at once when the remote gets to it, and moving along its pills never waits)
     suspend fun motorData(sr: Series): MotorData {
+        if (!sr.hasCalendar) return MotorData(emptyList(), null, 0L)
         MotorCache.map[sr]?.takeIf { System.currentTimeMillis() - it.at < 300_000L }?.let { return it }
         return kotlinx.coroutines.coroutineScope {
             val a = async {
@@ -248,9 +255,8 @@ fun SportsHomeView(
                 // (between seasons ESPN has nothing to come: next season's first race, so the page still counts down to it)
                 soon.ifEmpty { listOfNotNull(if (sr == Series.F1) null else runCatching { store.nextSeasonRace(sr.sportsDb, sr.code) }.getOrNull()) }
             }
-            val b = async { if (sr == Series.F1) runCatching { store.motorReplays() }.getOrDefault(emptyList()) else emptyList() }
             val c = async { runCatching { store.f1Standings(sr.code) }.getOrNull() }
-            MotorData(a.await(), b.await(), c.await(), System.currentTimeMillis()).also { MotorCache.map[sr] = it }
+            MotorData(a.await(), c.await(), System.currentTimeMillis()).also { MotorCache.map[sr] = it }
         }
     }
     LaunchedEffect(Unit) {
@@ -259,9 +265,13 @@ fun SportsHomeView(
     LaunchedEffect(tile, series) {
         if (tile != SportTile.F1) return@LaunchedEffect
         val d = motorData(series)
-        comingRaces = d.coming; if (series == Series.F1) rounds = d.rounds; standings = d.standings
+        comingRaces = d.coming; standings = d.standings
         motorReady = true
     }
+    // (past races: looked for only while the Motorsports page is up, the series on show first)
+    LaunchedEffect(tile, series) { if (tile == SportTile.F1) store.replays.keepLooking(series.replays) }
+    val pageRaces = remember(races, series) { races.filter { it.page == series.replays } }
+    val lastRace = pageRaces.firstOrNull { it.isRace }
     val remindedIds = remember(reminders) { reminders.mapTo(HashSet()) { it.id } }
     val favTeamIds = remember(prefs.favouriteTeams) { prefs.favouriteTeams.mapTo(HashSet()) { it.teamId } }
 
@@ -277,14 +287,6 @@ fun SportsHomeView(
                 channelName = f.ukChannelName,
                 fixtureId = f.id,
             ),
-        )
-    }
-    fun playMotor(r: LiveTvStore.MotorRound, session: LiveTvStore.MotorSession) {
-        com.notdxbi.dxbi.tv.live.LumenHandoff.startMsOnce = null
-        com.notdxbi.dxbi.tv.live.LumenHandoff.returnTo = null
-        com.notdxbi.dxbi.tv.live.LumenHandoff.pending.value = com.notdxbi.dxbi.tv.live.LumenHandoff.Request(
-            id = r.feedId, type = r.feedType, name = "${r.place} ${session.label}", background = null,
-            videoId = session.videoId, channelId = "", channelName = "",
         )
     }
     fun toggleRacer(key: String) {
@@ -459,9 +461,9 @@ fun SportsHomeView(
             },
             primaryIcon = when { live && hasStream(f) -> Icons.Filled.PlayArrow; f.status == FixtureStatus.UPCOMING -> if (reminded) Icons.Filled.NotificationsActive else Icons.Filled.Notifications; else -> Icons.Filled.Info },
             onPrimary = { when { live && hasStream(f) -> store.playFixture(context, f); f.status == FixtureStatus.UPCOMING -> toggleReminder(f); else -> openMatch = f } },
-            secondary = if (f.status != FixtureStatus.FINAL && !racing && f.home != null && (live && hasStream(f) || f.status == FixtureStatus.UPCOMING)) "Match details" else null,
-            secondaryIcon = Icons.Filled.Info,
-            onSecondary = { openMatch = f },
+            secondary = if (racing) lastRace?.let { "Watch last race" } else if (f.status != FixtureStatus.FINAL && f.home != null && (live && hasStream(f) || f.status == FixtureStatus.UPCOMING)) "Match details" else null,
+            secondaryIcon = if (racing) Icons.Filled.PlayArrow else Icons.Filled.Info,
+            onSecondary = { if (racing) lastRace?.let { store.replays.play(context, it) } else openMatch = f },
             accent = accent,
         )
     }
@@ -554,7 +556,7 @@ fun SportsHomeView(
             else -> null
         }
     }
-    val racingWords = Regex(when (series) { Series.F1 -> "formula|f1|grand prix|qualifying|motorsport"; Series.INDY -> "indycar|indy 500|indy car"; Series.NASCAR -> "nascar" }, RegexOption.IGNORE_CASE)
+    val racingWords = Regex(when (series) { Series.F1 -> "formula|f1|grand prix|qualifying|motorsport"; Series.INDY -> "indycar|indy 500|indy car"; Series.NASCAR -> "nascar"; Series.MOTOGP -> "motogp|moto gp"; Series.MORE -> "formula e\\b|e-prix|superbike|\\bwrc\\b|\\brally\\b" }, RegexOption.IGNORE_CASE)
     val racingTv = tvRanked.filter { (row, p) -> racingWords.containsMatchIn(p.title + " " + row.guideChannel.name) }
     val favLive = footballSchedules.flatMap { it.live }.firstOrNull()
     val favNext = footballSchedules.flatMap { it.upcoming }.filter { it.startMs > nowMs - 3 * 3_600_000L }.minByOrNull { it.startMs }
@@ -587,6 +589,9 @@ fun SportsHomeView(
                             LiveReminders.toggle(context, LiveReminders.Reminder(id = raceId, title = w.raceName, startMs = at, channelId = null, channelName = nextRace?.ukChannelName, fixtureId = nextRace?.id))
                         }
                     },
+                    secondary = lastRace?.let { "Watch last race" },
+                    secondaryIcon = Icons.Filled.PlayArrow,
+                    onSecondary = { lastRace?.let { store.replays.play(context, it) } },
                     accent = Color(0xFFE10600),
                 )
             } else {
@@ -594,6 +599,14 @@ fun SportsHomeView(
                 when {
                     top != null -> tvBillboard(top.first, top.second, racingTv.mapNotNull { it.first.linkedChannel?.id })
                     shownF != null -> fixtureBillboard(shownF.copy(home = null, away = null), Color(0xFFE10600))
+                    // (no calendar for this series: the latest race there is to watch)
+                    pageRaces.isNotEmpty() -> (lastRace ?: pageRaces.first()).let { r ->
+                        BillboardData(
+                            key = "race:${r.key}", art = r.picture, kicker = r.seriesName, title = r.name,
+                            line = listOf(r.session, r.dayText).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                            primary = if (r.progress > 0f) "Resume" else "Watch replay", onPrimary = { store.replays.play(context, r) }, accent = Color(0xFFE10600),
+                        )
+                    }
                     else -> null
                 }
             }
@@ -729,6 +742,7 @@ fun SportsHomeView(
                     BigBillboard(b, Modifier.focusRequester(heroFocus).focusGroup().loadIn(seen, "billboard:${b.key}").centredWhenFocused())
                 }
             }
+            raceReplays(series.name, pageRaces, looking = racesLooking, opening = raceOpening, seen = seen) { r, fromStart -> store.replays.play(context, r, fromStart) }
             val w = weekend
             if (series == Series.F1 && w != null) {
                 // (the weekend's times and the circuit side by side: information in one place, not a box each)
@@ -740,18 +754,10 @@ fun SportsHomeView(
                 }
             }
             tvLiveSection(racingTv, nowMs, emptyList(), hideSportsScores, seen, { _, _ -> }) { row, _ -> store.playGuideRow(context, row, zapChannelIds = racingTv.mapNotNull { it.first.linkedChannel?.id }) }
-            if (series == Series.F1) {
-                // (the replays' cards wear that race's own picture from the TV guide when it's on there, else a Formula 1 photo)
-                // (every weekend the addon still has, newest first, a row each: it keeps only the last few rounds)
-                rounds.forEach { round ->
-                    val roundArt = tvRanked.firstOrNull { (_, p) -> placeMatches(round.place, p.title) && !p.iconUrl.isNullOrBlank() }?.second?.iconUrl
-                    replayCards(round, roundArt ?: leagueArt("f1", round.round), seen) { r, sess -> playMotor(r, sess) }
-                }
-            }
             fixtureSection("Live now", f1.filter { it.status == FixtureStatus.LIVE }, nowMs, hideSportsScores, remindedIds, seen) { store.playFixture(context, it) }
             fixtureSection("Races to come", f1.filter { it.status == FixtureStatus.UPCOMING }.drop(if (nextRace?.status == FixtureStatus.UPCOMING) 1 else 0).take(8), nowMs, hideSportsScores, remindedIds, seen) { toggleReminder(it) }
             standings?.let { st -> item(key = "standings") { F1Standings(st, favRacers, ::toggleRacer, Modifier.padding(horizontal = Dx.Gutter, vertical = 10.dp).loadIn(seen, "standings").centredWhenFocused()) } }
-            if (f1.isEmpty() && w == null) item(key = "empty") {
+            if (series.hasCalendar && f1.isEmpty() && w == null) item(key = "empty") {
                 Text("No ${series.label} races in the next few days.", fontSize = 16.sp, color = Dx.Muted, modifier = Modifier.padding(start = Dx.Gutter, top = 24.dp))
             }
         } else {
@@ -1402,38 +1408,6 @@ internal fun MatchPanel(f: SportsFixture, nowMs: Long, hideScores: Boolean, mine
             }
         }
     }
-}
-
-/** The latest weekend's sessions in the replay addon, to play; only what the addon has */
-@Composable
-private fun ReplaysPanel(round: LiveTvStore.MotorRound?, onPick: (LiveTvStore.MotorRound, LiveTvStore.MotorSession) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(Dx.RCard + 4.dp)).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(Dx.RCard + 4.dp)).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (round != null) "Replays · ${round.place}" else "Replays", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (round == null) Text("No replays yet.", fontSize = 13.sp, color = Dx.Muted, modifier = Modifier.padding(start = 6.dp))
-        round?.sessions?.take(4)?.forEach { sess ->
-            GlassTile(
-                onClick = { onPick(round, sess) },
-                modifier = Modifier.fillMaxWidth().height(32.dp),
-                shape = RoundedCornerShape(Dx.RCard),
-                // (a row inside the panel: no box of its own until the remote is on it)
-                fillColor = Color.Transparent,
-                borderColor = Color.Transparent,
-                focusedScale = Dx.FocusRow,
-            ) { _, ink ->
-                Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.tv.material3.Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-                    Text(sess.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/** Whether a replay addon's place ("Las Vegas", "Mexican", "United States") is the race named like [text] */
-private fun placeMatches(place: String, text: String): Boolean {
-    fun norm(x: String) = java.text.Normalizer.normalize(x.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-    val words = norm(text).split(Regex("[^a-z]+")).filter { it.length >= 4 }
-    return norm(place).split(Regex("[^a-z]+")).filter { it.length >= 4 }.any { p -> words.any { w -> w.startsWith(p.take(4)) || p.startsWith(w.take(4)) } }
 }
 
 /** The next (or live) race: its name and place, the countdown, and what OK does */

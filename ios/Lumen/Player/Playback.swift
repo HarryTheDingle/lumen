@@ -135,6 +135,9 @@ final class Playback: Identifiable {
     @ObservationIgnored private var streamURL = ""
     @ObservationIgnored private var streamHeaders: [String: String] = [:]
 
+    /** A past race (its key in the engine's Replays): its place is kept in Sports, and it has no list of other streams */
+    var race: String? { payload.text("race") }
+
     /** A Live TV channel (its id): no saved place, previews, other streams or Up Next; closing hands it back to LiveTV */
     var live: String? { payload.text("live") }
     /** Live TV: the programme on when it started (its times), and whether the channel keeps catch-up to rewind into */
@@ -208,7 +211,7 @@ final class Playback: Identifiable {
         let start = live != nil ? 0 : stremio?.resumePoint(for: payload.string("videoId")) ?? payload.double("startMs") / 1000
         if live == nil { thumbs = SeekPreview(url: payload.string("url"), headers: headers) }
         // (a lighter stream of the same video for the previews, when there is one; not for a download)
-        if payload.text("offline") == nil, live == nil {
+        if payload.text("offline") == nil, live == nil, race == nil {
             let videoId = payload.string("videoId")
             Task { [weak self] in
                 if let light = await self?.stremio?.previewSource(videoId: videoId) {
@@ -283,7 +286,7 @@ final class Playback: Identifiable {
 
     /** The Streams list, from the page (again when the button's opened: the list may have grown) */
     func loadAlternatives() {
-        guard live == nil else { return }
+        guard live == nil, race == nil else { return }
         let size = mpv.number("file-size") ?? 0
         let nowMbps = size > 0 && duration > 0 ? size * 8 / duration / 1e6 : 0
         Task {
@@ -567,7 +570,7 @@ final class Playback: Identifiable {
             return
         }
         offeredLighter = true
-        guard live == nil else { return }
+        guard live == nil, race == nil else { return }
         Task {
             let options = await stremio?.lighter(mbps: mbps, nowMbps: nowMbps) ?? []
             guard !closing else { return }

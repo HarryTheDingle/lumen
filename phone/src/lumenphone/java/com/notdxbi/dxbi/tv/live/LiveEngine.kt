@@ -97,14 +97,6 @@ class LiveEngine(context: Context) {
         runCatching { hasStreamsHook?.invoke(type, videoId) ?: false }.getOrDefault(false)
     }
 
-    suspend fun addonSeries(nameLike: String, prefer: List<String>): lumos.engine.Phone.AddonSeries? = withContext(Dispatchers.IO) {
-        runCatching { core.phone.addonSeries(nameLike, prefer) }.getOrNull()
-    }
-
-    suspend fun probeAddon(nameLike: String): String = withContext(Dispatchers.IO) {
-        runCatching { core.phone.probeAddon(nameLike) }.getOrElse { "probe failed: ${it.javaClass.simpleName}" }
-    }
-
     suspend fun f1Standings(series: String = "f1"): org.json.JSONObject? = withContext(Dispatchers.IO) {
         runCatching { org.json.JSONObject(core.f1Standings(series)) }.getOrNull()
     }

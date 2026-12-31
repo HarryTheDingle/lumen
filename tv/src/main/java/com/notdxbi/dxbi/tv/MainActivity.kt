@@ -204,9 +204,14 @@ class MainActivity : AppCompatActivity() {
 
     /** The player's reports, to the engine (Phone): for the whole app, not this screen (see onCreate) */
     object AppPlayback : PlaybackBus.Listener {
-        override fun onProgress(positionMs: Long, durationMs: Long, paused: Boolean) = Phone.progress(positionMs, durationMs, paused)
+        override fun onProgress(positionMs: Long, durationMs: Long, paused: Boolean) {
+            // (a past race keeps its place in Sports, not in Continue Watching)
+            if (!com.notdxbi.dxbi.tv.live.RaceReplays.progress(positionMs, durationMs, paused)) Phone.progress(positionMs, durationMs, paused)
+        }
         override fun onClosed() {
             val close = PlaybackBus.takePendingClose()?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return
+            val error = if (close.isNull("error")) null else close.optString("error")
+            if (com.notdxbi.dxbi.tv.live.RaceReplays.closed(close.optString("videoId"), close.optLong("timeMs"), close.optLong("durationMs"), error)) return
             Phone.closed(close.optLong("timeMs"), close.optLong("durationMs"))
         }
     }

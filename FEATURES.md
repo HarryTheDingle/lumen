@@ -44,6 +44,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Mark one episode as unwatched, finished or part-way through | ✓ | ✓ | ✓ | Hold on the episode. Engine Phone.markUnwatched: Up Next goes back to it when the show had only moved on to the one after |
 | Sync: every 10 min, back on screen, leaving, and each minute while playing | ✓ | ✓ | ✓ | Same rules in the engine for all (Lumos.syncNow, one at a time); TV gets the screen hook with its next release |
 | Sports | ✓ | ✓ | ✓ | iOS's is simpler: port Android's |
+| Sports: race replays (F1, IndyCar, NASCAR, MotoGP and more) | ✓ | ✓ | ✓ | Engine Replays.kt: the lists of the Nuvio Live Sports and SeriousSportSync addons, only races found to have a video, asked one at a time while the page is up. Its own places, not in Continue Watching. Football and other sports' replays still to do |
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Not yet tried on a real stream on the phone or iOS |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
 | New version told | ✓ | ✓ | ✓ | Android: the in-app Update panel. iOS: reads the SideStore source (ios-source/source.json); an alert when open, a notification from iOS's background app refresh (Updates.swift) |

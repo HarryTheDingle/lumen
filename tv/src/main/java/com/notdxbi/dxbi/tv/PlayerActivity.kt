@@ -304,6 +304,7 @@ class PlayerActivity : AppCompatActivity() {
             .followRedirects(true)
             // (a debrid link that's been followed once goes straight to its file: RedirectMemory)
             .addInterceptor(RedirectMemory.interceptor)
+            .addNetworkInterceptor(LinkLogin.interceptor)
             .build()
         // (an addon's own User-Agent replaces ours: Media3 would send both)
         val ownAgent = headers.keys.any { it.equals("User-Agent", ignoreCase = true) }
@@ -865,7 +866,8 @@ class PlayerActivity : AppCompatActivity() {
      * or 15 seconds, puts it away. Offered once in ten minutes at most.
      */
     private fun offerLighter(lineMbps: Double, playingMbps: Double) {
-        if (!Phone.ownsKeys() || closed || lighterButton.visibility == View.VISIBLE) return
+        // (a past race has no list of other streams: the engine's is the last film's)
+        if (!Phone.ownsKeys() || closed || lighterButton.visibility == View.VISIBLE || heldVideo.startsWith(com.notdxbi.dxbi.tv.live.RaceReplays.ID)) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (lighterOfferedAt > 0 && now - lighterOfferedAt < 600_000) return
         lighterOfferedAt = now

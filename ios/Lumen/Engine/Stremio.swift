@@ -932,6 +932,7 @@ final class Stremio {
             if Date().timeIntervalSince(began) > 4 { return Self.silentServer }
             var request = URLRequest(url: url, timeoutInterval: 2)
             for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+            request.addLogin()
             request.setValue("bytes=0-2047", forHTTPHeaderField: "Range")
             // (the answer's headers only: a server that ignores the range would send the whole file)
             let answer: (URLSession.AsyncBytes, URLResponse)
@@ -1402,13 +1403,31 @@ final class Stremio {
         PlayerHost.show(playback, stremio: self)
     }
 
-    #if DEBUG
-    /** For looking at the player's controls without an account: `-testPlayer <video url>` opens it on that video */
-    func debugPlayer(_ url: String) {
-        let payload: JSON = ["url": url, "title": "Test film", "subtitle": "Looking at the controls", "startMs": 0]
+    /** A past race, from Sports (RaceReplays) */
+    func play(race payload: JSON) {
+        if let kept = HeldPlayback.take(url: payload.string("url")) {
+            playback = kept
+            kept.revive(startMs: payload.double("startMs"))
+            PlayerHost.show(kept, stremio: self)
+            return
+        }
         let playback = Playback(payload: payload, stremio: self)
         self.playback = playback
         PlayerHost.show(playback, stremio: self)
+    }
+
+    #if DEBUG
+    @ObservationIgnored var debugPlayed = false
+
+    /** For looking at the player's controls without an account: `-testPlayer <video url>` opens it on that video */
+    func debugPlayer(_ url: String) {
+        let payload: JSON = ["url": url, "title": "Test film", "subtitle": "Looking at the controls", "startMs": 0]
+        Task {
+            await LinkFollower.follow(url, headers: [:])
+            let playback = Playback(payload: payload, stremio: self)
+            self.playback = playback
+            PlayerHost.show(playback, stremio: self)
+        }
     }
     #endif
 
@@ -1430,6 +1449,7 @@ final class Stremio {
     func stats() async -> JSON? { await dx("phone.stats") as? JSON }
 
     func progress(position: Double, duration: Double, paused: Bool) {
+        if let race = playback?.race { RaceReplays.shared.progress(race, position: position, duration: duration, paused: paused); return }
         // (Lumos: the engine keeps the place, not Stremio's page)
         page.progress(position: position, duration: duration, paused: paused)
     }
@@ -1443,6 +1463,12 @@ final class Stremio {
             let failed = error != nil || ended
             if !failed { PlayerHost.hide() }
             LiveTV.shared.closed(channel: channel, failed: failed, stremio: self)
+            return
+        }
+        // A past race: its place kept in Sports, and its next link tried when this one failed
+        if let race = active?.text("race") {
+            playback = nil
+            RaceReplays.shared.closed(race, position: position, duration: duration, error: error, stremio: self)
             return
         }
         // (the stream from last time wouldn't play: forgotten, and the title's page plays its own pick)
@@ -1556,6 +1582,44 @@ enum RedirectMemory {
         lock.lock(); defer { lock.unlock() }
         guard let hop = known[from], Date().timeIntervalSince(hop.at) < 1800 else { return nil }
         return hop.to
+    }
+}
+
+extension URLRequest {
+    /** The sign-in an address carries itself (https://name:password@host/…), sent with it */
+    mutating func addLogin() {
+        guard let url, value(forHTTPHeaderField: "Authorization") == nil,
+              let user = url.user(percentEncoded: false), !user.isEmpty else { return }
+        let login = Data("\(user):\(url.password(percentEncoded: false) ?? "")".utf8).base64EncodedString()
+        setValue("Basic \(login)", forHTTPHeaderField: "Authorization")
+    }
+}
+
+/**
+ * Follows a link that redirects to its file, for the player to be given the file itself. Easynews links pass through an
+ * address with the sign-in in it, which mpv's network code drops on a redirect and is refused (401); the file it leads to
+ * needs none.
+ */
+enum LinkFollower {
+    static func follow(_ address: String, headers: [String: String]) async {
+        guard RedirectMemory.target(address) == nil, var url = URL(string: address) else { return }
+        let session = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        for _ in 0..<6 {
+            var request = URLRequest(url: url, timeoutInterval: 6)
+            for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+            request.addLogin()
+            request.setValue("bytes=0-2047", forHTTPHeaderField: "Range")
+            // (the answer's headers only)
+            guard let (bytes, answer) = try? await session.bytes(for: request), let http = answer as? HTTPURLResponse else { return }
+            bytes.task.cancel()
+            if (300..<400).contains(http.statusCode), let to = http.value(forHTTPHeaderField: "Location"), let next = URL(string: to, relativeTo: url)?.absoluteURL {
+                url = next
+                continue
+            }
+            if http.statusCode < 400 { RedirectMemory.remember(address, url.absoluteString) }
+            return
+        }
     }
 }
 

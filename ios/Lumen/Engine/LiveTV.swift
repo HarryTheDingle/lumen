@@ -210,7 +210,7 @@ final class LiveTV {
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
-    func attach(_ stremio: Stremio) { self.stremio = stremio }
+    func attach(_ stremio: Stremio) { self.stremio = stremio; RaceReplays.shared.attach(stremio) }
 
     /** Whether this profile has Live TV (a provider switched on): the TV tab says how to add one when not */
     func checkSources() { hasSources = core?.phoneLive.hasSources() ?? false }

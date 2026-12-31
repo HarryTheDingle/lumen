@@ -28,7 +28,8 @@ struct TVView: View {
                 .padding(.horizontal, Dx.gutter)
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                     TVSearchResults(query: query)
-                } else if !live.hasSources && live.state == .ready {
+                } else if !live.hasSources && live.state == .ready && part != .sports {
+                    // (Sports needs none: replays come from the addons, fixtures from the web)
                     noProviders
                 } else {
                     switch part {
@@ -629,6 +630,7 @@ private struct TVSports: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            RaceReplaysSection()
             if live.sportsState == .loading && live.fixtures.isEmpty {
                 ProgressView().frame(maxWidth: .infinity).padding(30)
             }

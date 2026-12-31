@@ -377,6 +377,9 @@ class Lumos(private val syncServer: String) {
 
     val phone = Phone(this)
 
+    /** Past races to watch (Sports) */
+    val replays = Replays(this)
+
     /** Live TV for the iPhone and iPad (the TV keeps its own LiveTvStore) */
     val phoneLive = PhoneLive(this)
 

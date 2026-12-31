@@ -63,6 +63,8 @@ final class Page: NSObject {
         super.init()
         // (the player here shows Dolby Vision Profile 5 green and purple)
         core.avoidDolbyVisionOnly = true
+        // (the engine has no clock of its own: without this, what it keeps for a while it keeps for ever)
+        core.clock = { KotlinLong(value: Page.now) }
         if let saved = try? String(contentsOf: stateFile, encoding: .utf8) { core.restore(saved: saved) }
         if let token = Keychain.get("token"), let account = Keychain.get("account") { core.useSession(token: token, account: account) }
         core.useStremio(authKey: Keychain.get("stremio"))

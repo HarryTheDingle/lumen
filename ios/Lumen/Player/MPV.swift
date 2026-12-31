@@ -246,8 +246,15 @@ final class MPV {
 
     // MARK: - Playing
 
+    private static let agent = "Mozilla/5.0 Lumen"
+
     func load(_ url: String, start: Double, headers: [String: String], audioLanguage: String?, subtitleLanguage: String? = nil) {
-        let fields = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
+        // (an addon's own User-Agent replaces ours rather than going as a second one. The list is split at commas, and a
+        // browser's name has one in it, "(KHTML, like Gecko)", so those in a value are marked as part of it)
+        let agent = headers.first { $0.key.caseInsensitiveCompare("User-Agent") == .orderedSame }
+        property("user-agent", agent?.value ?? Self.agent)
+        let fields = headers.filter { $0.key != agent?.key }
+            .map { "\($0.key): \($0.value)".replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ",", with: "\\,") }.joined(separator: ",")
         property("http-header-fields", fields)
         // (the startup option doesn't reach the video output, which is made for each file: set just before,
         // it does. Playback turns it on only for subtitles mpv has to draw)

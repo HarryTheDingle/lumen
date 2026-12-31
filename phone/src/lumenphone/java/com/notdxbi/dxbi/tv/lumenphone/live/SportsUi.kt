@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.notdxbi.dxbi.tv.live.LiveReminders
 import com.notdxbi.dxbi.tv.live.LiveTvStore
-import com.notdxbi.dxbi.tv.live.LumenHandoff
 import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Dx
 import kotlinx.coroutines.delay
@@ -69,8 +68,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Series(val label: String, val code: String, val sport: String) {
-    F1("Formula 1", "f1", "f1"), INDY("IndyCar", "irl", "indycar"), NASCAR("NASCAR", "nascar-premier", "nascar")
+private enum class Series(val label: String, val code: String, val sport: String, /** Its page of past races */ val replays: String) {
+    F1("Formula 1", "f1", "f1", "f1"), INDY("IndyCar", "irl", "indycar", "indycar"), NASCAR("NASCAR", "nascar-premier", "nascar", "nascar"),
+    // (past races only: ESPN has no calendar or table for these)
+    MOTOGP("MotoGP", "", "", "motogp"), MORE("More", "", "", "more");
+
+    val hasCalendar get() = code.isNotEmpty()
 }
 
 private fun SportsFixture.isRacing() =
@@ -149,7 +152,9 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
     var openMatch by remember { mutableStateOf<SportsFixture?>(null) }
     var series by rememberSaveable { mutableStateOf(Series.F1) }
     var standings by remember { mutableStateOf<JSONObject?>(null) }
-    var rounds by remember { mutableStateOf<List<LiveTvStore.MotorRound>>(emptyList()) }
+    val races by store.replays.races.collectAsState()
+    val racesLooking by store.replays.looking.collectAsState()
+    val raceOpening by store.replays.opening.collectAsState()
     var comingRaces by remember { mutableStateOf<List<SportsFixture>>(emptyList()) }
 
     val sportPrefs = remember { context.getSharedPreferences("lumen_sports", android.content.Context.MODE_PRIVATE) }
@@ -166,12 +171,14 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
     LaunchedEffect(tile, series) {
         if (tile == SportTile.F1) {
             standings = null; comingRaces = emptyList()
+            if (!series.hasCalendar) return@LaunchedEffect
             store.loadSportsFixtures(sport = series.sport)
             scope.launch { comingRaces = store.upcomingRaces(series.sport, series.code) }
-            if (series == Series.F1) scope.launch { rounds = store.motorReplays() }
             standings = store.f1Standings(series.code)
         } else store.loadSportsFixtures()
     }
+    // (past races: looked for only while the Motorsport page is up, the series on show first)
+    LaunchedEffect(tile, series) { if (tile == SportTile.F1) store.replays.keepLooking(series.replays) }
     val remindedIds = remember(reminders) { reminders.mapTo(HashSet()) { it.id } }
     val favTeamIds = remember(prefs.favouriteTeams) { prefs.favouriteTeams.mapTo(HashSet()) { it.teamId } }
 
@@ -180,12 +187,6 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
         android.widget.Toast.makeText(context, if (had) "Reminder removed" else "We'll remind you before ${fixtureTitle(f)} starts", android.widget.Toast.LENGTH_SHORT).show()
         LiveReminders.toggle(context, LiveReminders.Reminder("fixture:${f.id}", fixtureTitle(f), f.startMs, null, f.ukChannelName, fixtureId = f.id))
     }
-    fun playMotor(r: LiveTvStore.MotorRound, s: LiveTvStore.MotorSession) {
-        LumenHandoff.startMsOnce = null
-        LumenHandoff.returnTo = null
-        LumenHandoff.pending.value = LumenHandoff.Request(r.feedId, r.feedType, "${r.place} ${s.label}", null, s.videoId, "", "")
-    }
-
     val top: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         header()
         item(key = "sports") {
@@ -202,11 +203,13 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
     Box(Modifier.fillMaxSize()) {
         if (tile == SportTile.F1) {
             val f1 = remember(fixtures, series) { fixtures.filter { it.isRacing() && it.league.equals(series.code, true) }.sortedBy { it.startMs } }
+            val pageRaces = remember(races, series) { races.filter { it.page == series.replays } }
+            val lastRace = pageRaces.firstOrNull { it.isRace }
             val next = f1.firstOrNull { it.status == FixtureStatus.LIVE } ?: (f1.filter { it.status == FixtureStatus.UPCOMING } + comingRaces).distinctBy { it.id }.minByOrNull { it.startMs }
             LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomSpace + 24.dp)) {
                 top()
                 item {
-                    Row(Modifier.padding(horizontal = layout.gutter, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = layout.gutter, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Series.entries.forEach { sr -> LiveChip(sr.label, series == sr, { series = sr }) }
                     }
                 }
@@ -214,26 +217,12 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
                 val shown = next ?: done.firstOrNull()
                 shown?.let { n ->
                     item(key = "hero") {
-                        val round = if (series == Series.F1 && n.status == FixtureStatus.FINAL) rounds.firstOrNull { placeMatches(it.place, n.name + " " + (n.venue ?: "")) } else null
-                        val race = round?.sessions?.firstOrNull { it.label == "Race" } ?: round?.sessions?.firstOrNull()
-                        RaceHero(n, nowMs, "fixture:${n.id}" in remindedIds, Modifier.padding(horizontal = layout.gutter, vertical = 6.dp), canReplay = race != null,
-                            onWatch = { if (n.status == FixtureStatus.FINAL) { if (race != null && round != null) playMotor(round, race) } else store.playFixture(context, n) },
+                        RaceHero(n, nowMs, "fixture:${n.id}" in remindedIds, Modifier.padding(horizontal = layout.gutter, vertical = 6.dp), canReplay = lastRace != null,
+                            onWatch = { if (n.status == FixtureStatus.FINAL) lastRace?.let { store.replays.play(context, it) } else store.playFixture(context, n) },
                             onRemind = { toggleReminder(n) })
                     }
                 }
-                if (series == Series.F1 && rounds.isNotEmpty()) {
-                    val r = rounds.first()
-                    item(key = "replays") {
-                        Column(Modifier.padding(horizontal = layout.gutter, vertical = 6.dp).fillMaxWidth().card().padding(14.dp)) {
-                            Text("Replays · ${r.place}", color = Dx.Text, style = MaterialTheme.typography.titleSmall)
-                            r.sessions.take(5).forEach { s ->
-                                Row(Modifier.fillMaxWidth().clickable { playMotor(r, s) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.PlayArrow, null, tint = Dx.Text, modifier = Modifier.size(18.dp)); Text("  ${s.label}", color = Dx.Text)
-                                }
-                            }
-                        }
-                    }
-                }
+                raceReplays(series.name, pageRaces, racesLooking, raceOpening, layout) { r, fromStart -> store.replays.play(context, r, fromStart) }
                 standings?.let { st ->
                     item(key = "standings") {
                         Standings(st, favRacers, layout) { name ->
@@ -244,7 +233,7 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
                 }
                 fixtureSection("Live now", f1.filter { it.status == FixtureStatus.LIVE }, nowMs, prefs.hideSportsScores, remindedIds, layout) { store.playFixture(context, it) }
                 fixtureSection("Coming up", f1.filter { it.status == FixtureStatus.UPCOMING }.drop(if (next?.status == FixtureStatus.UPCOMING) 1 else 0).take(8), nowMs, prefs.hideSportsScores, remindedIds, layout) { toggleReminder(it) }
-                if (f1.isEmpty() && !loading) item { EmptyNote("No ${series.label} races", "None in the next few days.") }
+                if (series.hasCalendar && f1.isEmpty() && !loading) item { EmptyNote("No ${series.label} races", "None in the next few days.") }
             }
         } else {
             val mine = remember(schedules) { schedules.flatMap { it.live + it.upcoming + it.past } }
@@ -280,12 +269,6 @@ internal fun SportsPage(store: LiveTvStore, layout: AppLayout, bottomSpace: Dp, 
         MatchSheet(store, f, prefs.hideSportsScores, "fixture:${f.id}" in remindedIds, onWatch = { openMatch = null; store.playFixture(context, f) }, onRemind = { toggleReminder(f) }, onDismiss = { openMatch = null })
     }
     if (addingTeam) AddTeamSheet(store, prefs.favouriteTeams, onClose = { addingTeam = false })
-}
-
-private fun placeMatches(place: String, text: String): Boolean {
-    val p = place.lowercase().replace("grand prix", "").trim()
-    val t = text.lowercase()
-    return p.isNotEmpty() && (t.contains(p) || (p == "united states" && t.contains("austin")) || (p == "mexican" && t.contains("mexico")) || (p == "emilia romagna" && t.contains("imola")))
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.fixtureSection(

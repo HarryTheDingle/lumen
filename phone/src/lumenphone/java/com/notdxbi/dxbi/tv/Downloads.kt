@@ -67,7 +67,7 @@ object Downloads {
     private lateinit var cache: SimpleCache
     private lateinit var prefs: android.content.SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
-    private val http by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
+    private val http by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).addNetworkInterceptor(LinkLogin.interceptor).build() }
 
     @Synchronized
     fun manager(context: Context): DownloadManager {

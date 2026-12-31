@@ -171,7 +171,9 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             #if DEBUG
-            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-testPlayer"), i + 1 < ProcessInfo.processInfo.arguments.count, stremio.playback == nil {
+            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-testPlayer"), i + 1 < ProcessInfo.processInfo.arguments.count, stremio.playback == nil, !stremio.debugPlayed {
+                // (once a launch: closing it, or coming back to the app, played it again for ever)
+                stremio.debugPlayed = true
                 let url = ProcessInfo.processInfo.arguments[i + 1]
                 Task { try? await Task.sleep(for: .seconds(2)); stremio.debugPlayer(url) }
             }
