@@ -9,7 +9,7 @@ Scripts for the LG OLED C1 with the Mi Box on HDMI 1. They run as root, installe
 - `mibox/50-mibox-input`: opens HDMI 1 at start-up and on every wake (standby or screen off), watching for a minute as webOS settles; logs power changes and what it did to `/var/lib/webosbrew/mibox-input.log`.
 - `mibox/home-key.sh`: Home (773). On HDMI 1 it opens Lumen Launcher; elsewhere, LG's Home.
 - `voice/lumen-voice.js` + `voice/60-lumen-voice`: the voice service on port 7171. It listens through the Magic Remote
-  (LG's own speech recognition) for the Mi Box, which finds it by Settings.Global `lumen_tv_voice` (see TvMic.kt).
+  (LG's own speech recognition). Lumen stopped using it on 2026-12-31 (the Mi Box's own remote has the mic); the setting it writes, `lumen_tv_voice`, now only tells CecHold where the TV is.
 - `voice/mic-key.sh`: the mic button (428). In Lumen it sends lumen://listen; elsewhere on the Mi Box it fills in Lumen
   Launcher's search; elsewhere on the TV, LG's own voice control.
 

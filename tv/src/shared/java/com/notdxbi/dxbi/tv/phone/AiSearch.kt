@@ -40,7 +40,6 @@ class AiSearch(private val context: Context, private val stremio: Stremio, priva
     internal var askPermission: (() -> Unit)? = null
     private var typed = ""
     private var recogniser: SpeechRecognizer? = null
-    private var tvListen: Job? = null
     private var job: Job? = null
 
     val active get() = phase != AiPhase.Idle
@@ -50,7 +49,6 @@ class AiSearch(private val context: Context, private val stremio: Stremio, priva
     /** The button: listen (asking for the microphone first time), or use the typed text when listening can't be done */
     fun start(typedText: String) {
         typed = typedText.trim()
-        if (TvMic.inUse(context)) return listenOnTv()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return fallBack()
         if (!hasMic()) { askPermission?.invoke() ?: fallBack(); return }
         listen()
@@ -99,21 +97,6 @@ class AiSearch(private val context: Context, private val stremio: Stremio, priva
         })
     }
 
-    /** Listening through the TV's remote (see [TvMic]) */
-    private fun listenOnTv() {
-        stopListening()
-        job?.cancel()
-        prompt = ""; titles = emptyList(); phase = AiPhase.Listening
-        tvListen = TvMic.listen(context, scope, { if (phase == AiPhase.Listening) prompt = it }) { said ->
-            tvListen = null
-            when {
-                said == null -> fallBack()
-                said.isBlank() -> phase = AiPhase.Empty
-                else -> ask(said)
-            }
-        }
-    }
-
     private fun recognitionService(): ComponentName? = recogniserFor(context)
 
     /** Looks for the prompt (spoken or typed) */
@@ -139,8 +122,6 @@ class AiSearch(private val context: Context, private val stremio: Stremio, priva
     private fun stopListening() {
         recogniser?.run { runCatching { cancel() }; runCatching { destroy() } }
         recogniser = null
-        tvListen?.cancel()
-        tvListen = null
     }
 }
 
@@ -173,26 +154,15 @@ internal fun recogniserFor(context: Context): ComponentName? {
  * Search's microphone: what's said goes into the search box, as typing would (the remote's own mic button opens the
  * box's assistant instead, which leaves the app). [listening] while it hears; [heard] what it's heard so far.
  */
-class VoiceTyping(private val context: Context, private val scope: CoroutineScope, private val onHeard: (String) -> Unit) {
+class VoiceTyping(private val context: Context, private val onHeard: (String) -> Unit) {
     var listening by mutableStateOf(false); private set
     var heard by mutableStateOf(""); private set
     internal var askPermission: (() -> Unit)? = null
     private var recogniser: SpeechRecognizer? = null
-    private var tvListen: Job? = null
 
-    val available get() = TvMic.inUse(context) || SpeechRecognizer.isRecognitionAvailable(context)
+    val available get() = SpeechRecognizer.isRecognitionAvailable(context)
 
     fun start() {
-        if (TvMic.inUse(context)) {
-            stop()
-            heard = ""; listening = true
-            tvListen = TvMic.listen(context, scope, { heard = it }) { said ->
-                tvListen = null
-                listening = false
-                if (!said.isNullOrBlank()) onHeard(said)
-            }
-            return
-        }
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { askPermission?.invoke(); return }
         stop()
@@ -224,8 +194,6 @@ class VoiceTyping(private val context: Context, private val scope: CoroutineScop
     fun stop() {
         recogniser?.run { runCatching { cancel() }; runCatching { destroy() } }
         recogniser = null
-        tvListen?.cancel()
-        tvListen = null
         listening = false
     }
 }
@@ -234,8 +202,7 @@ class VoiceTyping(private val context: Context, private val scope: CoroutineScop
 fun rememberVoiceTyping(onHeard: (String) -> Unit): VoiceTyping {
     val context = LocalContext.current
     val latest = androidx.compose.runtime.rememberUpdatedState(onHeard)
-    val scope = rememberCoroutineScope()
-    val voice = remember { VoiceTyping(context, scope) { latest.value(it) } }
+    val voice = remember { VoiceTyping(context) { latest.value(it) } }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) voice.start() }
     voice.askPermission = { launcher.launch(Manifest.permission.RECORD_AUDIO) }
     DisposableEffect(voice) { onDispose { voice.stop() } }

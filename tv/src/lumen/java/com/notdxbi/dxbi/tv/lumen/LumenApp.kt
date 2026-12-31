@@ -101,6 +101,12 @@ fun LumenApp(engine: Engine) {
             .build()
         coil3.ImageLoader.Builder(ctx)
             .crossfade(450)
+            // (fewer pictures kept on a box with little memory: SmallBox)
+            .apply {
+                if (com.notdxbi.dxbi.tv.SmallBox.isSmall(ctx)) {
+                    memoryCache { coil3.memory.MemoryCache.Builder().maxSizeBytes(com.notdxbi.dxbi.tv.SmallBox.PICTURE_BYTES).build() }
+                }
+            }
             // (posters decoded on two low-priority threads: decoding a row's worth at once on the normal ones took the cores
             // the page needed to move, the hitch on the first trip down Home)
             .decoderCoroutineContext(ImageThreads.dispatcher)

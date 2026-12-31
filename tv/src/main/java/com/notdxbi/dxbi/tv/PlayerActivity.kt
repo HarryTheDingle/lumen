@@ -335,10 +335,14 @@ class PlayerActivity : AppCompatActivity() {
         var exoRef: ExoPlayer? = null
         // (the picture comes once 1.5 s of it is in hand, not Media3's 2.5: a 4K remux over Wi-Fi took a second more to
         // show its first picture for nothing, the line filling far faster than it plays; the rest are Media3's own)
+        val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        // (less loaded ahead on a box with little memory: SmallBox)
+        val target = if (SmallBox.isSmall(this)) SmallBox.VIDEO_BYTES else androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
+        val full = if (target > 0) target else androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE + androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
         val loadControl = object : androidx.media3.exoplayer.DefaultLoadControl(
-            androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+            allocator,
             DEFAULT_MIN_BUFFER_MS, DEFAULT_MAX_BUFFER_MS, 1500, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-            DEFAULT_TARGET_BUFFER_BYTES, DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS, DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
+            target, DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS, DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
         ) {
             override fun shouldStartPlayback(
                 timeline: androidx.media3.common.Timeline, mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
@@ -346,6 +350,8 @@ class PlayerActivity : AppCompatActivity() {
             ): Boolean {
                 if (!super.shouldStartPlayback(timeline, mediaPeriodId, bufferedDurationUs, playbackSpeed, rebuffering, targetLiveOffsetUs)) return false
                 if (!rebuffering) return true
+                // (full: nothing more is loaded, so 15 seconds of a very big film would never come)
+                if (allocator.totalBytesAllocated >= full) return true
                 val e = exoRef
                 val need = ((e?.videoFormat?.bitrate ?: -1).coerceAtLeast(0) + (e?.audioFormat?.bitrate ?: -1).coerceAtLeast(0)).toLong()
                 val fast = need > 0 && bandwidth.bitrateEstimate > need * 3
@@ -1123,7 +1129,7 @@ class PlayerActivity : AppCompatActivity() {
             exoListeners.forEach { exoNow.removeListener(it) }
             exoNow.pause()
             playerView.player = null
-            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey))
+            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey), this)
             player = null
         }
         // (the picture is on a surface of its own that doesn't move with the window as it closes: left showing, a strip of

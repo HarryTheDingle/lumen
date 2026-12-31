@@ -25,7 +25,6 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Filmmaker and cast pages | ✓ | ✓ | ✓ | Phone: check it has filmmaker pages |
 | Reviews | ✓ | ✓ | ✓ | |
 | Ask AI search | ✓ | ✓ | ✓ | |
-| Listen through the TV's remote (LG) | ✓ | – | – | A box on Harry's rooted LG: Search's mic and Ask AI listen through the Magic Remote when the box's settings have lumen_tv_voice (TvMic.kt, webos/voice). Phones and iPads have their own microphone |
 | Hold OK on the TV's remote (LG, over HDMI) | ✓ | – | – | The LG sends a held OK as taps; CecHold.kt makes it one press again, from the LG's key stream (webos/remote). TV-only: phones and iPads have touch |
 | Your Stats | ✓ | ✓ | ✓ | |
 | Downloads | – | ✓ | ✓ | |
