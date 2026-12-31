@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.18.0",
+          "buildVersion": "271",
+          "date": "2026-12-31T14:26:08Z",
+          "localizedDescription": "New TV tab: a cleaner Now, Guide and Sports. Pinch the guide to stretch it, go back to past days and watch from the start, race replays by series and weekend, US TV channels, and match reminders.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.18.0/Lumen.ipa",
+          "size": 27013712,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.17.0",
           "buildVersion": "268",
           "date": "2026-12-31T13:14:37Z",
@@ -231,11 +240,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.17.0",
-      "versionDate": "2026-12-31T13:14:37Z",
-      "versionDescription": "Race replays in TV, Sports: past Formula 1, IndyCar, NASCAR, MotoGP and more, by weekend or month. Only races with a video are listed, and each keeps your place.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.17.0/Lumen.ipa",
-      "size": 26702045
+      "version": "3.18.0",
+      "versionDate": "2026-12-31T14:26:08Z",
+      "versionDescription": "New TV tab: a cleaner Now, Guide and Sports. Pinch the guide to stretch it, go back to past days and watch from the start, race replays by series and weekend, US TV channels, and match reminders.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.18.0/Lumen.ipa",
+      "size": 27013712
     }
   ],
   "news": []
