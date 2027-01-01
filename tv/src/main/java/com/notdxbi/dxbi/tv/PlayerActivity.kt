@@ -41,9 +41,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
-import okhttp3.OkHttpClient
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * The native player: plays the stream Stremio picked (MKV, HEVC, HDR and surround sound included,
@@ -301,14 +299,9 @@ class PlayerActivity : AppCompatActivity() {
         // Addons can ask for headers on their links (Stremio's proxyHeaders)
         val headers = mutableMapOf<String, String>()
         stream.optJSONObject("headers")?.let { h -> h.keys().forEach { k -> headers[k] = h.optString(k) } }
-        val http = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30L, TimeUnit.SECONDS)
-            .followRedirects(true)
-            // (a debrid link that's been followed once goes straight to its file: RedirectMemory)
-            .addInterceptor(RedirectMemory.interceptor)
-            .addNetworkInterceptor(LinkLogin.interceptor)
-            .build()
+        // (what was read ahead on the title's page is used from here on; whatever's still being read stops)
+        HeadStart.stop()
+        val http = PlayerHttp.client
         // (an addon's own User-Agent replaces ours: Media3 would send both)
         val ownAgent = headers.keys.any { it.equals("User-Agent", ignoreCase = true) }
         val online = OkHttpDataSource.Factory(http)
@@ -365,7 +358,7 @@ class PlayerActivity : AppCompatActivity() {
         val exo = held?.exo ?: ExoPlayer.Builder(applicationContext, renderers)
             .setLoadControl(loadControl)
             .setBandwidthMeter(bandwidth)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(extras?.dataSource(online) ?: online, RateExtractors(videoRate)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory((extras?.dataSource(online) ?: online).let { HeadStart.over(it) }, RateExtractors(videoRate)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_STEP_MS)

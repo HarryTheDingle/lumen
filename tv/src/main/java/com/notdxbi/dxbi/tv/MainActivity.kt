@@ -200,6 +200,7 @@ class MainActivity : AppCompatActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         HeldPlayer.trim(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) HeadStart.clear()
     }
 
     /** The player's reports, to the engine (Phone): for the whole app, not this screen (see onCreate) */

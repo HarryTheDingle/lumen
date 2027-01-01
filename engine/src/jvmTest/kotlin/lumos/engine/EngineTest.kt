@@ -55,6 +55,28 @@ class EngineTest {
         assertEquals("abcdef", s[1].infoHash)
     }
 
+    /** The title's page asks for the subtitles, and Play uses what it got: one asking between them. A miss isn't kept */
+    @Test fun subtitlesFetchedOnceForThePageAndPlay() = runBlocking {
+        var asked = 0
+        var up = false
+        val http = HttpClient(MockEngine { req ->
+            val url = req.url.toString()
+            when {
+                url.endsWith("manifest.json") -> respond("""{"id":"s","name":"Subs","types":["movie"],"idPrefixes":["tt"],"resources":["subtitles"]}""", HttpStatusCode.OK, jsonHeaders)
+                url.contains("/subtitles/") -> { asked++; if (up) respond("""{"subtitles":[{"id":"1","url":"https://subs/1.srt","lang":"eng"}]}""", HttpStatusCode.OK, jsonHeaders) else respond("{}", HttpStatusCode.InternalServerError, jsonHeaders) }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+            }
+        })
+        val lumos = Lumos("https://sync.test").apply { clock = { 1_000L }; engine = Engine(listOf("https://subs.test/manifest.json"), null, http) }
+        assertEquals("[]", lumos.phone.subtitles("movie", "tt1", "eng"))
+        up = true
+        val before = asked
+        lumos.phone.subtitlesAhead("movie", "tt1")
+        assertTrue(lumos.phone.subtitles("movie", "tt1", "eng").contains("https://subs/1.srt"))
+        assertTrue(lumos.phone.subtitles("movie", "tt1", "eng").contains("\"start\":true"))
+        assertEquals(1, asked - before)
+    }
+
     @Test fun picksTheEpisodeFile() {
         val files = listOf(
             TorBox.File(1, "Show.S01E01.1080p.mkv", 2_000, null),

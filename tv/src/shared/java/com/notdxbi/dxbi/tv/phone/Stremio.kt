@@ -658,6 +658,8 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     fun prefetchSkips(type: String, metaId: String, videoId: String) {
         if (!skipsAsked.add(videoId)) return
         scope.launch { runCatching { dx("skipSegments", type, metaId, videoId) } }
+        // (and its subtitles from the addons, which the player's start waited for too)
+        scope.launch { runCatching { dx("subtitlesAhead", type, videoId) } }
     }
     private val skipsAsked = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -720,7 +722,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      */
     suspend fun whyNotVideo(option: StreamOption): String? {
         val check = probes.remove(option.play) ?: scope.async { probe(option) }
-        return kotlinx.coroutines.withTimeoutOrNull(8_000) { check.await() }
+        return kotlinx.coroutines.withTimeoutOrNull(8_000) { check.await().why }
     }
 
     /**
@@ -750,20 +752,36 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         return again()
     }
 
-    /** Checks the likely pick while the addons are still answering, so Play doesn't wait for it (and the debrid server has the file ready) */
+    /**
+     * Checks the likely pick while the addons are still answering, so Play doesn't wait for it (and the debrid server has the
+     * file ready), then reads what the player will want first (HeadStart)
+     */
     fun probeAhead(option: StreamOption) {
-        if (probes.containsKey(option.play)) return
-        if (probes.size > 20) probes.clear()
-        probes[option.play] = scope.async { probe(option) }
+        val check = probes[option.play] ?: run {
+            if (probes.size > 20) probes.clear()
+            scope.async { probe(option) }.also { probes[option.play] = it }
+        }
+        val d = details.value
+        val startMs = d?.metaId?.let { id -> engine.core.resumeOf(id) }?.takeIf { it.video == d.videoId }?.let { (it.position * 1000).toLong() } ?: 0L
+        ahead?.cancel()
+        ahead = scope.launch {
+            val c = check.await()
+            if (c.why == null && c.url.startsWith("http")) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.notdxbi.dxbi.tv.HeadStart.read(app, c.url, c.headers, startMs, option.mbps)
+            }
+        }
     }
+    private var ahead: Job? = null
 
-    private val probes = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String?>>()
+    /** A stream's check: [why] it isn't a video (null: it looks like one), and where it is */
+    private class Probed(val why: String?, val url: String = "", val headers: Map<String, String> = emptyMap())
+    private val probes = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Probed>>()
 
-    private suspend fun probe(option: StreamOption): String? {
-        val p = dx("phone.probe", option.index) as? JSONObject ?: return null
+    private suspend fun probe(option: StreamOption): Probed {
+        val p = dx("phone.probe", option.index) as? JSONObject ?: return Probed(null)
         android.util.Log.i("lumen-play", "checking ${p.optString("about")}")
         val headers = p.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.optString(it) } }.orEmpty()
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StreamProbe.check(p.optString("url"), headers, p.optDouble("size", 0.0)) }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Probed(StreamProbe.check(p.optString("url"), headers, p.optDouble("size", 0.0)), p.optString("url"), headers) }
     }
 
     /** That stream isn't a video: the page won't pick it again by itself for a month */

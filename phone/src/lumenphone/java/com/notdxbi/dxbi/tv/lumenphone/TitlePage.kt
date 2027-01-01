@@ -313,7 +313,15 @@ fun TitlePage(
     var versions by remember { mutableStateOf<List<Stremio.Version>>(emptyList()) }
     LaunchedEffect(streamsKey) {
         if (streamsKey == null) return@LaunchedEffect
-        choices = stremio.streams()
+        val c = stremio.streams()
+        choices = c
+        // The pick checked, and the start of its file, its skips and its subtitles fetched, while the page is read, as the
+        // TV's page does: Play then goes straight to starting it. (Not on mobile data, where Play asks which stream)
+        val ahead = c?.let { PlayerCaps.pick(it) }
+        if (ahead != null && (c.settled || c.sameAsLastTime || ahead.instant) && !onMobileData(context)) {
+            stremio.probeAhead(ahead)
+            c.videoId?.let { stremio.prefetchSkips(ref.type, ref.id, it) }
+        }
         versions = runCatching { stremio.versions() }.getOrDefault(versions)
     }
 

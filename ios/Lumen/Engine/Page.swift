@@ -649,6 +649,9 @@ final class Page: NSObject {
             return Json.decode((try? await core.phone.searchMore(query: text(args, 0), tmdbKey: Self.tmdbKey)) ?? "{}") ?? JSON()
         case "phone.studio":
             return Json.decode((try? await core.phone.studio(id: Int32(number(args, 0) ?? 0), tmdbKey: Self.tmdbKey)) ?? "{}") ?? JSON()
+        case "subtitlesAhead":
+            core.phone.subtitlesAhead(type: text(args, 0), videoId: text(args, 1))
+            return true
         case "skipSegments":
             guard args.count >= 3, let type = args[0] as? String, let meta = args[1] as? String, let video = args[2] as? String else { return [Any]() }
             return Json.decode((try? await core.phone.skipSegments(type: type, metaId: meta, videoId: video)) ?? "[]")

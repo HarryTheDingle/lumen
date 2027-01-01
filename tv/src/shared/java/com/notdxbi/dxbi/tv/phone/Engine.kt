@@ -844,6 +844,7 @@ class Engine(context: Context) {
             "phone.probe" -> num(0)?.toInt()?.let { core.phone.probe(it) }?.let(::obj)
             "phone.reject" -> num(0)?.toInt()?.let { core.phone.reject(it) }
             "phone.noAnswer" -> num(0)?.toInt()?.let { core.phone.noAnswer(it) }
+            "subtitlesAhead" -> { core.phone.subtitlesAhead(args.optString(0), args.optString(1)); true }
             "skipSegments" -> JSONArray(runCatching { core.phone.skipSegments(args.optString(0), args.optString(1), args.optString(2)) }.getOrDefault("[]"))
             else -> null
         }

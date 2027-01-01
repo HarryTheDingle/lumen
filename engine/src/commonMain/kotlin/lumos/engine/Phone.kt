@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -784,6 +785,7 @@ class Phone(private val lumos: Lumos) {
         val DIGITS = Regex("""\d+""")
         val INFO_HASH = Regex("""(?i)(?:^|[^0-9a-f])([0-9a-f]{40})(?:[^0-9a-f]|$)""")
         const val WARM_MS = 5 * 60_000L
+        const val SUBTITLES_MS = 30 * 60_000L
         const val WARM_CAP = 24
         const val QUIET_MS = 2 * 60_000L
         const val MAX_DOWNLOAD_SLOTS = 3
@@ -1169,6 +1171,37 @@ class Phone(private val lumos: Lumos) {
         skips.of(type, metaId, videoId).forEach { k -> add(buildJsonObject { put("type", k.type); put("start", k.start); put("end", k.end?.let(::JsonPrimitive) ?: JsonNull) }) }
     }.toString()
 
+    /** The subtitle addons asked for [videoId]'s while its page is up, so Play finds them there (they're kept half an hour) */
+    fun subtitlesAhead(type: String, videoId: String) {
+        scope.launch { addonSubtitles(type, videoId) }
+    }
+
+    /** What the subtitle addons have for a video: one asking shared by the page and Play. None found, or an addon missing, isn't kept */
+    private suspend fun addonSubtitles(type: String, videoId: String): Deferred<List<Subtitle>> = subtitleLock.withLock {
+        val addons = lumos.engine.addons
+        val asked = addons.joinToString("|") { it.base } + " " + videoId
+        subtitlesKept[asked]?.takeIf { lumos.clock() - it.first < SUBTITLES_MS }?.let { return@withLock it.second }
+        if (subtitlesKept.size > 20) subtitlesKept.clear()
+        val asking = scope.async {
+            var missing = false
+            val all = withTimeoutOrNull(10_000) {
+                addons.map { a ->
+                    async {
+                        val m = withTimeoutOrNull(Engine.MANIFEST_MS) { runCatching { a.manifest() }.getOrNull() }
+                        if (m == null) missing = true
+                        if (m != null && m.answers("subtitles", type, videoId)) runCatching { a.subtitles(type, videoId) }.getOrElse { missing = true; emptyList() } else emptyList()
+                    }
+                }.awaitAll().flatten()
+            }.orEmpty()
+            if (all.isEmpty() || missing) subtitleLock.withLock { subtitlesKept.remove(asked) }
+            all
+        }
+        subtitlesKept[asked] = lumos.clock() to asking
+        asking
+    }
+    private val subtitleLock = Mutex()
+    private val subtitlesKept = mutableMapOf<String, Pair<Long, Deferred<List<Subtitle>>>>()
+
     /**
      * Subtitles for the player (pickSubtitles): the playing stream's own, then the subtitle addons' (2 s at most), up to
      * three per language with [language] and English first; the first in [language] is marked to start with the video
@@ -1176,17 +1209,7 @@ class Phone(private val lumos: Lumos) {
     @Throws(Exception::class)
     suspend fun subtitles(type: String, videoId: String, language: String): String {
         val own = playing?.subtitles.orEmpty().map { it to "stream" }
-        val addons = lumos.engine.addons
-        val fromAddons = withTimeoutOrNull(2000) {
-            coroutineScope {
-                addons.map { a ->
-                    async {
-                        val m = withTimeoutOrNull(Engine.MANIFEST_MS) { runCatching { a.manifest() }.getOrNull() }
-                        if (m != null && m.answers("subtitles", type, videoId)) runCatching { a.subtitles(type, videoId) }.getOrNull().orEmpty() else emptyList()
-                    }
-                }.awaitAll().flatten()
-            }
-        }.orEmpty().map { it to "addon" }
+        val fromAddons = withTimeoutOrNull(2000) { addonSubtitles(type, videoId).await() }.orEmpty().map { it to "addon" }
         fun rank(lang: String) = if (language.isNotEmpty() && Languages.same(lang, language)) 0 else if (Languages.same(lang, "eng")) 1 else 2
         val sorted = (own + fromAddons).sortedWith(compareBy({ rank(it.first.lang) }, { if (it.second == "stream") 0 else 1 }))
         val count = mutableMapOf<String, Int>()

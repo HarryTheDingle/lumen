@@ -29,7 +29,14 @@ object RedirectMemory {
         val original = asked.url.toString()
         val to = target(original)
         if (to != null) {
-            val direct: Response? = runCatching { chain.proceed(asked.newBuilder().url(to).build()) }.getOrNull()
+            val direct: Response? = try {
+                chain.proceed(asked.newBuilder().url(to).build())
+            } catch (e: java.io.IOException) {
+                // (the player stopped this request itself, as it does to jump to where the film was left: the address is
+                // fine. Forgotten here, the jump's own request went the long way round, a second or two)
+                if (chain.call().isCanceled()) throw e
+                null
+            }
             if (direct != null && direct.code < 400) return@Interceptor direct
             android.util.Log.w("lumen-play", "remembered address failed (${direct?.code}): following the link again")
             direct?.close()

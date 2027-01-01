@@ -975,6 +975,8 @@ final class Stremio {
         guard !skipsAsked.contains(videoId) else { return }
         skipsAsked.insert(videoId)
         Task { _ = await dx("skipSegments", type, metaId, videoId) }
+        // (and its subtitles from the addons, which the player's start waited for too)
+        Task { _ = await dx("subtitlesAhead", type, videoId) }
     }
     @ObservationIgnored private var skipsAsked = Set<String>()
 
