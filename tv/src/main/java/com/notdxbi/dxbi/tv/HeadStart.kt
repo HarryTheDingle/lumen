@@ -42,15 +42,16 @@ object PlayerHttp {
  * The parts of a film the player reads before its first picture, read ahead while its title's page is up: the file's start,
  * its index, and a few seconds from where it would play. Each is a request to the debrid's server, one after the other,
  * and they were most of the loading screen (3 s of it on the Mi Box), however fast the connection. Found by reading the
- * file as the player does, with the player's own file readers, so MKV and MP4 alike. One film's at a time, a few MB, in
- * memory; what isn't here the player reads as it always did.
+ * file as the player does, with the player's own file readers, so MKV and MP4 alike. One film's at a time, a few MB (up to 20 for a
+ * 4K MP4, whose index is big), in memory; what isn't here the player reads as it always did.
  */
 @OptIn(UnstableApi::class)
 object HeadStart {
     private const val KEEP_MS = 30 * 60 * 1000L
     private const val PIECE = 256 * 1024
-    /** The most read looking for the index: a file whose fonts or pictures come first can be tens of MB */
-    private const val LOOK_BYTES = 6 * 1024 * 1024
+    /** The most read looking for the index: a 4K film's MP4 has 6 to 10 MB of it, at the file's end */
+    private const val LOOK_BYTES = 16 * 1024 * 1024
+    private const val PIECES_MOST = 4L * 1024 * 1024
     /** From the place to play from: this many seconds of it, between these sizes */
     private const val AHEAD_S = 3.0
     private const val AHEAD_LEAST = 1024 * 1024
@@ -118,14 +119,22 @@ object HeadStart {
     private fun look(f: Film, headers: Map<String, String>, startMs: Long): Long {
         fetch(f, headers, 0)
         var read = 0L
+        var seeks: SeekMap? = null
+        var tracks = false
+        var kind = "unknown"
+        var size = PIECE.toLong()
+        var lastEnd = -1L
         val reader = object : DataReader {
             var position = 0L
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 if (length == 0) return 0
                 if (position >= f.total) return C.RESULT_END_OF_INPUT
                 val p = f.at(position) ?: run {
-                    if (read > LOOK_BYTES) throw IOException("its index is too far in")
-                    read += fetch(f, headers, position) - position
+                    if (read > LOOK_BYTES) throw IOException("its index is too far in: $kind, at ${position / 1000} of ${f.total / 1000} kB")
+                    // (read on and on, a big index: more in each request, as each is a wait for the server)
+                    size = if (position == lastEnd) minOf(size * 2, PIECES_MOST) else PIECE.toLong()
+                    lastEnd = fetch(f, headers, position, size)
+                    read += lastEnd - position
                     f.at(position) ?: throw IOException("nothing there")
                 }
                 val n = minOf(length.toLong(), p.end - position).toInt()
@@ -134,8 +143,6 @@ object HeadStart {
                 return n
             }
         }
-        var seeks: SeekMap? = null
-        var tracks = false
         val output = object : ExtractorOutput {
             override fun track(id: Int, type: Int): TrackOutput = DiscardingTrackOutput()
             override fun endTracks() { tracks = true }
@@ -146,6 +153,7 @@ object HeadStart {
         val extractor = RateExtractors(VideoRate()).createExtractors(Uri.parse(f.url), types).firstOrNull { e ->
             try { e.sniff(input) } catch (_: java.io.EOFException) { false } finally { input.resetPeekPosition() }
         } ?: throw IOException("not a file it knows")
+        kind = extractor.javaClass.simpleName
         try {
             extractor.init(output)
             val seek = PositionHolder()

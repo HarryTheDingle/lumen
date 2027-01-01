@@ -565,6 +565,8 @@ class PlayerActivity : AppCompatActivity() {
                 uncover()
                 loading?.ready()
                 returnTo = null
+                // (what was read ahead has done its job: its memory back, on a box with little)
+                if (SmallBox.isSmall(this@PlayerActivity)) HeadStart.clear()
             }
 
             override fun onTracksChanged(tracks: Tracks) {

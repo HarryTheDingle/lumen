@@ -25,10 +25,13 @@ object HeldPlayer {
     class Kept(val exo: ExoPlayer, val sound: SoundMode, val delay: SubtitleDelay, val url: String, val video: String, val subtitlesHidden: Boolean = false, val key: String = "", val rate: VideoRate = VideoRate())
 
     private var kept: Kept? = null
+    /** Goes up as a closed player is let go with its title's page maybe still up: the page gets Play ready again */
+    val gone = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val handler = Handler(Looper.getMainLooper())
     private val drop = Runnable {
         android.util.Log.i("lumen-play", "kept player let go: its time's up")
         release()
+        gone.value++
     }
     private var check: Runnable? = null
 
@@ -40,6 +43,7 @@ object HeldPlayer {
         if (SmallBox.isSmall(app) && (k.exo.videoSize.width > 1920 || k.exo.videoSize.height > 1088 || SmallBox.short(app))) {
             android.util.Log.i("lumen-play", "player not kept: little memory (${k.exo.videoSize.width}x${k.exo.videoSize.height})")
             k.exo.release()
+            gone.value++
             return
         }
         kept = k
@@ -52,6 +56,7 @@ object HeldPlayer {
                 if (SmallBox.short(app)) {
                     android.util.Log.i("lumen-play", "kept player let go: the TV's short of memory")
                     release()
+                    gone.value++
                 } else handler.postDelayed(this, CHECK_MS)
             }
         }.also { handler.postDelayed(it, CHECK_MS) }

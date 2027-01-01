@@ -101,8 +101,9 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
      * The remote's resting on [t] (a Continue Watching card): what Play would do is done ahead, quietly, a moment later:
      * the title opened, the episode it'd start found, its streams asked for, and the pick checked with its server. Play
      * then finds it all ready and goes straight to starting it. Moving on to another card starts that one's instead.
+     * Not [read]: none of the file itself (Home's billboard moves on by itself, and would read each one's all evening)
      */
-    fun warm(t: Title, stillWanted: () -> Boolean = { true }) {
+    fun warm(t: Title, read: Boolean = true, stillWanted: () -> Boolean = { true }) {
         warming?.cancel()
         if (title != null) return
         warming = scope.launch {
@@ -126,7 +127,7 @@ class Launcher(private val stremio: Stremio, scope: CoroutineScope) {
                 val c = stremio.streams()
                 val pick = c?.picked
                 if (c != null && pick != null && (video == null || c.videoId == video) && (c.settled || c.sameAsLastTime || pick.instant)) {
-                    stremio.probeAhead(pick)
+                    stremio.probeAhead(pick, read)
                     c.videoId?.let { stremio.prefetchSkips(t.type, t.id, it) }
                     return@launch
                 }

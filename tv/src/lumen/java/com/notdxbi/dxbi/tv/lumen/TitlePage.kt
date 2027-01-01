@@ -322,6 +322,15 @@ fun TitlePage(stremio: Stremio, nav: Nav, ref: Title, autoPlay: Boolean, playVid
             c.videoId?.let { stremio.prefetchSkips(ref.type, ref.id, it) }
         }
     }
+    // (back from the player, and what it kept has been let go: made ready again, from where it is now)
+    val gone by com.notdxbi.dxbi.tv.HeldPlayer.gone.collectAsState()
+    val goneAtFirst = remember { gone }
+    LaunchedEffect(gone) {
+        if (gone == goneAtFirst) return@LaunchedEffect
+        delay(1500)
+        val c = stremio.streams() ?: return@LaunchedEffect
+        if (stremio.details.value?.metaId == ref.id) c.picked?.let { stremio.probeAhead(it) }
+    }
 
     // (the rows under the billboard are built ahead in the spare time between frames, as Home's are: left to Compose's own, the
     // next row was built in the middle of the glide down to it, a frame missed on a Mi Box)

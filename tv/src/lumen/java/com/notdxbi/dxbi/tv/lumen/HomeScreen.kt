@@ -670,7 +670,7 @@ private fun Billboard(
     LaunchedEffect(current) { onShowing(current) }
     // (the remote on its buttons: Play's work done ahead for the title showing, as a Continue Watching card does)
     val launcher = LocalLauncher.current
-    LaunchedEffect(current.id, buttonsFocusedForWarm.value) { if (buttonsFocusedForWarm.value && inFront()) launcher?.warm(current, inFront) }
+    LaunchedEffect(current.id, buttonsFocusedForWarm.value) { if (buttonsFocusedForWarm.value && inFront()) launcher?.warm(current, read = false, inFront) }
 
     // Its trailer, as on Apple TV: a few seconds after a title comes up, with sound while the remote's on
     // the billboard's buttons (quiet once it's moved down into the rows), playing to the end before the

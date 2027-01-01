@@ -324,6 +324,15 @@ fun TitlePage(
         }
         versions = runCatching { stremio.versions() }.getOrDefault(versions)
     }
+    // (back from the player, and what it kept has been let go: made ready again, from where it is now)
+    val gone by com.notdxbi.dxbi.tv.HeldPlayer.gone.collectAsState()
+    val goneAtFirst = remember { gone }
+    LaunchedEffect(gone) {
+        if (gone == goneAtFirst || onMobileData(context)) return@LaunchedEffect
+        kotlinx.coroutines.delay(1500)
+        val c = stremio.streams() ?: return@LaunchedEffect
+        if (stremio.details.value?.metaId == ref.id) PlayerCaps.pick(c)?.let { stremio.probeAhead(it) }
+    }
 
     // Whether there's anything to play, as the TV's page knows it before Play shows: a film not out yet (not anywhere, or
     // still only in cinemas: what the addons have are fakes and cinema recordings) or a show with no episode out has

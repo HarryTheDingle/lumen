@@ -754,13 +754,14 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
 
     /**
      * Checks the likely pick while the addons are still answering, so Play doesn't wait for it (and the debrid server has the
-     * file ready), then reads what the player will want first (HeadStart)
+     * file ready), then reads what the player will want first (HeadStart), unless not [read]: several MB
      */
-    fun probeAhead(option: StreamOption) {
+    fun probeAhead(option: StreamOption, read: Boolean = true) {
         val check = probes[option.play] ?: run {
             if (probes.size > 20) probes.clear()
             scope.async { probe(option) }.also { probes[option.play] = it }
         }
+        if (!read) return
         val d = details.value
         val startMs = d?.metaId?.let { id -> engine.core.resumeOf(id) }?.takeIf { it.video == d.videoId }?.let { (it.position * 1000).toLong() } ?: 0L
         ahead?.cancel()
