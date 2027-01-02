@@ -147,12 +147,6 @@ extension Stremio {
         swap(to: nil, signedOut: true, guest: false)
     }
 
-    func cancelAddAccount() {
-        addingAccount = false
-        if let id = returnTo, AccountVault.load(id) != nil { swap(to: AccountVault.load(id), signedOut: false, guest: false) }
-        else { swap(to: AccountVault.load(SavedAccount.guestId), signedOut: false, guest: true) }
-    }
-
     /** Takes a kept account off this device (the account itself, and its Stremio session on other devices, stay) */
     func forgetAccount(_ id: String) {
         if id == currentAccountId { return signOut() }

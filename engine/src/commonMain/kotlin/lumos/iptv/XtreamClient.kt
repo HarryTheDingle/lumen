@@ -271,10 +271,6 @@ class XtreamClient(private val http: HttpClient) {
         return parseEpgListings(root, streamId, channelIdOverride)
     }
 
-    /** Builds the provider-wide XMLTV guide URL for [source]. */
-    fun xmltvUrl(source: IptvSource.Xtream): String =
-        "${normalizeBaseUrl(source.serverUrl)}/xmltv.php?username=${urlEncode(source.username)}&password=${urlEncode(source.password)}"
-
     private fun parseEpgListings(
         root: JsonObject,
         streamId: String,

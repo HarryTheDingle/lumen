@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.notdxbi.dxbi.tv.live.RaceReplay
-import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Art
 import com.notdxbi.dxbi.tv.lumenphone.Dx
 import com.notdxbi.dxbi.tv.lumenphone.ProgressLine

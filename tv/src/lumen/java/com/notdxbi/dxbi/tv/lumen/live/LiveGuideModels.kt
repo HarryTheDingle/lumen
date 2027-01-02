@@ -52,15 +52,11 @@ import coil3.compose.AsyncImage
 import com.notdxbi.dxbi.tv.lumen.Dx
 import com.notdxbi.dxbi.tv.lumen.GlassState
 import com.notdxbi.dxbi.tv.lumen.glassEdge
-import com.notdxbi.dxbi.tv.phone.Dates
 import lumos.iptv.CanonicalChannel
 import lumos.iptv.EpgEnrichment
 import lumos.iptv.EpgProgramme
 import lumos.iptv.GuideChannelRow
-import lumos.iptv.ResolvedFixtureStream
-import lumos.iptv.SportsFixture
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -99,8 +95,6 @@ sealed interface HeroSelection {
 internal object LivePalette {
     val GlassFill = Color.White.copy(alpha = 0.08f)
     val GlassBorder = Color.White.copy(alpha = 0.14f)
-    val CellBg = Color(0xFF151517)
-    val CellLiveBg = Color(0xFF3D3D44)
     val Hairline = Color.White.copy(alpha = 0.09f)
     val LiveRed = Color(0xFFE5484D)
     val LiveGreen = Color(0xFF30D158)
@@ -117,7 +111,6 @@ internal object LiveTimeFormat {
 
     private val time24h = local("HH:mm", Locale.UK)
     private val dayHeader = local("EEE d MMM", Locale.UK)
-    private val weekdayShort = local("EEE", Locale.UK)
 
     /** (UK guides use the 24-hour clock: Live TV's times all read "16:10", whatever the old names say) */
     fun formatTime12h(epochMs: Long): String = formatTime24h(epochMs)
@@ -130,9 +123,6 @@ internal object LiveTimeFormat {
 
     fun formatDayHeader(epochMs: Long): String =
         dayHeader.get()!!.format(Date(epochMs))
-
-    fun formatWeekdayShort(epochMs: Long): String =
-        weekdayShort.get()!!.format(Date(epochMs))
 
     fun formatDurationMs(ms: Long): String {
         val total = (ms.coerceAtLeast(0L) / 1000L).toInt()

@@ -11,7 +11,6 @@ import kotlin.random.Random
  * Fields: type (xtream, m3u or stalker), name, server, username, password, playlist, guide, portal, mac, connections.
  */
 object ProviderForm {
-    val TYPES = listOf("xtream", "m3u", "stalker")
 
     /** The fields a pasted login message gives (only those it has) */
     fun read(text: String): Map<String, String> {

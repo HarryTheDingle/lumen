@@ -4,14 +4,12 @@ import android.text.Html
 import android.util.Base64
 import androidx.compose.ui.graphics.Color
 import com.notdxbi.dxbi.tv.phone.Dates
-import com.notdxbi.dxbi.tv.phone.ListRow
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.objects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -82,11 +80,8 @@ class DiscoverFeed(cacheDir: File) {
         private const val ADDON = "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club"
         private const val CINEMETA = "https://v3-cinemeta.strem.io"
         private val WATCHABLE = setOf("movie", "series", "anime")
-        private val NON_ALNUM = Regex("[^a-z0-9]+")
         private const val HOUR = 3_600_000L
         private const val DAY = 24 * HOUR
-
-        private data class CuratedList(val name: String, val type: String, val titles: List<Pair<String, Int?>>)
 
     }
 
@@ -358,59 +353,7 @@ class DiscoverFeed(cacheDir: File) {
     }
 
     // ---------------------------------------------------------------------------------------------
-    private fun normTitle(s: String): String = s.lowercase(Locale.US).replace(NON_ALNUM, "")
 
-    private fun cinemetaTitle(m: JSONObject, type: String): Title {
-        val id = m.optString("imdb_id").ifEmpty { m.optString("id") }
-        val genres = (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.let { a ->
-            (0 until a.length()).mapNotNull { a.optString(it).takeIf { g -> g.isNotEmpty() } }.take(3)
-        }.orEmpty()
-        return Title(
-            id = id,
-            type = type,
-            name = m.optString("name"),
-            poster = m.optString("poster").takeIf { it.isNotEmpty() && it != "null" },
-            background = m.optString("background").takeIf { it.isNotEmpty() && it != "null" },
-            description = m.optString("description").takeIf { it.isNotEmpty() && it != "null" },
-            year = m.optString("releaseInfo").takeIf { it.isNotEmpty() && it != "null" },
-            genres = genres,
-            imdb = m.optString("imdbRating").takeIf { it.isNotEmpty() && it != "null" },
-        )
-    }
-
-    private suspend fun findCinemeta(type: String, name: String, year: Int?): Title? = withContext(Dispatchers.IO) {
-        val q = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
-        val body = fetch("$CINEMETA/catalog/$type/top/search=$q.json") ?: return@withContext null
-        val metas = runCatching { JSONObject(body).optJSONArray("metas").objects() }.getOrDefault(emptyList())
-        val want = normTitle(name)
-        val same = metas.filter { normTitle(it.optString("name")) == want }
-        val hit = (year?.let { y -> same.firstOrNull { it.optString("releaseInfo").startsWith(y.toString()) } }) ?: same.firstOrNull() ?: return@withContext null
-        cinemetaTitle(hit, type).takeIf { it.id.isNotEmpty() }
-    }
-
-
-    /** A TMDB film's IMDb id (kept a week on disk: the same few dozen films come up in every row, and every visit) */
-    private fun imdbOf(key: String, tmdbId: Int): String? {
-        val cacheKey = "tmdb-imdb-$tmdbId"
-        val body = load(cacheKey, 30 * DAY) ?: fetch("https://api.themoviedb.org/3/movie/$tmdbId/external_ids?api_key=$key")?.also { save(cacheKey, it) } ?: return null
-        return runCatching { JSONObject(body).optString("imdb_id") }.getOrDefault("").takeIf { it.startsWith("tt") }
-    }
-
-    private fun serializeRows(rows: List<ListRow>): String = JSONArray(rows.map { r ->
-        JSONObject().put("name", r.name).put("items", JSONArray(r.items.map { t ->
-            JSONObject().put("id", t.id).put("type", t.type).put("name", t.name)
-                .put("poster", t.poster ?: JSONObject.NULL)
-                .put("background", t.background ?: JSONObject.NULL)
-                .put("description", t.description ?: JSONObject.NULL)
-                .put("year", t.year ?: JSONObject.NULL)
-                .put("imdb", t.imdb ?: JSONObject.NULL)
-                .put("genres", JSONArray(t.genres))
-        }))
-    }).toString()
-
-    private fun parseRows(saved: String): List<ListRow> = runCatching {
-        JSONArray(saved).objects().map { r -> ListRow(r.optString("name"), r.optJSONArray("items").objects().map(Title::from)) }.filter { it.items.isNotEmpty() }
-    }.getOrDefault(emptyList())
 
     // ---------------------------------------------------------------------------------------------
     // The internet, and what's kept on the TV (the cache folder: Android may clear it, and it's fetched again)

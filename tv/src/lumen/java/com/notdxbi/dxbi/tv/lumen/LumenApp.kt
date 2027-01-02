@@ -5,18 +5,14 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.tv.material3.Surface
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Border
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +23,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
-import coil3.compose.AsyncImage
 import coil3.request.crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,12 +54,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.phone.Engine
 import com.notdxbi.dxbi.tv.lumen.live.LiveTvScreen
-import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +68,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -253,12 +244,7 @@ private fun Screens(stremio: Stremio, scope: CoroutineScope) {
     Box(Modifier.fillMaxSize().onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown && (it.key == Key.DirectionUp || it.key == Key.DirectionLeft)) nav.movedAt = System.currentTimeMillis()
         false
-    }.holdBackForMenu().graphicsLayer {
-        // frosted glass behind the menu: the screen blurs as it opens (read here, at draw time, so nothing recomposes)
-        val f = nav.menuFrost
-        val r = (28.dp.toPx() * f)
-        renderEffect = if (FROST_OK && r > 0.5f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp) else null
-    }) {
+    }.holdBackForMenu().frostForMenu(nav)) {
     // a new screen's content comes up a moment after the menu closes, as Apple TV's pages do
     key(nav.tab) {
         val rise = remember { androidx.compose.animation.core.Animatable(0f) }

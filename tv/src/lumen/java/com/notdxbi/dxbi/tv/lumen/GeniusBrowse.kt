@@ -79,9 +79,6 @@ import com.notdxbi.dxbi.tv.phone.Genius
 import com.notdxbi.dxbi.tv.phone.Mood
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

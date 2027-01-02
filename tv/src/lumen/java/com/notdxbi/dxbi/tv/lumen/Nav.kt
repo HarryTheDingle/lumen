@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.lumen
 
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateContentSize
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -873,3 +874,33 @@ fun Stillness.alpha(): Float {
 
 /** The menu frosts Lumen's screen behind it where the TV can blur (Android 12 and later) */
 internal val FROST_OK = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
+/**
+ * Frosted glass behind the menu: the screen blurs as it opens (read at draw time, so nothing recomposes). The blur is made
+ * from a copy a quarter of the size each way, a sixteenth of the work of blurring the whole screen on every frame, and
+ * looks the same: nothing that small survives a blur this wide. The sharp screen shows through only as it starts
+ */
+@Composable
+internal fun Modifier.frostForMenu(nav: Nav): Modifier {
+    if (!FROST_OK) return this
+    val frost = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    return drawWithContent {
+        val f = nav.menuFrost
+        if (f < 0.01f || size.minDimension < 1f) {
+            drawContent()
+            return@drawWithContent
+        }
+        val k = 0.25f
+        val small = androidx.compose.ui.unit.IntSize(kotlin.math.ceil(size.width * k).toInt(), kotlin.math.ceil(size.height * k).toInt())
+        // (the scope's own record: it points drawContent at the copy; the other one left it drawing on the screen)
+        frost.record(small) {
+            scale(k, k, androidx.compose.ui.geometry.Offset.Zero) { this@drawWithContent.drawContent() }
+        }
+        val r = (28.dp.toPx() * f * k).coerceAtLeast(0.1f)
+        frost.renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
+        val over = (f * 4f).coerceAtMost(1f)
+        frost.alpha = over
+        if (over < 1f) drawContent()
+        scale(1f / k, 1f / k, androidx.compose.ui.geometry.Offset.Zero) { drawLayer(frost) }
+    }
+}

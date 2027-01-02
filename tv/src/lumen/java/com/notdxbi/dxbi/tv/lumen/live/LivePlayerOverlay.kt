@@ -1,7 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,10 +35,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.AspectRatio
@@ -50,11 +47,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,16 +59,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -102,8 +91,6 @@ import com.notdxbi.dxbi.tv.live.LiveScrubState
 import com.notdxbi.dxbi.tv.live.LiveTrackOption
 import com.notdxbi.dxbi.tv.live.LiveVideoInfo
 import com.notdxbi.dxbi.tv.lumen.Dx
-import com.notdxbi.dxbi.tv.lumen.ProgressLine
-import com.notdxbi.dxbi.tv.phone.Dates
 import kotlinx.coroutines.delay
 import lumos.iptv.ActiveViewerConflict
 import lumos.iptv.CanonicalChannel
@@ -530,56 +517,6 @@ private fun ControlsRow(state: LiveOverlayState, actions: LiveOverlayActions, pl
         com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.SwapHoriz, "Feeds", { actions.onOpenPanel(LiveOverlayPanel.FEEDS) }, Modifier.focusRequester(panelButtons.getValue(LiveOverlayPanel.FEEDS)), expands = true)
         com.notdxbi.dxbi.tv.lumen.RoundButton(Icons.Filled.MoreHoriz, "Options", { actions.onOpenPanel(LiveOverlayPanel.MORE) }, Modifier.focusRequester(panelButtons.getValue(LiveOverlayPanel.MORE)), expands = true)
     }
-}
-
-/** One setting: its icon and what it's set to, on glass */
-@Composable
-private fun SettingChip(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    SpringButton(onClick = onClick, modifier = modifier) { ink ->
-        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, softWrap = false)
-        }
-    }
-}
-
-/**
- * A player button on glass that springs when the remote moves onto it, as Lumen's cards do: it swells a little and turns
- * white with a soft settle, and eases back as the remote moves on (the TV library's buttons snapped in a few frames).
- * OK presses it when let go.
- */
-@Composable
-private fun SpringButton(onClick: () -> Unit, modifier: Modifier = Modifier, round: Boolean = false, content: @Composable (Color) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val k by androidx.compose.animation.core.animateFloatAsState(
-        if (focused) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 190f),
-        label = "button",
-    )
-    val shape = if (round) CircleShape else RoundedCornerShape(50)
-    val fill = androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.12f), Color.White, k.coerceIn(0f, 1f))
-    val ink = androidx.compose.ui.graphics.lerp(Color.White, Color.Black, k.coerceIn(0f, 1f))
-    var pressed by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .height(42.dp)
-            .then(if (round) Modifier.width(42.dp) else Modifier)
-            .graphicsLayer { val sc = 1f + 0.08f * k; scaleX = sc; scaleY = sc }
-            .onFocusChanged { focused = it.isFocused }
-            .onKeyEvent { e ->
-                val select = e.key == androidx.compose.ui.input.key.Key.DirectionCenter || e.key == androidx.compose.ui.input.key.Key.Enter || e.key == androidx.compose.ui.input.key.Key.NumPadEnter
-                if (!select) return@onKeyEvent false
-                when (e.type) {
-                    androidx.compose.ui.input.key.KeyEventType.KeyDown -> { if (e.nativeKeyEvent.repeatCount == 0) pressed = true; true }
-                    androidx.compose.ui.input.key.KeyEventType.KeyUp -> { if (pressed) { pressed = false; onClick() }; true }
-                    else -> false
-                }
-            }
-            .focusable()
-            .background(fill, shape)
-            .border(1.dp, GlassRim, shape),
-        contentAlignment = Alignment.Center,
-    ) { content(ink) }
 }
 
 /** TiviMate-style: the channels around this one along the bottom, each with what's on now; OK goes to it */

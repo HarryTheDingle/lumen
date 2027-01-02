@@ -260,18 +260,6 @@ data class StreamChoices(
     val onlyUncached: Boolean get() = items.isNotEmpty() && items.all { it.pending }
 
     /**
-     * The same choices, with a Dolby Vision-only stream (no HDR10 under it: a profile 5 file, which comes out green and purple
-     * without a Dolby Vision decoder) swapped for the best other one, when this device can't decode it
-     */
-    fun withoutDolbyVisionOnly(decoderPresent: Boolean): StreamChoices {
-        val p = picked ?: return this
-        if (!p.dvOnly || decoderPresent) return this
-        val next = items.filter { it.index != p.index && !it.dvOnly && !it.pending && it.source != "CAM" && !it.lesser && (speed <= 0 || it.mbps <= 0 || it.mbps <= speed * 0.8) }
-            .sortedWith(compareByDescending<StreamOption> { it.instant }.thenComparing(StreamOption.BEST)).firstOrNull() ?: return this
-        return copy(pick = items.indexOf(next), items = items.map { if (it === next) it.copy(ownPick = true) else it })
-    }
-
-    /**
      * The same choices, with a pick this device can't decode (see [Stremio.canDecode]) swapped for the best other one it can:
      * the Dolby Vision-only rule above, and a 10-bit HEVC (any HDR or Dolby Vision file) on a device with no Main10 decoder,
      * which fails in the player (an emulator's software decoder; an old stick), then the same again on every retry

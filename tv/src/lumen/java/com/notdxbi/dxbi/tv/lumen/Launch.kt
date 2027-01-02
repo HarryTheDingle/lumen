@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable

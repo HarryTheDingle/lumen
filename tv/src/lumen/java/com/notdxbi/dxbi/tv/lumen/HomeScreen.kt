@@ -1,13 +1,9 @@
 package com.notdxbi.dxbi.tv.lumen
 
-import android.app.Activity
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.lifecycle.Lifecycle
@@ -18,7 +14,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,12 +28,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -67,11 +58,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -79,17 +68,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.IconButton
-import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.phone.Airing
 import com.notdxbi.dxbi.tv.phone.Continue
@@ -914,12 +894,18 @@ private fun Billboard(
 @Composable
 private fun Dots(count: Int, index: Int, counting: Boolean) {
     if (count < 2) return
-    val fill = remember { androidx.compose.animation.core.Animatable(0f) }
+    // (moved a pixel at a time: an animation here redrew the whole screen on every frame, all the time Home was resting)
+    var fill by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val steps = with(androidx.compose.ui.platform.LocalDensity.current) { 30.dp.roundToPx() }
     var filling by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     LaunchedEffect(index, counting) {
         // (a new one starts empty, and so does one whose time starts again: the turn waits its whole time again then)
-        if (filling != index || counting) { filling = index; fill.snapTo(0f) }
-        if (counting) fill.animateTo(1f, tween(((1f - fill.value) * BILLBOARD_TURN_MS).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
+        if (filling != index || counting) { filling = index; fill = 0f }
+        val from = android.os.SystemClock.uptimeMillis()
+        if (counting) for (n in 1..steps) {
+            delay((from + n * BILLBOARD_TURN_MS.toLong() / steps - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L))
+            fill = n / steps.toFloat()
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i ->
@@ -929,7 +915,7 @@ private fun Dots(count: Int, index: Int, counting: Boolean) {
                 if (here) Box(Modifier.fillMaxHeight().fillMaxWidth().graphicsLayer {
                     // (drawn as a scale from the left: nothing re-measured each frame)
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                    scaleX = fill.value
+                    scaleX = fill
                 }.background(Color.White, CircleShape))
             }
         }

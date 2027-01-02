@@ -172,9 +172,6 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_STREAM, json))
     }
 
-    /** Whether there's a screen to show yet (what the intro waits for): Lumen's screens are up at once */
-    fun pageReady(answer: (Boolean) -> Unit) = answer(true)
-
     /** (Lumen TV ran scripts in its page; there's no page) */
     fun js(code: String) {}
 

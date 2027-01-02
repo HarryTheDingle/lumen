@@ -9,12 +9,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 /**
@@ -49,8 +51,8 @@ object LiveFrost {
                     }
                 }
                 if (ok) {
-                    blur(bmp, 3)
-                    blur(bmp, 3)
+                    // (off the main thread, which has the boxes' own movement to draw)
+                    withContext(Dispatchers.Default) { blur(bmp, 3); blur(bmp, 3) }
                     val loc = IntArray(2)
                     sv.getLocationInWindow(loc)
                     frame.value = Frame(bmp.asImageBitmap(), loc[0], loc[1], sv.width, sv.height)

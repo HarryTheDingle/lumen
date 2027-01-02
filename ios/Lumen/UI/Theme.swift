@@ -5,12 +5,8 @@ import UIKit
 enum Dx {
     /** What's chosen and small highlights: white, as on the TV (no cyan or red) */
     static let accent = Color.white
-    /** The logo's light (kept for the few places that draw it as a gradient): white to a soft grey, as the TV's glass */
-    static let spectrum = LinearGradient(colors: [.white, Color(white: 0.82)], startPoint: .leading, endPoint: .trailing)
     /** Progress (watched so far, downloads): white, as the TV's bars */
     static let blue = Color.white
-    /** Text on the accent (it's white) */
-    static let onAccent = Color.black
     static let background = Color.black
     static let raised = Color(white: 0.12)
     static let muted = Color.white.opacity(0.62)
@@ -238,32 +234,6 @@ struct TitleLogo: View {
                     .shadow(color: .black.opacity(0.5), radius: 10)
             }
         }
-    }
-}
-
-/** The main colour of a picture, darkened to sit behind white text (a title's page takes its art's colour) */
-@MainActor
-enum ArtColour {
-    private static var known: [URL: Color] = [:]
-    private static let context = CIContext(options: [.workingColorSpace: NSNull()])
-
-    static func of(_ url: URL?) async -> Color? {
-        guard let url else { return nil }
-        if let c = known[url] { return c }
-        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
-        let colour: Color? = await Task.detached(priority: .utility) {
-            guard let image = CIImage(data: data),
-                  let filter = CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: image, kCIInputExtentKey: CIVector(cgRect: image.extent)]),
-                  let output = filter.outputImage else { return nil }
-            var pixel = [UInt8](repeating: 0, count: 4)
-            CIContext(options: [.workingColorSpace: NSNull()]).render(output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
-            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-            // dark enough for white text, a little colour kept
-            return Color(hue: h, saturation: min(s, 0.55), brightness: min(max(b * 0.62, 0.16), 0.42))
-        }.value
-        if let colour { known[url] = colour }
-        return colour
     }
 }
 

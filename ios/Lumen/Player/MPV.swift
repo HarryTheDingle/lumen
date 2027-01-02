@@ -286,7 +286,6 @@ final class MPV {
     /** Fit the screen, fill it (cropping the edges) or stretch to it */
     func gravity(_ g: AVLayerVideoGravity) { layer.videoGravity = g }
     func subtitleScale(_ scale: Double) { property("sub-scale", String(format: "%.2f", scale)) }
-    func subtitleDelay(_ seconds: Double) { property("sub-delay", String(format: "%.2f", seconds)) }
 
     /** Picture in picture is showing: its progress bar reads the layer's clock */
     var pipShowing = false

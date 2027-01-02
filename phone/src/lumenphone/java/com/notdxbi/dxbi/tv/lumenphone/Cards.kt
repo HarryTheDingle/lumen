@@ -260,14 +260,3 @@ fun LoadingShelf(name: String, layout: AppLayout) {
         }
     }
 }
-
-/** What a screen says until it's made: its name, centred (Phase 2 fills them in) */
-@Composable
-fun ComingSoon(name: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(name, color = Dx.Text, style = MaterialTheme.typography.headlineMedium)
-            Text("Coming soon", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}

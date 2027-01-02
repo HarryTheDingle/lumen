@@ -315,9 +315,6 @@ class EpgStore {
         return keys.filter { it in builtInByChannel || it in providerByChannel }
     }
 
-    private fun programmesForKey(channelId: String): List<EpgProgramme> =
-        scheduleForKey(channelId).programmes
-
     private fun scheduleForKey(channelId: String): ChannelSchedule {
         val key = channelId.trim().lowercase()
         mergedCache[key]?.let { return it }

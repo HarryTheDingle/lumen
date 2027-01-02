@@ -4,13 +4,9 @@ import com.notdxbi.dxbi.tv.lumen.centredWhenFocused
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ChildCare
@@ -42,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,8 +48,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
@@ -159,8 +152,6 @@ private const val PAN_STEP_MS = 60L * 60_000L
 private const val HOLD_LEFT_UNLOCK_MS = 320L
 private val LEFT_CHANNEL_WIDTH = 140.dp
 private val ROW_HEIGHT = 64.dp
-/** The row the remote is on grows (to show a programme's whole name) */
-private val ROW_HEIGHT_FOCUSED = 80.dp
 private val TIME_HEADER_HEIGHT = 38.dp
 
 /**
@@ -1419,41 +1410,6 @@ private fun matchesFilter(row: GuideChannelRow, filter: EpgRowFilter): Boolean {
 
 private fun alignDownHalfHour(epochMs: Long): Long =
     (epochMs / HALF_HOUR_MS) * HALF_HOUR_MS
-
-private fun computeDayChipTargetMs(
-    chip: EpgDayChip,
-    nowMs: Long,
-    minStartMs: Long,
-    maxStartMs: Long,
-): Long {
-    val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
-    val rawTarget = when (chip) {
-        EpgDayChip.NOW -> alignDownHalfHour(nowMs)
-        EpgDayChip.TONIGHT -> {
-            cal.set(Calendar.HOUR_OF_DAY, 19)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-            cal.set(Calendar.MILLISECOND, 0)
-            cal.timeInMillis
-        }
-        EpgDayChip.TOMORROW -> dayAtHour(cal, 1, 18)
-        EpgDayChip.DAY_2 -> dayAtHour(cal, 2, 18)
-        EpgDayChip.DAY_3 -> dayAtHour(cal, 3, 18)
-        EpgDayChip.DAY_4 -> dayAtHour(cal, 4, 18)
-    }
-    return rawTarget.coerceIn(minStartMs, maxStartMs)
-}
-
-private fun dayAtHour(base: Calendar, addDays: Int, hour: Int): Long {
-    val copy = (base.clone() as Calendar).apply {
-        add(Calendar.DAY_OF_YEAR, addDays)
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    return copy.timeInMillis
-}
 
 @Composable
 private fun StreamFeedPickerDialog(

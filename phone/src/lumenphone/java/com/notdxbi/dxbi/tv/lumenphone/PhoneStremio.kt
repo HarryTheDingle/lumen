@@ -6,8 +6,6 @@ import com.notdxbi.dxbi.tv.phone.Discover
 import com.notdxbi.dxbi.tv.phone.SavedAccount
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Engine
-import com.notdxbi.dxbi.tv.phone.ListRow
-import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +41,6 @@ fun Stremio.switchAccount(@Suppress("UNUSED_PARAMETER") id: String?) {}
 fun Stremio.beginAddAccount() {}
 fun Stremio.cancelAddAccount() {}
 fun Stremio.forgetAccount(@Suppress("UNUSED_PARAMETER") id: String) {}
-fun Stremio.continueAsGuest() {}
 
 /** Sign in with Lumen's email and password. A problem to show, or null */
 suspend fun Stremio.signIn(email: String, password: String): String? =

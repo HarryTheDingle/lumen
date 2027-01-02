@@ -3,11 +3,9 @@ package com.notdxbi.dxbi.tv.lumenphone
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +53,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.notdxbi.dxbi.tv.phone.SavedAccount
 import com.notdxbi.dxbi.tv.phone.Stremio
 import kotlinx.coroutines.launch
 
@@ -200,24 +197,6 @@ fun StreamsSetupScreen(stremio: Stremio) {
                 }
             }
             TextButton(onClick = { stremio.engine.closeStreamsSetup() }, enabled = !busy) { Text("Not Now", color = Dx.Muted) }
-        }
-    }
-}
-
-/** "Saved on this device": the accounts signed in before, a tap to switch to one */
-@Composable
-private fun SavedAccounts(accounts: List<SavedAccount>, enabled: Boolean, onPick: (SavedAccount) -> Unit) {
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Saved on this device", color = Dx.Muted, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-        accounts.forEach { a ->
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Dx.Raised).clickable(enabled = enabled) { onPick(a) }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Initial(a.email, 30.dp)
-                Text(a.email, color = Dx.Text, maxLines = 1, modifier = Modifier.weight(1f))
-            }
         }
     }
 }

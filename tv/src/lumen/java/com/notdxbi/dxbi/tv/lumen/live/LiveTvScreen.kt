@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -56,9 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.live.LiveMiniPlayer
@@ -67,7 +63,6 @@ import com.notdxbi.dxbi.tv.live.LiveTvStore
 import com.notdxbi.dxbi.tv.live.QrSetupPairing
 import com.notdxbi.dxbi.tv.lumen.Dx
 import com.notdxbi.dxbi.tv.lumen.Nav
-import com.notdxbi.dxbi.tv.lumen.Tab
 import com.notdxbi.dxbi.tv.lumen.Pill
 import com.notdxbi.dxbi.tv.phone.Engine
 import kotlinx.coroutines.delay

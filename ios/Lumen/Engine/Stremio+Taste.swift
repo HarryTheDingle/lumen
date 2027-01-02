@@ -54,12 +54,6 @@ extension Stremio {
         Task { tasteRows = t.isEmpty ? [] : await Self.tasteRows(for: t) }
     }
 
-    func resetTaste() {
-        Taste.forget(account: tasteAccount, viewer: viewer?.id)
-        taste = nil
-        tasteRows = []
-    }
-
     /**
      * Picked for You: popular films and series in the chosen genres, taking turns; then Because you liked …
      * for up to three chosen titles, popular in that title's own genres (Cinemeta has no "similar to"), with

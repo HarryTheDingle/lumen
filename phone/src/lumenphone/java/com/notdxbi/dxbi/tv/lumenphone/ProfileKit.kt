@@ -202,9 +202,6 @@ fun <T> ProfileGroupScope.choose(title: String, note: String? = null, shown: Str
     }
 }
 
-/** The section's small grey words (a heading inside a page's list that isn't a group) */
-fun LazyListScope.profileHeading(text: String) = item { Text(text, color = Dx.Text, style = MaterialTheme.typography.titleLarge) }
-
 /** A one-line field in Lumen's look: a lighter grey box, white text, a white cursor */
 @Composable
 fun ProfileField(

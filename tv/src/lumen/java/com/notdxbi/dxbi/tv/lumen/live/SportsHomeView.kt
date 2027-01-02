@@ -3,11 +3,7 @@ package com.notdxbi.dxbi.tv.lumen.live
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,8 +25,6 @@ import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -1132,100 +1126,6 @@ private fun fixtureForTitle(title: String, list: List<SportsFixture>, startMs: L
     }
 }
 
-/** The chosen match, as the guide's billboard: both crests, the sides, the score or the kick-off, the channel and what OK does */
-@Composable
-private fun SportsBillboard(
-    f: SportsFixture?, tileLabel: String, nowMs: Long, hideScores: Boolean, reminded: Boolean,
-    modifier: Modifier = Modifier, tv: Pair<lumos.iptv.GuideChannelRow, lumos.iptv.EpgProgramme>? = null,
-    onAction: () -> Unit = {}, artUrl: String? = null,
-) {
-    Box(modifier) {
-    BillboardArt(f, tv, artUrl)
-    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (f == null && tv != null) {
-            ChannelTile(logoUrl = tv.first.logoUrl, name = tv.first.guideChannel.name, width = 96.dp, height = 56.dp, plain = true)
-            Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(tv.first.guideChannel.name, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tv.second.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(LivePalette.LiveRed))
-                    Text("Live · until ${timeLabel(tv.second.endMs)}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), fontFeatureSettings = "tnum"))
-                }
-                Spacer(Modifier.height(6.dp))
-                com.notdxbi.dxbi.tv.lumen.PlayButton("Watch live", onClick = onAction)
-            }
-            return@Row
-        }
-        if (f == null) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tileLabel, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(dayLabel(nowMs, nowMs), fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
-            }
-            return@Row
-        }
-        val home = f.home; val away = f.away
-        val live = f.status == FixtureStatus.LIVE
-        if (home != null || away != null) Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-            CrestBadge(logoUrl = home?.logoUrl, name = home?.name ?: f.name, size = 56.dp)
-            CrestBadge(logoUrl = away?.logoUrl, name = away?.name ?: f.leagueName, size = 56.dp)
-        }
-        Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(listOfNotNull(f.leagueName.takeIf { it.isNotBlank() }, f.venue, f.ukChannelName).joinToString("  ·  "), fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(fixtureTitle(f), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (live) Box(Modifier.size(8.dp).clip(CircleShape).background(LivePalette.LiveRed))
-                val score = if (hideScores || home?.score == null) null else "${home.score} – ${away?.score ?: "0"}"
-                Text(
-                    when (f.status) {
-                        FixtureStatus.LIVE -> listOfNotNull("Live", f.clock, score).joinToString(" · ")
-                        FixtureStatus.FINAL -> listOfNotNull("Full time", score).joinToString(" · ")
-                        else -> {
-                            val left = (f.startMs - nowMs).coerceAtLeast(0L)
-                            val inText = if (left >= 86_400_000L) "${left / 86_400_000L} d ${(left / 3_600_000L) % 24} h" else "${left / 3_600_000L} h ${(left / 60_000L) % 60} min"
-                            "${dayLabel(f.startMs, nowMs)} · ${timeLabel(f.startMs)} · in $inText"
-                        }
-                    },
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), fontFeatureSettings = "tnum"), maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            // (a race that's over has no match page: no button)
-            if (home != null || f.status != FixtureStatus.FINAL) com.notdxbi.dxbi.tv.lumen.PlayButton(
-                when {
-                    live -> "Watch live"
-                    f.status == FixtureStatus.UPCOMING -> if (reminded) "Reminder set" else "Remind me"
-                    else -> "Match page"
-                },
-                onClick = onAction,
-                icon = if (live || f.status == FixtureStatus.FINAL) androidx.compose.material.icons.Icons.Filled.PlayArrow else androidx.compose.material.icons.Icons.Filled.Notifications,
-            )
-        }
-    }
-    }
-}
-
-/** The picture on the right of the billboard: the programme's own image for a TV listing, or the two sides' big crests for a match, fading into the page */
-@Composable
-private fun BoxScope.BillboardArt(f: SportsFixture?, tv: Pair<lumos.iptv.GuideChannelRow, lumos.iptv.EpgProgramme>?, artUrl: String? = null) {
-    val fade = Modifier
-        .align(Alignment.CenterEnd).fillMaxWidth(0.6f).fillMaxHeight()
-        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.2f to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-        }
-    val art = artUrl?.takeIf { it.isNotBlank() } ?: if (f == null) tv?.second?.iconUrl?.takeIf { it.isNotBlank() } else null
-    if (art != null) {
-        coil3.compose.AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.Center, alpha = 0.8f, modifier = fade)
-    } else if (f != null) {
-        val a = f.home?.logoUrl?.takeIf { it.isNotBlank() }; val b = f.away?.logoUrl?.takeIf { it.isNotBlank() }
-        if (a != null || b != null) Row(fade.padding(end = 24.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            listOfNotNull(a, b).forEach { u -> coil3.compose.AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Fit, alpha = 0.55f, modifier = Modifier.size(150.dp)) }
-        }
-    }
-}
-
 /** The soft glow behind the top of the page, in the colours of the chosen match's two sides */
 @Composable
 private fun SportsGlow(a: Color, b: Color) {
@@ -1239,90 +1139,6 @@ private fun SportsGlow(a: Color, b: Color) {
             drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.4f to Color.Black.copy(alpha = 0.25f), 1f to Dx.Background))
         },
     )
-}
-
-/** The match the remote is on, big: both sides, the score or kick-off (with a countdown), the channel, and what OK does */
-@Composable
-private fun MatchDetail(f: SportsFixture, nowMs: Long, hideScores: Boolean, reminded: Boolean, modifier: Modifier = Modifier) {
-    val home = f.home; val away = f.away
-    val a = tintFor(home?.name ?: f.name); val b = tintFor(away?.name ?: f.leagueName)
-    val shape = RoundedCornerShape(Dx.RCard + 4.dp)
-    val live = f.status == FixtureStatus.LIVE
-    Box(
-        modifier.liveGlass(shape).clip(shape).drawBehind {
-            drawRect(Brush.radialGradient(listOf(a.copy(alpha = 0.40f), Color.Transparent), center = Offset(0f, size.height / 2f), radius = size.width * 0.5f))
-            drawRect(Brush.radialGradient(listOf(b.copy(alpha = 0.40f), Color.Transparent), center = Offset(size.width, size.height / 2f), radius = size.width * 0.5f))
-        },
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                CrestBadge(logoUrl = home?.logoUrl, name = home?.name ?: f.name, size = 52.dp)
-                Text(home?.name ?: "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(listOfNotNull(f.leagueName.takeIf { it.isNotBlank() }, f.venue).joinToString("  ·  "), fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                when {
-                    f.status == FixtureStatus.UPCOMING -> {
-                        val left = (f.startMs - nowMs).coerceAtLeast(0L)
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (left >= 86_400_000L) CountUnit(left / 86_400_000L, "days")
-                            CountUnit((left / 3_600_000L) % 24, "hours"); CountUnit((left / 60_000L) % 60, "minutes")
-                        }
-                        Text("${dayLabel(f.startMs, nowMs)} · ${timeLabel(f.startMs)}", style = TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f), fontFeatureSettings = "tnum"))
-                    }
-                    else -> {
-                        val sc = if (hideScores || home?.score == null) "v" else "${home.score}  –  ${away?.score ?: "0"}"
-                        Text(sc, style = TextStyle(fontFamily = Condensed, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFeatureSettings = "tnum"))
-                        Text(if (live) "Live${f.clock?.let { " · $it" } ?: ""}" else "Full time", style = TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f), fontFeatureSettings = "tnum"))
-                    }
-                }
-                Text(
-                    (f.ukChannelName?.let { "On $it" } ?: "No channel listed") + "  ·  " + when {
-                        live -> "OK to watch"
-                        f.status == FixtureStatus.UPCOMING -> if (reminded) "Reminder set · OK to remove" else "OK to set a reminder"
-                        else -> "OK for the match page"
-                    },
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                CrestBadge(logoUrl = away?.logoUrl, name = away?.name ?: f.leagueName, size = 52.dp)
-                Text(away?.name ?: "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-}
-
-/** An event with no two sides (a golf tournament, a race weekend): its name, where, and when, on a wash of the sport's colour */
-@Composable
-private fun EventPanel(f: SportsFixture, tint: Color, nowMs: Long, onPick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassTile(
-        onClick = onPick,
-        modifier = modifier.height(84.dp),
-        shape = RoundedCornerShape(Dx.RCard + 4.dp),
-        fillColor = Color(0xFF17171A),
-        focusedScale = Dx.FocusRow,
-    ) { focused, ink ->
-        Box(Modifier.fillMaxSize()) {
-            if (!focused) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to tint.copy(alpha = 0.55f), 0.7f to Color.Transparent)))
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(f.name.ifBlank { f.leagueName }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
-                    Text(listOfNotNull(f.leagueName.takeIf { it.isNotBlank() && it != f.name }, f.venue).joinToString("  ·  "), fontSize = 12.sp, color = ink.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (f.status == FixtureStatus.LIVE) Box(Modifier.size(8.dp).clip(CircleShape).background(LivePalette.LiveRed))
-                        Text(
-                            when (f.status) { FixtureStatus.LIVE -> "  Live"; FixtureStatus.FINAL -> "Finished"; else -> dayLabel(f.startMs, nowMs) },
-                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
-                        )
-                    }
-                    Text(f.statusDetail?.takeIf { it.isNotBlank() && f.status != FixtureStatus.UPCOMING } ?: (if (f.status == FixtureStatus.UPCOMING) timeLabel(f.startMs) else ""), style = TextStyle(fontSize = 12.sp, color = ink.copy(alpha = 0.62f), fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
-                }
-            }
-        }
-    }
 }
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.panelSection(
@@ -1405,39 +1221,6 @@ internal fun MatchPanel(f: SportsFixture, nowMs: Long, hideScores: Boolean, mine
     }
 }
 
-/** The next (or live) race: its name and place, the countdown, and what OK does */
-@Composable
-private fun RaceHero(fixture: SportsFixture, nowMs: Long, reminded: Boolean, onWatch: () -> Unit, onRemind: () -> Unit, modifier: Modifier = Modifier, wash: Color = Color(0xFFE10600), canReplay: Boolean = true) {
-    val live = fixture.status == FixtureStatus.LIVE
-    val finished = fixture.status == FixtureStatus.FINAL
-    val shape = RoundedCornerShape(Dx.RCard + 4.dp)
-    Box(
-        modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.09f), shape).drawBehind {
-            drawRect(Brush.radialGradient(listOf(wash.copy(alpha = 0.42f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width * 0.8f))
-            drawRect(Brush.radialGradient(listOf(wash.copy(alpha = 0.16f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.5f))
-        },
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (live) "On now" else if (finished) "Latest result" else "Next up", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.7f))
-                Text(fixture.name.ifBlank { fixture.leagueName }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
-                Text(listOfNotNull(fixture.venue, dayLabel(fixture.startMs, nowMs) + " " + timeLabel(fixture.startMs), fixture.ukChannelName).joinToString("  ·  "), style = TextStyle(fontSize = 13.sp, color = Dx.Muted, fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (live) LiveChip(label = "Watch", selected = true, onClick = onWatch)
-                    else if (finished) { if (canReplay) LiveChip(label = "Watch replay", selected = true, onClick = onWatch) }
-                    else LiveChip(label = if (reminded) "Reminder set" else "Remind me", selected = reminded, onClick = onRemind)
-                }
-            }
-            if (!live && !finished) {
-                val left = (fixture.startMs - nowMs).coerceAtLeast(0L)
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CountUnit(left / 86_400_000L, "days"); CountUnit((left / 3_600_000L) % 24, "hours"); CountUnit((left / 60_000L) % 60, "minutes")
-                }
-            }
-        }
-    }
-}
-
 internal fun androidx.compose.foundation.lazy.LazyListScope.fixtureSection(
     title: String,
     list: List<SportsFixture>,
@@ -1454,14 +1237,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.fixtureSection(
     }
 }
 
-
-@Composable
-private fun CountUnit(value: Long, unit: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("%02d".format(value), style = TextStyle(fontFamily = Condensed, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFeatureSettings = "tnum"))
-        Text(unit, fontSize = 12.sp, color = Dx.Muted)
-    }
-}
 
 /** A plain row, as the season calendar: date · the two sides · the channel · what OK does */
 @Composable

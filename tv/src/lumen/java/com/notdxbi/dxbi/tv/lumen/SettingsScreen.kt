@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
@@ -72,7 +71,6 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.BuildConfigVersion
-import com.notdxbi.dxbi.tv.phone.LumosSettings
 import com.notdxbi.dxbi.tv.phone.Setting
 import com.notdxbi.dxbi.tv.phone.Stremio
 import kotlinx.coroutines.delay

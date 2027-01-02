@@ -77,13 +77,11 @@ import androidx.compose.ui.unit.sp
 import com.notdxbi.dxbi.tv.live.LiveTvStore
 import com.notdxbi.dxbi.tv.lumenphone.AppLayout
 import com.notdxbi.dxbi.tv.lumenphone.Dx
-import com.notdxbi.dxbi.tv.lumenphone.statusBarTop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lumos.iptv.EpgProgramme
 import lumos.iptv.GuideChannelRow
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

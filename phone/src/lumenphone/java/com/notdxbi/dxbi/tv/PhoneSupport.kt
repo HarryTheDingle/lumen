@@ -1,13 +1,10 @@
 package com.notdxbi.dxbi.tv
 
 import android.app.PendingIntent
-import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.widget.Toast
 import java.io.File
@@ -17,13 +14,6 @@ import java.io.File
  * is a phone, and installing a downloaded update. (Each `Phone` keeps its own screens and its own stream targets.)
  */
 object PhoneSupport {
-
-    /** A phone or tablet rather than a TV */
-    fun isPhone(context: Context): Boolean {
-        val ui = context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-        return ui.currentModeType != Configuration.UI_MODE_TYPE_TELEVISION &&
-            !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-    }
 
     /**
      * Installs a downloaded update through Android's package installer: from Android 12, once the app

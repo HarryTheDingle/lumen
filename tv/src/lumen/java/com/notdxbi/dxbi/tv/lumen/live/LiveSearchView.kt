@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.filled.*
@@ -61,11 +60,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import lumos.iptv.CanonicalChannel
 import lumos.iptv.EpgProgramme
-import lumos.iptv.FixtureStatus
-import lumos.iptv.GuideChannelRow
 import lumos.iptv.LiveSearchResults
 import lumos.iptv.SportsFixture
-import java.util.Calendar
 
 private data class ScopedLiveSearchBundle(
     val epg: LiveSearchResults,

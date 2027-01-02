@@ -35,7 +35,6 @@ struct Programme: Identifiable, Hashable {
     }
     /** "21:00 – 22:30" (24-hour, as everywhere in Live TV) */
     var times: String { "\(LiveTV.clock(start)) – \(LiveTV.clock(end))" }
-    var minutesLeft: Int { max(Int(end.timeIntervalSinceNow / 60 + 0.99), 0) }
 }
 
 /** A channel from the profile's providers */
@@ -206,8 +205,6 @@ final class LiveTV {
     /** What's playing: the channel, its name and the stream tried (failing over counts up) */
     @ObservationIgnored private var playing: (channel: String, name: String, attempt: Int, sourceId: String, catchup: (Date, Date)?)?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
-
-    var playingChannel: String? { playing?.channel }
 
     nonisolated static func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     nonisolated static func ms(_ d: Date) -> Int64 { Int64(d.timeIntervalSince1970 * 1000) }

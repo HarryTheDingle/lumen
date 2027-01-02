@@ -28,7 +28,6 @@ final class Page: NSObject {
     var onPlay: ((String) -> Void)?
     var onControl: ((JSON) -> Void)?
     var onToast: ((String) -> Void)?
-    var onServersFound: (() -> Void)?
 
     /** The Lumos engine: addons, TorBox, sync */
     let core = Lumos(syncServer: Page.syncServer)
@@ -48,7 +47,6 @@ final class Page: NSObject {
     }()
     static let cinemeta = "https://v3-cinemeta.strem.io/manifest.json"
 
-    static var utcOffset: Int { TimeZone.current.secondsFromGMT() / 60 }
     static var model: String {
         var info = utsname()
         uname(&info)

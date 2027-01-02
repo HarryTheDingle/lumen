@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,10 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -58,13 +54,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.platform.LocalDensity
-import coil3.toBitmap
-import coil3.request.allowHardware
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -74,14 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.notdxbi.dxbi.tv.phone.Airing
-import com.notdxbi.dxbi.tv.phone.Continue
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.episodeLabel
 
@@ -512,13 +496,6 @@ class PageScroller(val list: androidx.compose.foundation.lazy.LazyListState, pri
                 }
             }
         }
-    }
-
-    /** A section's top to [before] px under the top of the screen: from where it is if it's in view, else towards it first */
-    fun toItem(index: Int, before: Float = 0f) {
-        val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-        if (item != null) move(item.offset - before)
-        else scope.launch { job?.cancel(); list.glideTo(index, before) }
     }
 
     private var settling: kotlinx.coroutines.Job? = null
@@ -1078,21 +1055,5 @@ private fun SkeletonCard(chosen: Boolean, rowActive: Boolean) {
                     if (d > 0f) drawRect(Color.Black.copy(alpha = 0.26f * d))
                 },
         )
-    }
-}
-
-/** A grid's poster still loading */
-@Composable
-fun LoadingPoster() {
-    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(shape = RoundedCornerShape(Dx.RCard)))
-}
-
-/**
- * A row that's loading and then ready: the skeleton row fades into the real one (the same size, so nothing below moves)
- */
-@Composable
-fun ShelfSwap(loading: Boolean, title: String, content: @Composable () -> Unit) {
-    androidx.compose.animation.Crossfade(loading, animationSpec = tween(Dx.Med, easing = Dx.Ease), label = "shelf") { l ->
-        if (l) LoadingShelf(title) else content()
     }
 }

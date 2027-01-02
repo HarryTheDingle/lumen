@@ -420,16 +420,6 @@ class LiveTvStore(
         }
     }
 
-    fun hideChannel(channelId: String) {
-        updatePrefs(renormalize = true) { current ->
-            current.copy(
-                hiddenChannels = current.hiddenChannels + channelId,
-                favourites = current.favourites - channelId,
-                recentChannels = current.recentChannels - channelId,
-            )
-        }
-    }
-
     /** Adds a provider channel to the guide (a row of its own, in its category), or takes it out again */
     fun toggleGuideChannel(channelId: String) {
         updatePrefs { current ->
@@ -746,16 +736,6 @@ class LiveTvStore(
     }
 
     fun playReplay(context: Context, replay: Replay) = playCatchup(context, replay.channel, replay.programme)
-
-    /** Finds and plays [fixture]'s broadcast from the archive, saying so when there is none */
-    fun watchReplay(context: Context, fixture: SportsFixture) {
-        showToast(context, "Looking for the replay…")
-        scope.launch {
-            val replay = findReplay(fixture)
-            if (replay != null) playReplay(context, replay)
-            else showToast(context, fixture.ukChannelName?.let { "$it doesn't have this in its catch-up" } ?: "No replay on your channels")
-        }
-    }
 
     /** Tunes [LivePlayerActivity] to the best ranked stream on [row]. */
     fun playGuideRow(

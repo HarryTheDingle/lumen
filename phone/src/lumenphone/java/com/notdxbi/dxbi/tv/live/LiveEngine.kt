@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lumos.engine.Lumos
 import lumos.engine.PendingSignIn
@@ -55,25 +54,10 @@ class LiveEngine(context: Context) {
 
     suspend fun signInWithStremio(key: String): Session? = withContext(one) { runCatching { core.signInWithStremio(key, deviceName) }.getOrNull() }
 
-    suspend fun finishSignIn(session: Session) = withContext(one) {
-        prefs.edit().putString("token", session.token).putString("account", session.account).apply()
-        core.useSession(session.token, session.account)
-        signedIn.value = core.signedIn
-        runCatching { core.syncNow() }
-        save()
-    }
-
     fun signOut() {
         prefs.edit().clear().apply()
         stateFile.delete()
         signedIn.value = false
-    }
-
-    /** The viewer whose Live TV choices (favourites, hidden, recents, sports teams) are used: by name when it matches */
-    fun chooseViewerNamed(name: String?) {
-        val p = core.profiles()
-        val hit = p.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return
-        core.chooseProfile(hit.id)
     }
 
     val syncServerUrl: String get() = SYNC

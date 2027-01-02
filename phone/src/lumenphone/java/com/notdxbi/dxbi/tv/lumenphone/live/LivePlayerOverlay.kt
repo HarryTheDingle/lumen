@@ -65,10 +65,7 @@ import com.notdxbi.dxbi.tv.live.LiveOverlayState
 import com.notdxbi.dxbi.tv.live.LiveTrackOption
 import com.notdxbi.dxbi.tv.live.LumenHandoff
 import com.notdxbi.dxbi.tv.lumenphone.Dx
-import lumos.iptv.CanonicalChannel
-import lumos.iptv.EpgProgramme
 import lumos.iptv.LivePlaybackState
-import lumos.iptv.StreamSource
 
 /**
  * Live TV's player on a phone or tablet: tap for the controls, swipe up or down to change channel, the small bar

@@ -545,9 +545,6 @@ object ChannelNormalizer {
         return null
     }
 
-    private fun isForeignStream(stream: StreamSource): Boolean =
-        isForeignRawName(stream.rawName) || isForeignGroup(stream.groupTitle)
-
     private fun containsNonLatinScript(text: String): Boolean {
         for (ch in text) {
             val code = ch.code
