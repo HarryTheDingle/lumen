@@ -24,6 +24,15 @@
       },
       "versions": [
         {
+          "version": "3.19.1",
+          "buildVersion": "288",
+          "date": "2027-01-02T08:24:56Z",
+          "localizedDescription": "Play starts sooner: the film is made ready while you're on its page. Tidier programme names in the guide, old matches no longer show as live, and shows marked watched come back when a new season arrives.",
+          "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.19.1/Lumen.ipa",
+          "size": 27039380,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "3.18.0",
           "buildVersion": "271",
           "date": "2026-12-31T14:26:08Z",
@@ -240,11 +249,11 @@
           "minOSVersion": "26.0"
         }
       ],
-      "version": "3.18.0",
-      "versionDate": "2026-12-31T14:26:08Z",
-      "versionDescription": "New TV tab: a cleaner Now, Guide and Sports. Pinch the guide to stretch it, go back to past days and watch from the start, race replays by series and weekend, US TV channels, and match reminders.",
-      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.18.0/Lumen.ipa",
-      "size": 27013712
+      "version": "3.19.1",
+      "versionDate": "2027-01-02T08:24:56Z",
+      "versionDescription": "Play starts sooner: the film is made ready while you're on its page. Tidier programme names in the guide, old matches no longer show as live, and shows marked watched come back when a new season arrives.",
+      "downloadURL": "https://github.com/HarryTheDingle/lumen/releases/download/ios-v3.19.1/Lumen.ipa",
+      "size": 27039380
     }
   ],
   "news": []
