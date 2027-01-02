@@ -233,12 +233,14 @@ fun LiveTvScreen(engine: Engine, nav: Nav) {
                 else -> null
             }
             val wash by androidx.compose.animation.animateColorAsState(
-                washName?.let { channelWashColour(it) } ?: Color.Transparent,
+                // (a picture covers all of this: none then)
+                washName?.takeIf { guideArt(headerHero) == null }?.let { channelWashColour(it) } ?: Color.Transparent,
                 androidx.compose.animation.core.tween(Dx.Slow, easing = Dx.Ease),
                 label = "wash",
             )
             Box(
                 Modifier.fillMaxWidth().height(300.dp).drawBehind {
+                    if (wash.alpha > 0f)
                     drawRect(
                         Brush.radialGradient(
                             0f to wash.copy(alpha = wash.alpha * 0.5f),

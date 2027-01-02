@@ -1,6 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
-import androidx.compose.ui.graphics.graphicsLayer
+import coil3.request.transformations
 import androidx.compose.material.icons.filled.Movie
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -147,17 +147,12 @@ internal fun GuideBackdrop(
     onArtworkError: (String?, EpgProgramme) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val enrichments = when (selection) {
-        is HeroSelection.Programme -> selection.enrichment
-        is HeroSelection.Channel -> selection.enrichment
-        else -> null
-    }
     val (prog, chName, _, chId) = when (selection) {
         is HeroSelection.Programme -> Quad(selection.programme, selection.row.guideChannel.name, selection.row.logoUrl, selection.row.linkedChannel?.id ?: selection.row.guideChannel.id)
         is HeroSelection.Channel -> Quad(selection.nowProgramme, selection.channel.name, tileLogoFor(selection.channel), selection.channel.id)
         else -> Quad(null, null, null, null)
     }
-    val art = enrichments?.backdrop?.takeIf { it.isNotBlank() } ?: prog?.iconUrl?.takeIf { it.isNotBlank() }
+    val art = guideArt(selection)
     // (no picture: a soft glow in the channel's own colours instead, easing from one channel's to the next's)
     val tween = androidx.compose.animation.core.tween<Color>(Dx.Slow)
     val glowA by androidx.compose.animation.animateColorAsState(chName?.let { channelWashColour(it) } ?: Color.Transparent, tween, label = "glow-a")
@@ -171,21 +166,65 @@ internal fun GuideBackdrop(
                 drawRect(Brush.radialGradient(0f to glowA.copy(alpha = 0.75f * glow), 0.5f to glowA.copy(alpha = 0.28f * glow), 1f to Color.Transparent, center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f), radius = size.width * 0.5f))
             },
         )
+        if (glow > 0.01f) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.4f to Color.Black.copy(alpha = 0.35f), 1f to Dx.Background)))
         androidx.compose.animation.Crossfade(
             targetState = art, animationSpec = androidx.compose.animation.core.tween(Dx.Slow), label = "guide-art",
-            modifier = Modifier.fillMaxWidth(0.8f).fillMaxHeight().align(Alignment.TopEnd),
+            modifier = Modifier.fillMaxWidth(GuideArt.WIDTH).fillMaxHeight().align(Alignment.TopEnd),
         ) { url ->
             if (url != null) {
                 var failed by remember(url) { mutableStateOf(false) }
+                val context = LocalContext.current
                 if (!failed) AsyncImage(
-                    model = url, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                    model = remember(url) { coil3.request.ImageRequest.Builder(context).data(url).transformations(GuideArt).build() },
+                    contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
                     onError = { failed = true; prog?.let { onArtworkError(chId, it) } },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        if (art != null) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Dx.Background, 0.2f to Dx.Background, 0.5f to Dx.Background.copy(alpha = 0.5f), 0.9f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.4f to Color.Black.copy(alpha = 0.35f), 1f to Dx.Background)))
+    }
+}
+
+/** The picture behind the guide's top for what's chosen, or null (the channel's colours show instead) */
+internal fun guideArt(selection: HeroSelection): String? {
+    val (more, prog) = when (selection) {
+        is HeroSelection.Programme -> selection.enrichment to selection.programme
+        is HeroSelection.Channel -> selection.enrichment to selection.nowProgramme
+        else -> null to null
+    }
+    return more?.backdrop?.takeIf { it.isNotBlank() } ?: prog?.iconUrl?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * The guide's picture with its fades into the black already in it (dark to the left for the words, and to the foot for the
+ * rows), painted once as it loads. Laid over it as layers they were drawn again on every frame the guide moved, a third
+ * of all the guide's drawing
+ */
+private object GuideArt : coil3.transform.Transformation() {
+    /** How much of the screen's width it takes, from the right */
+    const val WIDTH = 0.8f
+    override val cacheKey = "guide-art-1"
+
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil3.size.Size): android.graphics.Bitmap {
+        val w = (size.width as? coil3.size.Dimension.Pixels)?.px ?: input.width
+        val h = (size.height as? coil3.size.Dimension.Pixels)?.px ?: input.height
+        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        // (filling the space, its top kept, as ContentScale.Crop from the top)
+        val k = maxOf(w / input.width.toFloat(), h / input.height.toFloat())
+        val left = (w - input.width * k) / 2f
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
+        c.drawColor(android.graphics.Color.BLACK)
+        c.drawBitmap(input, null, android.graphics.RectF(left, 0f, left + input.width * k, input.height * k), paint)
+        fun black(a: Float) = android.graphics.Color.argb((a * 255).toInt(), 0, 0, 0)
+        // (the stops are across the whole screen; this is its right [WIDTH])
+        fun x(at: Float) = (at - (1f - WIDTH)) / WIDTH
+        paint.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(black(1f), black(0.5f), black(0f), black(0f)), floatArrayOf(0f, x(0.5f), x(0.9f), 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(black(0.35f), black(0.35f), black(1f)), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        // (kept in the graphics memory alone, where it's drawn from, rather than there and in the app's too)
+        return out.copy(android.graphics.Bitmap.Config.HARDWARE, false)?.also { out.recycle() } ?: out
     }
 }
 
