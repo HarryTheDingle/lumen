@@ -86,6 +86,8 @@ class Scrubber(
         activity.findViewById<FrameLayout>(R.id.controls).addView(bubble, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
+    private val title = activity.findViewById<ViewGroup>(R.id.controls_title)
+
     private val duration get() = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
 
     /** Left or right: [direction] -1 or +1; [held] how long the key's been held (its repeat count) */
@@ -158,6 +160,7 @@ class Scrubber(
         handler.removeCallbacks(keepUp)
         line.scrub = -1f
         bubble.visibility = View.GONE
+        title?.alpha = 1f
         picture.setImageDrawable(null)
         picture.alpha = 1f
         picture.visibility = View.GONE
@@ -181,7 +184,22 @@ class Scrubber(
             val maxX = (bubble.parent as View).width - bubble.width.toFloat()
             bubble.translationX = x.coerceIn(0f, maxOf(0f, maxX))
             bubble.translationY = spot[1] - host[1] - bubble.height - 10 * density
+            stepAside(host)
         }
+    }
+
+    /** The title is out of sight while the time and picture would be on top of it (early in a film, they are) */
+    private fun stepAside(host: IntArray) {
+        val name = title ?: return
+        val at = IntArray(2)
+        val words = (0 until name.childCount).mapNotNull { name.getChildAt(it) as? TextView }.filter { it.visibility == View.VISIBLE }
+        val covered = active && words.any { w ->
+            w.getLocationInWindow(at)
+            val from = at[0] - host[0] + w.paddingLeft
+            val to = from + ((0 until w.lineCount).maxOfOrNull { w.layout?.getLineWidth(it) ?: 0f } ?: 0f)
+            bubble.translationX < to + 12 * density && bubble.translationX + bubble.width > from - 12 * density
+        }
+        name.alpha = if (covered) 0f else 1f
     }
 
     /** Pictures read so far, by where (the marker goes back over the same places) */
