@@ -72,4 +72,18 @@ class MatchingTest {
         assertFalse(w2)
         assertTrue(right in k2)
     }
+
+    /** The Twin (2027) is "The Undertow" at Cinemeta, and one release's name is in Cyrillic: that one mustn't pass for the name */
+    @Test fun aNameInAnotherAlphabetDoesNotConfirmTheTitle() {
+        fun from(source: String, name: String) = Stream(source = source, name = "$source 1080p", title = name, url = "https://x/$name")
+        val twin = from("Torz", "The.Twin.S01E01.1080p.NF.WEB-DL.mkv")
+        val russian = from("Torz", "Брат-близнец.S01E01.WEB-DLRip.x264.mkv")
+        val (kept, wrong) = Matching.byName(listOf(twin, russian), "The Undertow", 2026)
+        assertTrue(wrong)
+        assertTrue(twin in kept)
+        // (where the name is right, it's still only left alone, and another show still goes)
+        val (k2, w2) = Matching.byName(listOf(twin, russian, from("Torz", "The.Undertow.S01E01.1080p.mkv")), "The Undertow", 2026)
+        assertFalse(w2)
+        assertFalse(twin in k2)
+    }
 }

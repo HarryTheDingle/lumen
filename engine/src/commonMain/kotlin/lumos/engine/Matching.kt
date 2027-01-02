@@ -44,7 +44,7 @@ object Matching {
     fun named(stream: Stream, title: String, year: Int?): Boolean {
         val name = stream.filename ?: stream.title?.lineSequence()?.firstOrNull() ?: return true
         // (the release's own title: what comes before its episode, season or quality; then a year, a country or an edition)
-        val cut = Regex("""(?i)(\bS\d{1,2}(E\d{1,3})?\b|\b\d{1,2}x\d{2,3}\b|\bSeason\b|\b(480|576|720|1080|2160)[pi]\b|\b4k\b|\bcomplete\b)""").find(name)
+        val cut = NAME_END.find(name)
         val head = words(if (cut != null) name.substring(0, cut.range.first) else name).let { if (it.firstOrNull() == "the") it.drop(1) else it }
         val want = words(title).let { if (it.firstOrNull() == "the") it.drop(1) else it }
         if (want.isEmpty() || head.isEmpty()) return true
@@ -67,8 +67,18 @@ object Matching {
     fun byName(streams: List<Stream>, title: String?, year: Int?): Pair<List<Stream>, Boolean> {
         if (title == null) return streams to false
         val byId = streams.filter { !searchBased(it.source) }
-        val wrong = byId.isNotEmpty() && byId.none { named(it, title, year) }
+        // (one in letters that can't be read here, "Брат-близнец", says nothing either way: it counted as having the name, so
+        // The Twin (2027), still "The Undertow" at Cinemeta, lost all its streams but that one)
+        val wrong = byId.isNotEmpty() && byId.none { readable(it) && named(it, title, year) }
         return streams.filter { named(it, title, year) || (wrong && !searchBased(it.source)) } to wrong
+    }
+
+    private val NAME_END = Regex("""(?i)(\bS\d{1,2}(E\d{1,3})?\b|\b\d{1,2}x\d{2,3}\b|\bSeason\b|\b(480|576|720|1080|2160)[pi]\b|\b4k\b|\bcomplete\b)""")
+
+    /** Whether the stream's name gives a title [named] can compare: not one in another alphabet, and not none at all */
+    private fun readable(stream: Stream): Boolean {
+        val name = stream.filename ?: stream.title?.lineSequence()?.firstOrNull() ?: return false
+        return words(name.substring(0, NAME_END.find(name)?.range?.first ?: name.length)).any { it != "the" }
     }
 
     private val TAIL = Regex("""(?i)(\b(480|576|720|1080|2160)[pi]\b|\b4k\b|\b(web|webrip|bluray|bdrip|brrip|hdtv|dvdrip|remux|amzn|nf|atvp|dsnp|hmax|dv|hdr|hdr10|x26[45]|h26[45]|hevc|avc|aac|ac3|eac3|dd|ddp|dts|atmos|multi|repack|proper)\b)""")
