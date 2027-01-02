@@ -335,6 +335,45 @@ class Phone(private val lumos: Lumos) {
         else lumos.setUpNext(showId, next.id, meta.preview.name, meta.preview.poster, now)
     }
 
+    private val caughtUp = HashMap<String, Long>()
+
+    /**
+     * Shows watched as far as they went that have more out since (a new season, mostly) go back in Continue Watching, on
+     * the next episode. A show leaves it once there's nothing more to watch, and nothing brought it back. One taken out by
+     * hand (✕) stays out: what came next was already there to watch. So does one whose new season is old news. Asked at most twice a day, for the [CAUGHT_UP_MOST]
+     * shows watched last, a few at a time. True when any came back
+     */
+    @Throws(Exception::class)
+    suspend fun backWithNewEpisodes(now: Long): Boolean {
+        val viewer = lumos.viewer
+        if (now - (caughtUp[viewer] ?: 0L) < 12 * 3_600_000L) return false
+        caughtUp[viewer] = now
+        val marks = lumos.watchedAt()
+        val going = lumos.continueWatching().map { it.id }.toSet()
+        val shows = marks.entries.mapNotNull { (id, at) -> showOf(id)?.let { it to at } }.groupBy({ it.first }, { it.second })
+            .mapValues { (id, ats) -> maxOf(ats.max(), lumos.placeAt(id) ?: 0L) }
+            .filter { (id, at) -> id !in going && id !in marks && at > 0 }
+            .entries.sortedByDescending { it.value }.take(CAUGHT_UP_MOST)
+        var any = false
+        for (some in shows.chunked(3)) {
+            val metas = coroutineScope { some.map { (id, _) -> async { withTimeoutOrNull(10_000) { runCatching { lumos.engine.meta("series", id) }.getOrNull() } } }.awaitAll() }
+            // (someone else's turn to watch meanwhile: these were the last one's shows)
+            if (lumos.viewer != viewer) return any
+            some.forEachIndexed { i, (id, left) ->
+                val meta = metas[i] ?: return@forEachIndexed
+                val eps = episodes(meta)
+                val last = eps.indexOfLast { it.id in marks }
+                val next = (if (last >= 0) eps.getOrNull(last + 1) else null) ?: return@forEachIndexed
+                val out = Dates.millis(next.released) ?: return@forEachIndexed
+                // (started again while this was asked: that's where they are)
+                if (out <= left || out !in (now - NEW_LATELY_MS)..now || lumos.continueWatching().any { it.id == id }) return@forEachIndexed
+                lumos.setUpNext(id, next.id, meta.preview.name, meta.preview.poster, now)
+                any = true
+            }
+        }
+        return any
+    }
+
     /** The episode Play starts: the one left part-way, else the one after the last watched, else the first */
     private fun nextVideo(meta: Meta?, resume: Resume?, watched: Set<String>): String? {
         meta ?: return null
@@ -787,6 +826,10 @@ class Phone(private val lumos: Lumos) {
         const val WARM_MS = 5 * 60_000L
         const val SUBTITLES_MS = 30 * 60_000L
         const val WARM_CAP = 24
+        /** How many finished shows are asked about for new episodes */
+        private const val CAUGHT_UP_MOST = 30
+        /** A new episode or season from the last four months */
+        private const val NEW_LATELY_MS = 120 * 86_400_000L
         const val QUIET_MS = 2 * 60_000L
         const val MAX_DOWNLOAD_SLOTS = 3
     }
@@ -845,10 +888,12 @@ class Phone(private val lumos: Lumos) {
             usable.firstOrNull { group.isNotEmpty() && it.value.first.bingeGroup == group }
                 ?: usable.firstOrNull { it.value.first.source == source && it.value.second.res.toString() == res }
         }
-        if (remembered != null && (memory.startsWith("!") || remembered.value.second.res >= 2160 || fitSpeed <= 0)) return Pick(remembered.index, "same", null)
+        val rate = { x: IndexedValue<Pair<Stream, Described>> -> mbps(x.value.first, x.value.second) }
+        // (what this device plays for hours without stopping: Lumos.steadyMbps)
+        val steady = { x: IndexedValue<Pair<Stream, Described>> -> lumos.steadyMbps <= 0 || rate(x) <= lumos.steadyMbps }
+        if (remembered != null && (memory.startsWith("!") || (steady(remembered) && (remembered.value.second.res >= 2160 || fitSpeed <= 0)))) return Pick(remembered.index, "same", null)
         // (the one chosen by hand is gone: "Show me the list" leaves it to them)
         if (memory != null && remembered == null && lumos.fallbackAsk) return null
-        val rate = { x: IndexedValue<Pair<Stream, Described>> -> mbps(x.value.first, x.value.second) }
         // (a size that can't be this video's own, a whole season's as one episode's: only when there's nothing else)
         val trusted = usable.filter { !unlikely(it.value.first, it.value.second) }.ifEmpty { usable }
         var fit = trusted
@@ -859,6 +904,7 @@ class Phone(private val lumos: Lumos) {
             val lightest = trusted.minOf(rate)
             fit = fits.ifEmpty { trusted.filter { rate(it) == lightest } }
         }
+        if (lumos.steadyMbps > 0) fit = fit.filter(steady).ifEmpty { val lightest = fit.minOf(rate); fit.filter { rate(it) == lightest } }
         // (the preferred addon's, when it has any that suit)
         val want = lumos.preferredAddon.trim().lowercase()
         if (want.isNotEmpty()) fit.filter { it.value.first.source.lowercase().contains(want) }.takeIf { it.isNotEmpty() }?.let { fit = it }
@@ -866,10 +912,13 @@ class Phone(private val lumos: Lumos) {
         val allowed = fit.filter { it.value.second.res <= limit }
         val lowest = fit.minOf { it.value.second.res }
         val pool = allowed.ifEmpty { fit.filter { it.value.second.res == lowest } }
-        val chosen = best(pool, 1).first()
+        val first = best(pool, 1).first()
+        // (not over the IMAX version they asked to have first)
+        val chosen = if (!lumos.dolbyVisionFirst || first.value.second.dv || (lumos.preferImax && first.value.second.imax)) first else
+            best(pool.filter { it.value.second.let { d -> d.dv && !d.lesser && d.res == first.value.second.res && d.edition == first.value.second.edition } }, 1).firstOrNull() ?: first
         val top = best(trusted, 1).first()
         // (an old memory below 4K, maybe never chosen by hand: kept only when there's no 4K the connection easily plays)
-        if (remembered != null && !(chosen.value.second.res >= 2160 && rate(chosen) * Speed.PEAK_4K <= fitSpeed * Speed.HEADROOM))
+        if (remembered != null && steady(remembered) && !(chosen.value.second.res >= 2160 && rate(chosen) * Speed.PEAK_4K <= fitSpeed * Speed.HEADROOM))
             return Pick(remembered.index, "same", null)
         val lowered = if (chosen.value.second.res < top.value.second.res)
             Triple(top.value.second.res, chosen.value.second.res, if (limit < top.value.second.res) "cap" else "speed") else null

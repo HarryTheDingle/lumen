@@ -365,7 +365,11 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     }.orEmpty()
 
     /** Play plays [edition] of the open title (null: as released) */
-    suspend fun chooseVersion(edition: String?) { dx("phone.chooseVersion", edition ?: "") }
+    suspend fun chooseVersion(edition: String?) {
+        // (Play again straight to the last stream would be the version from before)
+        details.value?.let { d -> d.videoId ?: d.metaId }?.let(::forgetPlayed)
+        dx("phone.chooseVersion", edition ?: "")
+    }
 
     /** One video of the open title watched or not (a film: its own id); [upTo]: and the episodes before it in its season */
     fun setWatched(videoId: String, watched: Boolean, upTo: Boolean = false) = scope.launch {

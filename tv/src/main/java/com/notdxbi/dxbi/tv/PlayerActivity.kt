@@ -230,6 +230,17 @@ class PlayerActivity : AppCompatActivity() {
             handler.postDelayed(this, 1000)
         }
     }
+    /** How fast the film's really coming in, and a fresh connection when it slows (LineWatch) */
+    private var watch = LineWatch()
+    /** What its tracks say they need, bits a second (0: they don't say) */
+    @Volatile private var tracksBps = 0L
+    private val watchLine = object : Runnable {
+        override fun run() {
+            player?.let { tracksBps = it.videoFormat?.bitrate?.takeIf { b -> b > 0 }?.let { b -> b + (it.audioFormat?.bitrate ?: 0).coerceAtLeast(0).toLong() } ?: 0L }
+            player?.let { if (it.playbackState == Player.STATE_READY || it.playbackState == Player.STATE_BUFFERING) watch.tick(it.totalBufferedDuration, it.duration, it.playbackState == Player.STATE_BUFFERING) }
+            handler.postDelayed(this, 1000)
+        }
+    }
     private val checkSkip = object : Runnable {
         override fun run() {
             updateSkip()
@@ -304,14 +315,15 @@ class PlayerActivity : AppCompatActivity() {
         val http = PlayerHttp.client
         // (an addon's own User-Agent replaces ours: Media3 would send both)
         val ownAgent = headers.keys.any { it.equals("User-Agent", ignoreCase = true) }
-        val online = OkHttpDataSource.Factory(http)
+        // A player kept after Back on this same stream: taken back, with all it had downloaded (HeldPlayer)
+        val held = if (lumenLook) HeldPlayer.take(url, stream.optString("videoId"), playKey) else HeldPlayer.release().let { null }
+        held?.let { watch = it.watch }
+        val online = OkHttpDataSource.Factory(watch.calls(http))
             .setUserAgent(if (ownAgent) null else "dxbi-tv/${BuildConfigVersion.name(this)}")
             .setDefaultRequestProperties(headers)
         onlineSource = online
 
         // The TV's own decoders first, falling back to software ones when a format isn't supported
-        // A player kept after Back on this same stream: taken back, with all it had downloaded (HeldPlayer)
-        val held = if (lumenLook) HeldPlayer.take(url, stream.optString("videoId"), playKey) else HeldPlayer.release().let { null }
         if (held != null) {
             sound = held.sound
             subtitleDelay = held.delay
@@ -329,42 +341,43 @@ class PlayerActivity : AppCompatActivity() {
         // After running dry it carries on once 15 seconds are in hand (5 when the connection is clearly
         // quicker than the stream needs: more than 3 times its bitrate); starting out stays quick
         val bandwidth = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(this)
-        var exoRef: ExoPlayer? = null
         // (the picture comes once 1.5 s of it is in hand, not Media3's 2.5: a 4K remux over Wi-Fi took a second more to
         // show its first picture for nothing, the line filling far faster than it plays; the rest are Media3's own)
         val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         // (less loaded ahead on a box with little memory: SmallBox)
-        val target = if (SmallBox.isSmall(this)) SmallBox.VIDEO_BYTES else androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
+        val target = if (SmallBox.isSmall(this)) SmallBox.videoBytes(this) else androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
         val full = if (target > 0) target else androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE + androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
         val loadControl = object : androidx.media3.exoplayer.DefaultLoadControl(
             allocator,
-            DEFAULT_MIN_BUFFER_MS, DEFAULT_MAX_BUFFER_MS, 1500, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            // (on a small box its memory is the limit, not Media3's 50 seconds: a 19 Mbps film fits 65 of them)
+            if (SmallBox.isSmall(this)) SmallBox.AHEAD_MS else DEFAULT_MIN_BUFFER_MS, if (SmallBox.isSmall(this)) SmallBox.AHEAD_MS else DEFAULT_MAX_BUFFER_MS, 1500, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
             target, DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS, DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
         ) {
-            override fun shouldStartPlayback(
-                timeline: androidx.media3.common.Timeline, mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
-                bufferedDurationUs: Long, playbackSpeed: Float, rebuffering: Boolean, targetLiveOffsetUs: Long,
-            ): Boolean {
-                if (!super.shouldStartPlayback(timeline, mediaPeriodId, bufferedDurationUs, playbackSpeed, rebuffering, targetLiveOffsetUs)) return false
-                if (!rebuffering) return true
+            // (this one, with its Parameters: Media3 1.5 no longer asks the older one, so the 15 seconds never were)
+            override fun shouldStartPlayback(parameters: androidx.media3.exoplayer.LoadControl.Parameters): Boolean {
+                if (!super.shouldStartPlayback(parameters)) return false
+                if (!parameters.rebuffering) return true
                 // (full: nothing more is loaded, so 15 seconds of a very big film would never come)
                 if (allocator.totalBytesAllocated >= full) return true
-                val e = exoRef
-                val need = ((e?.videoFormat?.bitrate ?: -1).coerceAtLeast(0) + (e?.audioFormat?.bitrate ?: -1).coerceAtLeast(0)).toLong()
-                val fast = need > 0 && bandwidth.bitrateEstimate > need * 3
-                return fast || bufferedDurationUs >= 15_000_000L * playbackSpeed
+                // (the whole file's own bitrate: an MKV doesn't say its video's, and its sound's alone made every line look
+                // quick, so it set off with 5 seconds in hand and ran dry again 3 seconds later)
+                val fast = if (watch.needMbps > 0) watch.mbps() > watch.needMbps * 3 else {
+                    // (its tracks' own, kept by watchLine: this is the player's thread, which may not ask the player)
+                    val need = tracksBps
+                    need > 0 && bandwidth.bitrateEstimate > need * 3
+                }
+                return fast || parameters.bufferedDurationUs >= 15_000_000L * parameters.playbackSpeed
             }
         }
         val exo = held?.exo ?: ExoPlayer.Builder(applicationContext, renderers)
             .setLoadControl(loadControl)
             .setBandwidthMeter(bandwidth)
-            .setMediaSourceFactory(DefaultMediaSourceFactory((extras?.dataSource(online) ?: online).let { HeadStart.over(it) }, RateExtractors(videoRate)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(watch.over(online).let { extras?.dataSource(it) ?: it }.let { HeadStart.over(it) }, RateExtractors(videoRate)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
-        exoRef = exo
         player = exo
         playerView.player = exo
         val lumen = lumenLook
@@ -421,17 +434,26 @@ class PlayerActivity : AppCompatActivity() {
                 matchFrameRate(format)
             }
             override fun onPositionDiscontinuity(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastSeekAt = android.os.SystemClock.elapsedRealtime()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                    lastSeekAt = android.os.SystemClock.elapsedRealtime()
+                    watch.restart()
+                }
             }
             // Once playing: each stall and its length, and frames the TV couldn't show in time (adb logcat -s lumen-play)
             override fun onPlaybackStateChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, state: Int) {
                 if (playingFrom == 0L) return
                 val now = android.os.SystemClock.elapsedRealtime()
-                val line = bandwidth.bitrateEstimate / 1e6
+                // (what came in while it waited, for a film: Media3's estimate is no more than the film's own rate once the
+                // buffer's been full, and as a stall's reading it held every pick down for three days)
+                val line = if (watch.needMbps > 0) watch.mbps() else bandwidth.bitrateEstimate / 1e6
                 if (state == Player.STATE_BUFFERING && stallStarted == 0L) {
                     stallStarted = now
                     val afterSeek = now - lastSeekAt < 4000
-                    if (!afterSeek) stalls++
+                    if (!afterSeek) {
+                        stalls++
+                        // (Resume chooses again, rather than going straight back to one that stops)
+                        PlayedLinks.forget(this@PlayerActivity, heldVideo)
+                    }
                     android.util.Log.i("lumen-play", "${if (afterSeek) "loading after a seek" else "STALL $stalls"} at ${exo.currentPosition / 1000} s, ${exo.totalBufferedDuration} ms in hand, line %.1f Mbps, stream %.1f Mbps".format(line, streamMbps(exo)))
                 } else if (state == Player.STATE_READY && stallStarted > 0L) {
                     val took = now - stallStarted
@@ -656,6 +678,7 @@ class PlayerActivity : AppCompatActivity() {
         handler.postDelayed(reportProgress, PROGRESS_INTERVAL_MS)
         if (showClock) handler.post(updateClock)
         handler.postDelayed(checkSkip, 500)
+        handler.postDelayed(watchLine, 1000)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             // Back leaves the player straight away, like Netflix (the position is kept). In Lumen, Back
@@ -855,11 +878,14 @@ class PlayerActivity : AppCompatActivity() {
         }
         currentUrl = url
         currentHeaders = headers
+        // (Resume isn't to go back to the one this takes over from)
+        PlayedLinks.forget(this, heldVideo)
         // (the new file's own first sound may be a dub: it's checked again, as at the start, so the film's own plays)
         audioChecked = false
         // (and its frame rate may be another)
         rateMatched = false
         videoRate.fps = 0f
+        watch.restart()
         stopMeter()
         playKey = key
         playIndex = index
@@ -1075,7 +1101,7 @@ class PlayerActivity : AppCompatActivity() {
 
     /** What the stream playing needs (Mbit/s), from its tracks; 0 when they don't say */
     private fun streamMbps(exo: ExoPlayer): Double =
-        ((exo.videoFormat?.bitrate ?: -1).coerceAtLeast(0) + (exo.audioFormat?.bitrate ?: -1).coerceAtLeast(0)) / 1e6
+        watch.needMbps.takeIf { it > 0 } ?: (((exo.videoFormat?.bitrate ?: -1).coerceAtLeast(0) + (exo.audioFormat?.bitrate ?: -1).coerceAtLeast(0)) / 1e6)
 
     /**
      * Matches the TV to the video's frame rate (Match Frame Rate, on unless turned off): most films and series are 24 frames
@@ -1156,7 +1182,7 @@ class PlayerActivity : AppCompatActivity() {
             exoListeners.forEach { exoNow.removeListener(it) }
             exoNow.pause()
             playerView.player = null
-            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey, videoRate), this)
+            HeldPlayer.hold(HeldPlayer.Kept(exoNow, sound, subtitleDelay, currentUrl, heldVideo, subtitlesHidden, playKey, videoRate, watch), this)
             player = null
         }
         // (the picture is on a surface of its own that doesn't move with the window as it closes: left showing, a strip of

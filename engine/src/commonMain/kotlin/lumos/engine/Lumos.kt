@@ -389,6 +389,9 @@ class Lumos(private val syncServer: String) {
     /** This profile's watched titles and episodes */
     fun watchedIds(): Set<String> = titles("watched:$viewer").filterValues { it.obj()?.bool("on") != false }.keys
 
+    /** When each was marked watched */
+    internal fun watchedAt(): Map<String, Long> = titles("watched:$viewer").mapNotNull { (id, e) -> e.obj()?.takeIf { it.bool("on") != false }?.let { id to (it.long("at") ?: 0L) } }.toMap()
+
     internal fun myListEntries(): List<Pair<String, JsonObject>> = titles("myList:$viewer").mapNotNull { (id, e) -> e.obj()?.takeIf { it.bool("on") != false }?.let { id to it } }
         .sortedByDescending { it.second.long("at") ?: 0 }
 
@@ -452,6 +455,14 @@ class Lumos(private val syncServer: String) {
      * go to the bottom of the list and aren't picked while there's anything else (one chosen by hand still is)
      */
     var avoidDolbyVisionOnly = false
+    /**
+     * Set by an app on a device that can't keep much film ahead (a TV box with 2 GB of memory): the most megabits a second
+     * it has been seen to play for hours without stopping, however quick the line. Play picks nothing heavier while there's
+     * anything else; one chosen by hand still plays. 0: no limit
+     */
+    var steadyMbps = 0.0
+    /** Play picks Dolby Vision over a better source without it, at the same resolution (and [steadyMbps]) */
+    var dolbyVisionFirst = false
 
     /** The stream chosen for each title, to choose again (Remember my stream choice: for each series) */
     private val choices = mutableMapOf<String, String>()

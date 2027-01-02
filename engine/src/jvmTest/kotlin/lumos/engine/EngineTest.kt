@@ -77,6 +77,51 @@ class EngineTest {
         assertEquals(1, asked - before)
     }
 
+    /** Finished shows with something new come back to Continue Watching; ones left half-way, taken out or long over don't */
+    @Test fun finishedShowsComeBackWithANewSeason() = runBlocking {
+        fun day(d: String) = Dates.millis(d)!!
+        assertEquals(1_796_860_800_000L, day("2026-12-10"))
+        assertEquals(951_782_400_000L, day("2000-02-29"))
+        assertEquals(1_796_860_800_000L + 21 * 3_600_000L + 30 * 60_000L, day("2026-12-10T21:30:00.000Z"))
+        assertEquals(null, Dates.millis("soon"))
+        fun show(id: String, vararg eps: Triple<Int, Int, String>) = """{"meta":{"id":"$id","type":"series","name":"$id","videos":[""" +
+            eps.joinToString(",") { (s, e, d) -> """{"id":"$id:$s:$e","title":"E","season":$s,"episode":$e,"released":"${d}T00:00:00.000Z"}""" } + "]}}"
+        val shows = mapOf(
+            // a new season since; one not out yet; a season that was already out when they stopped; one from years ago
+            "tt1" to show("tt1", Triple(1, 1, "2026-01-01"), Triple(1, 2, "2026-01-08"), Triple(2, 1, "2026-12-10")),
+            "tt2" to show("tt2", Triple(1, 1, "2026-01-01"), Triple(2, 1, "2027-02-10")),
+            "tt3" to show("tt3", Triple(1, 1, "2026-01-01"), Triple(1, 2, "2026-01-08"), Triple(2, 1, "2026-12-10")),
+            "tt4" to show("tt4", Triple(1, 1, "2020-01-01"), Triple(2, 1, "2022-01-10")),
+            "tt5" to show("tt5", Triple(1, 1, "2026-01-01"), Triple(2, 1, "2026-12-10")),
+        )
+        var asked = 0
+        val http = HttpClient(MockEngine { req ->
+            val url = req.url.toString()
+            val id = Regex("/meta/series/(tt\\d)").find(url)?.groupValues?.get(1)
+            when {
+                url.endsWith("manifest.json") -> respond("""{"id":"m","name":"Meta","types":["series"],"idPrefixes":["tt"],"resources":["meta"]}""", HttpStatusCode.OK, jsonHeaders)
+                id != null -> { asked++; respond(shows.getValue(id), HttpStatusCode.OK, jsonHeaders) }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+            }
+        })
+        val now = day("2027-01-01")
+        val lumos = Lumos("https://sync.test").apply { clock = { now }; engine = Engine(listOf("https://meta.test/manifest.json"), null, http) }
+        val then = day("2026-03-01")
+        lumos.setWatchedAll(listOf("tt1:1:1", "tt1:1:2", "tt2:1:1", "tt3:1:1"), true, then)
+        lumos.setWatchedAll(listOf("tt4:1:1"), true, day("2020-02-01"))
+        // (its new season came back once already, and was taken out)
+        lumos.setWatchedAll(listOf("tt5:1:1"), true, then)
+        lumos.setUpNext("tt5", "tt5:2:1", "tt5", null, day("2026-12-11"))
+        lumos.forget("tt5", day("2026-12-12"))
+        assertTrue(lumos.continueWatching().isEmpty())
+        assertTrue(lumos.phone.backWithNewEpisodes(now))
+        assertEquals(listOf("tt1" to "tt1:2:1"), lumos.continueWatching().map { it.id to it.video })
+        // (not asked again the same day)
+        val before = asked
+        assertEquals(false, lumos.phone.backWithNewEpisodes(now + 3_600_000))
+        assertEquals(before, asked)
+    }
+
     @Test fun picksTheEpisodeFile() {
         val files = listOf(
             TorBox.File(1, "Show.S01E01.1080p.mkv", 2_000, null),

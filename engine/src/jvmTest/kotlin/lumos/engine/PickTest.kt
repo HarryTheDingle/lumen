@@ -118,6 +118,34 @@ class PickTest {
         assertEquals(2160, roomList[room.phone.pick(roomList)!!.index].second.res)
     }
 
+    /** A box that can't keep much film ahead: nothing over what it plays steadily, and Dolby Vision first among the rest */
+    @Test fun aSmallBoxPicksWhatItPlaysSteadily() {
+        // (100 minutes: 15 GB is 20 Mbps, 30 GB is 40, 48 GB is 64)
+        val film = Meta(MetaPreview("tt1160419", "movie", "Dune"), "100 min", emptyList(), emptyList(), emptyList(), emptyList())
+        fun gb(n: Int) = n * 1_000_000_000L
+        val streams = listOf(
+            s("Torz", "big DV remux", title = "Dune.2160p.DV.Remux", size = gb(48), group = "big"),
+            s("Torz", "HDR BluRay", title = "Dune.2160p.HDR.BluRay", size = gb(30)),
+            s("Torz", "DV WEB", title = "Dune.2160p.WEB-DL.DV.HDR", size = gb(15)),
+            s("Torz", "1080p", title = "Dune.1080p.BluRay", size = gb(9)),
+        )
+        fun picked(from: List<Stream> = streams, configure: Lumos.() -> Unit): String? {
+            val (lumos, list) = lumosWith(from, speed = 400.0, meta = film, configure = configure)
+            return list[lumos.phone.pick(list)!!.index].first.name
+        }
+        assertEquals("big DV remux", picked { })
+        assertEquals("HDR BluRay", picked { steadyMbps = 50.0 })
+        assertEquals("DV WEB", picked { steadyMbps = 50.0; dolbyVisionFirst = true })
+        // (Dolby Vision never at the cost of 4K, nor over the IMAX version when that's preferred)
+        assertEquals("HDR BluRay", picked(listOf(streams[1], s("Torz", "1080p DV", title = "Dune.1080p.WEB-DL.DV.HDR", size = gb(6)))) { steadyMbps = 50.0; dolbyVisionFirst = true })
+        assertEquals("IMAX", picked(streams + s("Torz", "IMAX", title = "Dune.2160p.IMAX.HDR.WEB-DL", size = gb(20))) { steadyMbps = 50.0; dolbyVisionFirst = true; preferImax = true })
+        // (everything's too heavy: the lightest)
+        assertEquals("1080p", picked { steadyMbps = 5.0 })
+        // (the same as last time, unless it's too heavy; one chosen by hand plays all the same)
+        assertEquals("HDR BluRay", picked { steadyMbps = 50.0; rememberChoice("tt1160419", "Torz|2160|big") })
+        assertEquals("big DV remux", picked { steadyMbps = 50.0; rememberChoice("tt1160419", "!Torz|2160|big") })
+    }
+
     @Test fun preferImaxWinsAtSameResolution() {
         val streams = listOf(
             s("Torz", "4K DV Remux", title = "Dune.2160p.DV.Remux"),

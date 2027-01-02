@@ -42,15 +42,18 @@ object PlayerHttp {
  * The parts of a film the player reads before its first picture, read ahead while its title's page is up: the file's start,
  * its index, and a few seconds from where it would play. Each is a request to the debrid's server, one after the other,
  * and they were most of the loading screen (3 s of it on the Mi Box), however fast the connection. Found by reading the
- * file as the player does, with the player's own file readers, so MKV and MP4 alike. One film's at a time, a few MB (up to 20 for a
- * 4K MP4, whose index is big), in memory; what isn't here the player reads as it always did.
+ * file as the player does, with the player's own file readers, so MKV and MP4 alike. One film's at a time, a few MB (up to 35 for
+ * the biggest 4K files, whose index is big), in memory; what isn't here the player reads as it always did.
  */
 @OptIn(UnstableApi::class)
 object HeadStart {
     private const val KEEP_MS = 30 * 60 * 1000L
     private const val PIECE = 256 * 1024
-    /** The most read looking for the index: a 4K film's MP4 has 6 to 10 MB of it, at the file's end */
-    private const val LOOK_BYTES = 16 * 1024 * 1024
+    /**
+     * The most read looking for the index: a 4K film's MP4 has 6 to 10 MB of it, at the file's end, and a 75 GB disc copy
+     * 21 MB (given up on at 16, it was read all over again by the player: a 15-second start)
+     */
+    private const val LOOK_BYTES = 32 * 1024 * 1024
     private const val PIECES_MOST = 4L * 1024 * 1024
     /** From the place to play from: this many seconds of it, between these sizes */
     private const val AHEAD_S = 3.0
@@ -132,7 +135,9 @@ object HeadStart {
                 val p = f.at(position) ?: run {
                     if (read > LOOK_BYTES) throw IOException("its index is too far in: $kind, at ${position / 1000} of ${f.total / 1000} kB")
                     // (read on and on, a big index: more in each request, as each is a wait for the server)
-                    size = if (position == lastEnd) minOf(size * 2, PIECES_MOST) else PIECE.toLong()
+                    // (an index at the file's end: the whole of it at once. In pieces, a 21 MB one took nine waits)
+                    size = if (position > 0 && f.total - position <= LOOK_BYTES) f.total - position
+                        else if (position == lastEnd) minOf(size * 2, PIECES_MOST) else PIECE.toLong()
                     lastEnd = fetch(f, headers, position, size)
                     read += lastEnd - position
                     f.at(position) ?: throw IOException("nothing there")

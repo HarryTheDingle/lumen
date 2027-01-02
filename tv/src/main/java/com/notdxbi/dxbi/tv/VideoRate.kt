@@ -10,6 +10,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.mp4.StraightMp4Extractor
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import kotlin.math.abs
@@ -20,7 +22,8 @@ import kotlin.math.abs
  */
 class VideoRate { @Volatile var fps = 0f }
 
-/** ExoPlayer's own file readers, with the MKV one noting the video's frame rate in [rate] as it reads the header */
+/** ExoPlayer's own file readers, with the MKV one noting the video's frame rate in [rate] as it reads the header, and
+ * the MP4 one reading straight on past subtitles stored further along (StraightMp4Extractor) */
 @OptIn(UnstableApi::class)
 class RateExtractors(private val rate: VideoRate) : ExtractorsFactory {
     private val usual = DefaultExtractorsFactory()
@@ -52,6 +55,7 @@ class RateExtractors(private val rate: VideoRate) : ExtractorsFactory {
     private fun withRate(all: Array<Extractor>): Array<Extractor> {
         for (i in all.indices) if (all[i] is MatroskaExtractor)
             all[i] = RateMatroska(rate, parsers, if (transcoding) 0 else MatroskaExtractor.FLAG_EMIT_RAW_SUBTITLE_DATA)
+        else if (all[i] is Mp4Extractor) all[i] = StraightMp4Extractor(parsers, if (transcoding) 0 else Mp4Extractor.FLAG_EMIT_RAW_SUBTITLE_DATA)
         return all
     }
 }

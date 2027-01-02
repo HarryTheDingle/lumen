@@ -152,6 +152,22 @@ class Engine(context: Context) {
         core.preferImax = LumosSettings.on(prefs, "preferImax")
         core.preferredAddon = LumosSettings.text(prefs, "quickPlayAddon")
         core.fallbackAsk = LumosSettings.text(prefs, "quickPlayFallback") == "ask"
+        boxLimits()
+    }
+
+    private val smallTvBox by lazy {
+        app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) && com.notdxbi.dxbi.tv.SmallBox.isSmall(app)
+    }
+
+    /** A TV box with little memory (the Mi Box): Play picks what it has played for hours without stopping, Dolby Vision first */
+    private fun boxLimits() {
+        if (!smallTvBox) return
+        core.steadyMbps = com.notdxbi.dxbi.tv.SmallBox.STEADY_MBPS
+        // (asked each time: the TV may have been off, or another one plugged in)
+        core.dolbyVisionFirst = runCatching {
+            val display = (app.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            android.view.Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in display.hdrCapabilities.supportedHdrTypes
+        }.getOrDefault(false)
     }
 
     /**
@@ -388,8 +404,24 @@ class Engine(context: Context) {
     private fun marksNow(): Pair<Set<String>, List<String>> =
         core.watchedIds() to myListTitles().let { l -> (0 until l.length()).map { l.optJSONObject(it).optString("id") } }
 
+    private var newEpisodes: kotlinx.coroutines.Job? = null
+
+    /** Shows they'd finished that have a new season out go back in Continue Watching (once the app's up and quiet) */
+    private fun lookForNewEpisodes() {
+        if (newEpisodes?.isActive == true) return
+        newEpisodes = scope.launch {
+            kotlinx.coroutines.delay(25_000)
+            if (!runCatching { core.phone.backWithNewEpisodes(now()) }.getOrDefault(false)) return@launch
+            save()
+            tell("continue_watching_preview", obj(core.phone.continueWatching()))
+            runCatching { core.syncNow() }
+            save()
+        }
+    }
+
     private suspend fun syncNow() {
         val before = marksNow()
+        lookForNewEpisodes()
         if (core.keepsStremio) prefs.getString("stremio", null)?.let {
             val pulled = runCatching { core.pullFromStremio(now(), it) }
             pulled.exceptionOrNull()?.let { e -> android.util.Log.w("lumos-sync", "Stremio's history didn't come: ${e.javaClass.simpleName}") }
@@ -823,7 +855,7 @@ class Engine(context: Context) {
                 }
                 null
             }
-            "phone.streams" -> streamsAnswer(core.phone.streams())?.also { c ->
+            "phone.streams" -> boxLimits().let { streamsAnswer(core.phone.streams()) }?.also { c ->
                 if (c.optBoolean("settled")) {
                     val p = c.optJSONArray("items")?.optJSONObject(c.optInt("pick", -1))
                     val line = "pick ${p?.optString("label")} ${p?.optDouble("mbps")} Mbps from ${p?.optString("addon")} (${c.optString("how")}), speed ${c.optDouble("speed")} Mbps, lowered ${c.optJSONObject("lowered")}" + (c.optString("misnamed").takeIf { it.isNotEmpty() }?.let { "; Cinemeta's name \"$it\" matched none of its streams, kept those found by id" } ?: "")

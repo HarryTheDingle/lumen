@@ -225,8 +225,25 @@ final class Page: NSObject {
         Array(core.watchedIds()).sorted() + ["|"] + myListTitles().map { $0.string("id") }
     }
 
+    private var newEpisodes: Task<Void, Never>?
+
+    /** Shows they'd finished that have a new season out go back in Continue Watching (once the app's up and quiet) */
+    private func lookForNewEpisodes() {
+        guard newEpisodes == nil else { return }
+        newEpisodes = Task {
+            defer { newEpisodes = nil }
+            try? await Task.sleep(nanoseconds: 25_000_000_000)
+            guard let any = try? await core.phone.backWithNewEpisodes(now: Self.now), any.boolValue else { return }
+            save()
+            tell("continue_watching_preview", parse(core.phone.continueWatching()))
+            _ = try? await core.syncNow()
+            save()
+        }
+    }
+
     func syncNow() async {
         let before = marksNow()
+        lookForNewEpisodes()
         if core.keepsStremio, let key = Keychain.get("stremio") {
             _ = try? await core.pullFromStremio(now: Self.now, key: key)
         }
