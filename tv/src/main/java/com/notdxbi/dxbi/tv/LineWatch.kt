@@ -98,10 +98,14 @@ class LineWatch {
             if (reserveMs > most * 7 / 10) { useless = 0; gap = GAP_MS }
             return
         }
-        // (with the picture stopped the reserve grows however slow the line is)
-        if ((!stopped && reserveMs > most * 7 / 10) || now - lastFresh < gap) return
+        // (with the picture stopped the reserve grows however slow the line is; and with little in hand, as a film starts,
+        // there's no waiting to see it run down: Dune: Part Two's server gave half its rate, and it stopped 16 seconds in)
+        val thin = reserveMs < THIN_MS
+        if ((!stopped && !thin && reserveMs > most * 7 / 10) || now - lastFresh < gap) return
         val s = source ?: return
-        Log.i("lumen-net", "slow: %.1f Mbps for a %.1f Mbps film, %d s in hand: %s".format(line, needMbps, reserveMs / 1000, if (s.split != null) "left, it's over ${SplitRead.CONNECTIONS} already" else if (useless == 0) "a fresh connection" else "over ${SplitRead.CONNECTIONS} connections"))
+        // (nor time to try one fresh connection first)
+        if (thin && useless == 0 && s.split == null && single != s.uri()) useless = 1
+        Log.i("lumen-net", "slow: %.1f Mbps for a %.1f Mbps film, %d s in hand: %s".format(line, needMbps, reserveMs / 1000, if (s.split != null) "left, it's over ${SplitRead.CONNECTIONS} already" else if (useless == 0 || single == s.uri()) "a fresh connection" else "over ${SplitRead.CONNECTIONS} connections"))
         // (one fresh connection for nothing: over eight from here, this film's other places too. Those not keeping up either
         // is the line being slow, where opening again only costs time: left alone for five minutes, or until it has)
         useless++
@@ -148,6 +152,7 @@ class LineWatch {
         @Volatile private var again = false
         @Volatile var split: SplitRead? = null
             private set
+        private var splitAt = 0L
 
         fun uri() = spec?.uri?.toString()
 
@@ -190,7 +195,8 @@ class LineWatch {
             } catch (e: IOException) {
                 ends(0)
                 // (a server that won't have so many at once: one again, from when the player opens it next)
-                if (split != null && e !is java.io.InterruptedIOException) { splitting = null; single = uri() }
+                // (not one that did for a while and then went away: the next one's asked over eight from the start)
+                refused(e)
                 if (!again) throw e
                 again = false
                 n = reopened(buffer, offset, length)
@@ -201,6 +207,10 @@ class LineWatch {
             return n
         }
 
+        private fun refused(e: IOException) {
+            if (split != null && e is SplitRead.Refused && now() - splitAt < REFUSED_MS) { splitting = null; single = uri() }
+        }
+
         /** The rest of the file, from where it had got to */
         private fun reopened(buffer: ByteArray, offset: Int, length: Int): Int {
             val s = spec ?: throw IOException("closed")
@@ -208,7 +218,12 @@ class LineWatch {
             runCatching { online.close() }
             if (splitting == uri() && split()) {
                 starts()
-                return split!!.read(buffer, offset, length)
+                try {
+                    return split!!.read(buffer, offset, length)
+                } catch (e: IOException) {
+                    refused(e)
+                    throw e
+                }
             }
             open(s.subrange(position - s.position), true)
             Log.i("lumen-net", "fresh connection open after ${now() - began} ms")
@@ -220,6 +235,7 @@ class LineWatch {
         private fun split(): Boolean {
             val like = call?.request() ?: return false
             split = SplitRead(http ?: return false, like, position, total)
+            splitAt = now()
             Log.i("lumen-net", "over ${SplitRead.CONNECTIONS} connections from ${position / 1000000} MB")
             return true
         }
@@ -252,6 +268,8 @@ class LineWatch {
         /** The share of them the player must have spent waiting for the server */
         private const val BUSY = 0.7
         private const val GAP_MS = 10_000L
+        private const val REFUSED_MS = 60_000L
+        private const val THIN_MS = 10_000L
         private const val GAP_SLOW_LINE_MS = 300_000L
     }
 }

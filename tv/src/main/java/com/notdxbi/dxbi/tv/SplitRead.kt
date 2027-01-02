@@ -16,6 +16,9 @@ import kotlin.concurrent.thread
  * after another, and they're handed on in order. Only once a fresh connection didn't help (LineWatch).
  */
 class SplitRead(client: OkHttpClient, like: Request, from: Long, private val total: Long) {
+    /** The server answered, and not with the part asked for */
+    class Refused(code: Int) : IOException("answered $code")
+
     private class Part(val at: Long, val size: Int) {
         val pieces = ArrayDeque<ByteArray>()
         var got = 0
@@ -53,6 +56,7 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
                 Part(next, minOf(PART, total - next).toInt()).also { parts.addLast(it); next += it.size }
             }
             var tries = 0
+            var had = 0
             while (true) {
                 try {
                     fetch(part)
@@ -61,8 +65,12 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
                     synchronized(lock) {
                         if (closed) return
                         quiet++
-                        if (++tries > TRIES) {
-                            // (its part is missing: the player opens the file again from there)
+                        // (one that gave something is still there)
+                        if (part.got > had) { had = part.got; tries = 0 }
+                        if (++tries >= TRIES) {
+                            // (the server's gone, or won't: the player opens the file again from there, which finds another,
+                            // while there's still film in hand)
+                            Log.i("lumen-net", "a part failed $tries times: ${e.javaClass.simpleName} ${e.message}")
                             error = e
                             lock.notifyAll()
                             return
@@ -80,7 +88,7 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
         synchronized(lock) { if (closed) return; part.call = call }
         try {
             call.execute().use { r ->
-                if (r.code != 206) throw IOException("answered ${r.code}")
+                if (r.code != 206) throw Refused(r.code)
                 val source = r.body!!.source()
                 while (part.got < part.size) {
                     val size = minOf(PIECE, part.size - part.got)
@@ -152,6 +160,6 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
         private const val SLOW_PART_MS = 1_200L
         private const val QUIET_MS = 2_000L
         private const val PIECE = 128 * 1024
-        private const val TRIES = 6
+        private const val TRIES = 4
     }
 }
