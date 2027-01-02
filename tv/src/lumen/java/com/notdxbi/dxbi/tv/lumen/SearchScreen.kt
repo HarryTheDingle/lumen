@@ -396,13 +396,11 @@ private fun Found(
             // (into the tabs from above or below: the one that's chosen, never the one that happens to be nearest, which
             // switched the results)
             val tabFocus = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
-            GlideScope { group ->
             Row(
-                Modifier.padding(horizontal = Dx.Gutter).then(group).focusProperties { enter = { tabFocus.getOrNull(tab) ?: FocusRequester.Default } }.focusGroup(),
+                Modifier.padding(horizontal = Dx.Gutter).focusProperties { enter = { tabFocus.getOrNull(tab) ?: FocusRequester.Default } }.focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 tabs.forEachIndexed { i, name -> TabPill(name, i == tab, onFocus = { onTab(i) }, modifier = Modifier.focusRequester(tabFocus[i])) }
-            }
             }
             if (titles.isEmpty()) {
                 Text(if (loading) "Searching…" else "No results for “${previewing ?: typed}”.", fontSize = 15.sp, color = Dx.Muted, modifier = Modifier.padding(horizontal = Dx.Gutter))
@@ -481,17 +479,17 @@ private fun TabPill(name: String, chosen: Boolean, onFocus: () -> Unit, modifier
     val shape = RoundedCornerShape(50)
     Surface(
         onClick = {},
-        modifier = modifier.glideChild(Dx.FocusRow).onFocusChanged { if (it.isFocused) onFocus() },
+        modifier = modifier.onFocusChanged { if (it.isFocused) onFocus() },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (chosen) Color.White.copy(alpha = 0.2f) else Color.Transparent,
             contentColor = Color.White,
-            focusedContainerColor = if (chosen) Color.White.copy(alpha = 0.2f) else Color.Transparent,
-            focusedContentColor = Color.White,
+            focusedContainerColor = Dx.Chosen,
+            focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
-        Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.glideInk().padding(horizontal = 14.dp, vertical = 6.dp))
+        Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
     }
 }
 

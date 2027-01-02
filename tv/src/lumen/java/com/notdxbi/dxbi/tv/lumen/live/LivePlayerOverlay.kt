@@ -1,7 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
-import com.notdxbi.dxbi.tv.lumen.glideChild
-import com.notdxbi.dxbi.tv.lumen.glideInk
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import android.view.KeyEvent
@@ -1060,8 +1058,7 @@ private fun ActiveViewerConflictDialog(
 
             Spacer(Modifier.height(4.dp))
 
-            com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
-            Row(group, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PanelActionPill(
                     label = "Watch anyway",
                     onClick = onWatchAnyway,
@@ -1077,7 +1074,6 @@ private fun ActiveViewerConflictDialog(
                     label = "Cancel",
                     onClick = onCancel,
                 )
-            }
             }
         }
     }
@@ -1122,8 +1118,7 @@ private fun UnavailableDialog(
                 color = Dx.Muted,
             )
             Spacer(Modifier.height(6.dp))
-            com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
-            Row(group, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PanelActionPill(
                     label = "Retry",
                     onClick = onRetry,
@@ -1133,7 +1128,6 @@ private fun UnavailableDialog(
                     label = "Back to guide",
                     onClick = onBack,
                 )
-            }
             }
         }
     }
@@ -1146,8 +1140,6 @@ private fun FloatingPanelShell(
     onClose: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // (one white shape glides between the panel's rows and its Close, as everywhere else in Lumen)
-    com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
     Column(
         modifier = Modifier
             .width(width)
@@ -1155,7 +1147,7 @@ private fun FloatingPanelShell(
             .liveGlass(RoundedCornerShape(Dx.RPanel))
             .border(1.dp, PANEL_BORDER, RoundedCornerShape(Dx.RPanel))
             .padding(10.dp)
-            .then(group)
+
             .focusProperties { onExit = { cancelFocusChange() } }
             .focusGroup(),
     ) {
@@ -1175,7 +1167,6 @@ private fun FloatingPanelShell(
             PanelActionPill(label = "Close", onClick = onClose)
         }
         content()
-    }
     }
 }
 
@@ -1262,17 +1253,16 @@ private fun FeedsPanel(
                     )
                     Surface(
                         onClick = { onPin(if (pinned) null else stream) },
-                        modifier = Modifier.glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() }),
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (pinned) Dx.Blue.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
                             contentColor = Color.White,
-                            focusedContainerColor = if (pinned) Dx.Blue.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
-                            focusedContentColor = Color.White,
+                            focusedContainerColor = Dx.Chosen,
+                            focusedContentColor = Color.Black,
                         ),
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                     ) {
-                        Box(Modifier.glideInk().padding(10.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.PushPin,
                                 contentDescription = if (pinned) "Unpin default" else "Pin as default",
@@ -1543,16 +1533,15 @@ private fun PanelActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val g = com.notdxbi.dxbi.tv.lumen.glides()
     Surface(
         onClick = onClick,
-        modifier = modifier.glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }),
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.White.copy(alpha = 0.12f),
             contentColor = Color.White,
-            focusedContainerColor = if (g) Color.White.copy(alpha = 0.12f) else Color.White,
-            focusedContentColor = if (g) Color.White else Color.Black,
+            focusedContainerColor = Dx.Chosen,
+            focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
@@ -1560,7 +1549,7 @@ private fun PanelActionPill(
             text = label,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.glideInk().padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
@@ -1574,22 +1563,21 @@ private fun PanelRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val g = com.notdxbi.dxbi.tv.lumen.glides()
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() }),
+        modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dx.RCard)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
             contentColor = if (selected) Color.White else Color(0xCCFFFFFF),
-            focusedContainerColor = if (g) (if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent) else Color.White,
-            focusedContentColor = if (g) Color.White else Color.Black,
+            focusedContainerColor = Dx.Chosen,
+            focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
     ) {
         val ink = LocalContentColor.current
         Row(
-            modifier = Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

@@ -399,6 +399,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                             PreviewContinueCard(
                                 item, onClick = { onOpen(item.title) }, onLongClick = { held = item.title },
                                 modifier = Modifier.focusRequester(continueFocus.getOrPut(item.title.id) { FocusRequester() }),
+                                upcoming = item.title.id in upcoming,
                             )
                         }
                     }

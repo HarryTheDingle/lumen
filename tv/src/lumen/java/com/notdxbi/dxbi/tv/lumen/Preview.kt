@@ -215,7 +215,7 @@ val CAPTION_ROOM = 30.dp
  * Continue Watching: wide art with the name in plain type and how far they got. OK opens the title's page.
  */
 @Composable
-fun PreviewContinueCard(item: Continue, onClick: () -> Unit, width: Dp = 270.dp, onLongClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+fun PreviewContinueCard(item: Continue, onClick: () -> Unit, width: Dp = 270.dp, onLongClick: (() -> Unit)? = null, modifier: Modifier = Modifier, upcoming: Boolean = false) {
     val title = item.title
     val height = width * 0.64f
     var focused by remember { mutableStateOf(false) }
@@ -239,6 +239,7 @@ fun PreviewContinueCard(item: Continue, onClick: () -> Unit, width: Dp = 270.dp,
                 val top = size.height * 0.25f
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f), startY = top, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, top), size = androidx.compose.ui.geometry.Size(size.width, size.height - top))
             })
+            CardLabel(title.id, width, upcoming = upcoming)
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

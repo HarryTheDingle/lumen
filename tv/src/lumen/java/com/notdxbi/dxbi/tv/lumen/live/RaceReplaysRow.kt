@@ -61,13 +61,10 @@ import com.notdxbi.dxbi.tv.live.RaceReplay
 import com.notdxbi.dxbi.tv.lumen.Art
 import com.notdxbi.dxbi.tv.lumen.Dx
 import com.notdxbi.dxbi.tv.lumen.FocusCard
-import com.notdxbi.dxbi.tv.lumen.LocalGlide
 import com.notdxbi.dxbi.tv.lumen.Pill
 import com.notdxbi.dxbi.tv.lumen.ProgressLine
 import com.notdxbi.dxbi.tv.lumen.centredWhenFocused
-import com.notdxbi.dxbi.tv.lumen.glideGroup
 import com.notdxbi.dxbi.tv.lumen.keepsSideways
-import com.notdxbi.dxbi.tv.lumen.rememberGlide
 import com.notdxbi.dxbi.tv.lumen.rememberRowEndPadding
 import com.notdxbi.dxbi.tv.lumen.rememberRowScrolling
 import com.notdxbi.dxbi.tv.lumen.rememberShelfState
@@ -109,11 +106,10 @@ private fun RaceRow(races: List<RaceReplay>, opening: String?, onPlay: (RaceRepl
         scope.launch { row.scrollToItem(i) }
     }
     val end = rememberRowEndPadding(row, Dx.Gutter, GAP)
-    val glide = rememberGlide()
-    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberRowScrolling(Dx.Gutter, 4.dp), LocalGlide provides glide) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberRowScrolling(Dx.Gutter, 4.dp)) {
         LazyRow(
             state = tabRow,
-            modifier = Modifier.glideGroup(glide).keepsSideways(left = true).onPreviewKeyEvent {
+            modifier = Modifier.keepsSideways(left = true).onPreviewKeyEvent {
                 if (it.key != Key.DirectionDown || aim == null) return@onPreviewKeyEvent false
                 if (it.type == KeyEventType.KeyDown) runCatching { aimed.requestFocus() }.isSuccess else true
             },

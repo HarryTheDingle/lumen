@@ -86,6 +86,9 @@ object Dx {
     /** A panel's face where Raised is too close to what's behind it */
     val Raised2 = Color(0xFF2A2A2E)
     val Danger = Color(0xFFFF6B6B)
+    /** A chosen button: a soft white, its words black. It only changes colour and grows a little (the one white shape that slid
+     *  from button to button redrew the words on every frame of it, too much for a Mi Box) */
+    val Chosen = Color(0xFFE8E8E8)
     /** Focus growth: list rows, buttons and pills, round things (avatars, keys) */
     const val FocusRow = 1.03f
     const val FocusButton = 1.06f

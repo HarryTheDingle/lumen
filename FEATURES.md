@@ -58,6 +58,7 @@ iPad). ✓ means it's there, ✗ means it isn't yet, and – means it doesn't ap
 | Sports: race replays (F1, IndyCar, NASCAR, MotoGP and more) | ✓ | ✓ | ✓ | Engine Replays.kt: the lists of the Nuvio Live Sports and SeriousSportSync addons, only races found to have a video, asked one at a time while the page is up. Its own places, not in Continue Watching. Football and other sports' replays still to do |
 | Live TV plays along with another app's music (Spotify), silent or at a chosen TV volume | ✓ | – | – | TV only, as Harry asked (2026-12-31). OtherSound.kt; the volume button shows in the player's controls and Options while music plays |
 | Live TV rewind (catch-up channels) | ✓ | ✓ | ✓ | Tried on phones and iPads with a test provider, not yet on a real one |
+| Tags on cards (New Episode, New Season, In Cinemas…), Continue Watching included | ✓ | – | – | Labels.kt, from sync/labels.js; the phone apps have no card tags yet |
 | Self-updating | ✓ | ✓ | – | iOS updates through SideStore |
 | Smooth straight after an update | ✓ | ✓ | – | Updates.kt installs the release's compile profile (`lumen-tv-31.dm` and the like, from `release-files.sh`) with the APK, Android 9 and newer. Lumen closes while it updates and can't open itself again. iOS apps come compiled |
 | New version told | ✓ | ✓ | ✓ | Android: the in-app Update panel. iOS: reads the SideStore source (ios-source/source.json); an alert when open, a notification from iOS's background app refresh (Updates.swift) |

@@ -147,7 +147,7 @@ object Labels {
  * the Top 10 row ([inTopTen]) its "#3 Today" isn't: the row's order says it
  */
 @Composable
-fun BoxScope.CardLabel(id: String, cardWidth: Dp, inTopTen: Boolean = false) {
+fun BoxScope.CardLabel(id: String, cardWidth: Dp, inTopTen: Boolean = false, upcoming: Boolean = false) {
     LaunchedEffect(id) { Labels.want(id) }
     val label = Labels.known[id]?.takeIf { it.isNotEmpty() } ?: return
     // (the Top 10's own order says its place: everything else shows there as anywhere)
@@ -156,6 +156,8 @@ fun BoxScope.CardLabel(id: String, cardWidth: Dp, inTopTen: Boolean = false) {
     if (LocalRowSays.current.any { label.startsWith(it) }) return
     // (one flat colour, see-through, the corners only just rounded: Harry's call)
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)
+    // (Continue Watching: an episode came out this week, but the one they're up to isn't out yet, as the billboard says)
+    val words = if (upcoming && (label == "New Episode" || label == "New Season")) "Upcoming Episode" else label
     Box(
         Modifier
             .align(Alignment.TopCenter)
@@ -164,7 +166,7 @@ fun BoxScope.CardLabel(id: String, cardWidth: Dp, inTopTen: Boolean = false) {
             .background(Color.Black.copy(alpha = 0.55f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = (cardWidth.value * 0.072f).coerceIn(10f, 12.5f).sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+        Text(words, fontSize = (cardWidth.value * 0.072f).coerceIn(10f, 12.5f).sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
     }
 }
 

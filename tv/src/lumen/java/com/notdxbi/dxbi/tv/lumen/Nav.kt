@@ -614,12 +614,9 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         )
                     },
             ) {
-            val menuGlide = rememberGlide()
-            androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides menuGlide) {
             Column(
                 Modifier
                     .graphicsLayer { alpha = ((t - 0.3f) / 0.45f).coerceIn(0f, 1f) }
-                    .glideGroup(menuGlide, dampingRatio = 0.9f, stiffness = 420f)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -627,19 +624,18 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                 var meFocused by remember { mutableStateOf(false) }
                 Surface(
                     onClick = { close(); nav.push(Page.Profiles) },
-                    modifier = Modifier.glideChild(Dx.FocusRow).onFocusChanged { meFocused = it.isFocused || it.hasFocus },
+                    modifier = Modifier.onFocusChanged { meFocused = it.isFocused || it.hasFocus },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Dx.Chosen, focusedContentColor = Color.Black),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) { run {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (viewer != null) ProfileAvatar(viewer.name, viewer.colour, 28.dp) else Avatar(email, 28.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(viewer?.name ?: email?.substringBefore('@') ?: "Guest", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).glideInk())
+                    Text(viewer?.name ?: email?.substringBefore('@') ?: "Guest", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(
                         com.notdxbi.dxbi.tv.phone.Dates.formatTime(),
                         style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), fontFeatureSettings = "tnum"),
-                        modifier = Modifier.glideInk(),
                     )
                 }
                 } }
@@ -660,21 +656,21 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                             nav.tab = t
                             close()
                         },
-                        modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).onFocusChanged { rowFocused = it.isFocused || it.hasFocus }.then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { rowFocused = it.isFocused || it.hasFocus }.then(if (on && t != Tab.LiveTV) Modifier.focusRequester(chosen) else Modifier),
                         shape = ClickableSurfaceDefaults.shape(shape),
                         colors = ClickableSurfaceDefaults.colors(
                             // (Live TV's own pages are listed under it, and one of them is the grey: Live TV itself isn't, or two would be)
                             containerColor = if (on && t != Tab.LiveTV) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                             contentColor = Color.White,
-                            focusedContainerColor = Color.Transparent,
-                            focusedContentColor = Color.White,
+                            focusedContainerColor = Dx.Chosen,
+                            focusedContentColor = Color.Black,
                         ),
                         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                     ) { run {
                         // (the chosen name eases a few points right as the pill comes under it, as the mock-up)
                         // (read only while drawing: easing it here doesn't re-lay-out the menu every frame, which slowed it on the box)
                         val shift = androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 4f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 300f), label = "menu-shift")
-                        Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(t.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                             Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.graphicsLayer { translationX = shift.value * 1.dp.toPx() })
@@ -687,7 +683,6 @@ fun SideMenu(nav: Nav, email: String?, viewer: com.notdxbi.dxbi.tv.phone.Viewer?
                         close()
                     }
                 }
-            }
             }
             }
         }
@@ -714,21 +709,19 @@ private fun LiveSubItems(nav: Nav, chosen: FocusRequester, onPicked: () -> Unit)
         ) {
             items.forEach { (section, label, icon) ->
                 val on = nav.liveSection == section
-                // (part of the side menu's glide: the white slides down into them from Live TV and back)
-                val g = glides()
                 Surface(
                     onClick = { nav.liveSection = section; onPicked() },
-                    modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow).then(if (on) Modifier.focusRequester(chosen) else Modifier),
+                    modifier = Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(chosen) else Modifier),
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                         contentColor = Color.White.copy(alpha = if (on) 1f else 0.75f),
-                        focusedContainerColor = if (g) (if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent) else Color.White,
-                        focusedContentColor = if (g) Color.White else Color.Black,
+                        focusedContainerColor = Dx.Chosen,
+                        focusedContentColor = Color.Black,
                     ),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
-                    Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -758,14 +751,13 @@ fun Pill(
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.glideChild(Dx.FocusButton).onFocusChanged { focused = it.isFocused || it.hasFocus },
+        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) (tint?.copy(alpha = 0.45f) ?: Color.White.copy(alpha = 0.18f)) else Color.Transparent,
             contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
-            // (in a glide group the white moves behind and darkens the words where it's under them)
-            focusedContainerColor = if (LocalGlide.current != null) Color.Transparent else Color.White,
-            focusedContentColor = if (LocalGlide.current != null) Color.White else Color.Black,
+            focusedContainerColor = Dx.Chosen,
+            focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusButton),
     ) { run {
@@ -776,7 +768,7 @@ fun Pill(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             leading?.invoke()
-            if (!compact || focused || selected || leading == null) Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.glideInk())
+            if (!compact || focused || selected || leading == null) Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } }
 }
@@ -791,8 +783,7 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
     val anchor = remember { Anchors.focused }
     PopoverWindow(anchor = anchor, width = 300.dp, onDismiss = onDismiss) { dismiss ->
         FocusOnOpen(first)
-        GlideScope { group ->
-        Column(group, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(heading, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, bottom = 6.dp))
             actions.forEachIndexed { i, a ->
                 val shape = RoundedCornerShape(Dx.RCard)
@@ -801,17 +792,17 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
                         dismiss()
                         a.run()
                     },
-                    modifier = Modifier.fillMaxWidth().glideChild(Dx.FocusRow, corner = with(androidx.compose.ui.platform.LocalDensity.current) { Dx.RCard.toPx() }).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
-                        focusedContainerColor = Color.Transparent,
-                        focusedContentColor = Color.White,
+                        focusedContainerColor = Dx.Chosen,
+                        focusedContentColor = Color.Black,
                     ),
                     scale = ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = Dx.FocusRow),
                 ) {
-                    Row(Modifier.glideInk().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         a.icon?.let {
                             Icon(it, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
@@ -820,7 +811,6 @@ fun ActionMenu(heading: String, actions: List<Action>, onDismiss: () -> Unit) {
                     }
                 }
             }
-        }
         }
     }
 }

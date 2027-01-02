@@ -1,7 +1,5 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
-import com.notdxbi.dxbi.tv.lumen.glideChild
-import com.notdxbi.dxbi.tv.lumen.glideInk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -674,10 +672,9 @@ fun SportsHomeView(
             Row(Modifier.fillMaxWidth().height(66.dp).onFocusChanged { tilesFocused = it.hasFocus }) {
             LivePageTag(LiveSection.SPORTS, nav, compact = true)
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.notdxbi.dxbi.tv.lumen.rememberRowScrolling()) {
-            com.notdxbi.dxbi.tv.lumen.GlideScope { group ->
             LazyRow(
                 state = tileRow,
-                modifier = group
+                modifier = Modifier
                     .focusProperties {
                         onEnter = {
                             val idx = tiles.indexOf(tile)
@@ -715,7 +712,6 @@ fun SportsHomeView(
                             },
                     )
                 }
-            }
             }
             }
             }
@@ -958,18 +954,18 @@ private fun SportTileButton(
     androidx.tv.material3.Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.glideChild(1.04f).onFocusChanged {
+        modifier = modifier.onFocusChanged {
             val f = it.isFocused || it.hasFocus
             if (f && !focused) onFocus?.invoke()
             focused = f
         },
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
-        // (as the title page's buttons: the glass stays, the white glides behind from sport to sport and darkens the name)
+        // (as the title page's buttons)
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = if (selected) Color.White.copy(alpha = 0.24f) else com.notdxbi.dxbi.tv.lumen.Glass.Fill,
             contentColor = Color.White,
-            focusedContainerColor = if (selected) Color.White.copy(alpha = 0.24f) else com.notdxbi.dxbi.tv.lumen.Glass.Fill,
-            focusedContentColor = Color.White,
+            focusedContainerColor = com.notdxbi.dxbi.tv.lumen.Dx.Chosen,
+            focusedContentColor = Color.Black,
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(pressedScale = 0.96f, focusedScale = 1.04f),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
@@ -978,7 +974,7 @@ private fun SportTileButton(
         ),
     ) {
         Row(
-            Modifier.glideInk().height(34.dp).widthIn(min = 34.dp).padding(horizontal = 8.dp),
+            Modifier.height(34.dp).widthIn(min = 34.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
