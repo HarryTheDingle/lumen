@@ -1,11 +1,17 @@
 package com.notdxbi.dxbi.tv
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -154,7 +160,7 @@ object Updates {
                 UpdatePanel.show(
                     activity,
                     "${BuildConfig.APP_NAME} $latest is ready",
-                    "You have $current. It downloads in the background, then Android asks you to install it.",
+                    "You have $current. It downloads in the background, then Android asks you to install it. ${BuildConfig.APP_NAME} closes while it updates: wait about 15 seconds, then open it again.",
                     listOf(
                         UpdatePanel.Choice("Update") { download(activity, found.url, found.size, latest) },
                         UpdatePanel.Choice("Later") {},
@@ -216,7 +222,8 @@ object Updates {
                     if (problem == null) break
                 }
                 if (problem != null) throw IllegalStateException(problem)
-                install(activity, apk)
+                val profile = fetchProfile(url, File(dir, "base.dm"))
+                if (profile == null || !installCompiled(activity, apk, profile)) install(activity, apk)
             } catch (e: Exception) {
                 activity.runOnUiThread {
                     if (activity.isFinishing) return@runOnUiThread
@@ -229,6 +236,86 @@ object Updates {
             } finally {
                 downloading.set(false)
             }
+        }
+    }
+
+    /**
+     * The release's compile profile for this Android ("lumen-tv-31.dm" beside "lumen-tv.apk"), a few kB. Installed with
+     * it, the app's compiled there and then; without it Android leaves that until the device next idles on charge, and
+     * everything stutters until then (Mi Box, 2027-01-02: 12-17% of frames late, against 2-5%). null: none for this
+     * Android or this release, and the update installs as it always has
+     */
+    private fun fetchProfile(apkUrl: String, file: File): File? {
+        val api = when {
+            Build.VERSION.SDK_INT >= 31 -> 31
+            Build.VERSION.SDK_INT >= 28 -> 28
+            else -> return null
+        }
+        return try {
+            http.newCall(Request.Builder().url("${apkUrl.removeSuffix(".apk")}-$api.dm").build()).execute().use { response ->
+                if (!response.isSuccessful) return null
+                file.outputStream().use { out -> response.body!!.byteStream().copyTo(out) }
+            }
+            // (a zip with the profile in it, whole: anything else would only have Android turn the update down)
+            file.takeIf { java.util.zip.ZipFile(it).use { zip -> zip.getEntry("primary.prof") != null } }
+        } catch (_: Exception) { null }
+    }
+
+    private const val INSTALL_STATUS = ".INSTALL_STATUS"
+
+    /**
+     * Installs the update with its profile, which Android's installer screen can't take: as a session of Lumen's own.
+     * Android still asks first, then closes Lumen; it can't open itself again or say it's done (Android 10 and newer stop
+     * both), so the panel says to. False, or Android turning the two down: the installer screen has the update instead
+     */
+    private fun installCompiled(activity: MainActivity, apk: File, profile: File): Boolean {
+        if (Build.VERSION.SDK_INT < 28) return false
+        val app = activity.applicationContext
+        val installer = app.packageManager.packageInstaller
+        var id = -1
+        var hearing: BroadcastReceiver? = null
+        return try {
+            id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(app.packageName)
+                setSize(apk.length() + profile.length())
+            })
+            val session = id
+            val action = app.packageName + INSTALL_STATUS
+            hearing = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != session) return
+                    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                    if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        @Suppress("DEPRECATION")
+                        val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                        try { activity.startActivity(ask!!); return } catch (_: Exception) {
+                            runCatching { installer.abandonSession(session) }
+                        }
+                    }
+                    runCatching { app.unregisterReceiver(this) }
+                    if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED) return // (in, or they said no)
+                    Log.w("lumen-update", "not installed with its profile ($status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}): without it")
+                    if (!activity.isFinishing) install(activity, apk)
+                }
+            }
+            ContextCompat.registerReceiver(app, hearing, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+            installer.openSession(session).use { s ->
+                // (Android pairs them by name)
+                for ((name, file) in listOf("base.apk" to apk, "base.dm" to profile)) s.openWrite(name, 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    s.fsync(out)
+                }
+                s.commit(PendingIntent.getBroadcast(
+                    app, session, Intent(action).setPackage(app.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
+                ).intentSender)
+            }
+            true
+        } catch (e: Exception) {
+            Log.w("lumen-update", "no session for the update: ${e.message}")
+            hearing?.let { runCatching { app.unregisterReceiver(it) } }
+            if (id >= 0) runCatching { installer.abandonSession(id) }
+            false
         }
     }
 
@@ -289,4 +376,3 @@ object Updates {
         return false
     }
 }
-

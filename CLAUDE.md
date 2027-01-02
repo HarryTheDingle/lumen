@@ -28,5 +28,7 @@ FEATURES.md lists what is in which app. Update it in the same commit as the feat
 - Nothing on screen says "Lumos".
 - Versions are x.y.z only.
 - Never commit keys (`*.jks`, `*keystore.properties`).
-- Each release: the phone's version follows the TV's (`phone/build.gradle.kts`), and `lumen-phone.apk` is attached
-  next to `lumen-tv.apk`. Ask Harry before a TV or Android release; iOS SideStore updates can go out freely.
+- Each release: the phone's version follows the TV's (`phone/build.gradle.kts`). `./release-files.sh` builds both and
+  puts the six files to attach in `build/release`: `lumen-tv.apk`, `lumen-phone.apk`, and two `.dm` files for each.
+  Attach all six from the same run: the `.dm` files are what stop the app stuttering after an update.
+  Ask Harry before a TV or Android release; iOS SideStore updates can go out freely.

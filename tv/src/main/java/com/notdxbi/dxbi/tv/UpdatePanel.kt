@@ -91,31 +91,36 @@ object UpdatePanel {
             clipToPadding = false
             setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
         }
-        var first: View? = null
-        choices.forEachIndexed { i, c ->
-            val button = pill(activity, c.label, dp) {
+        // (a TV's width or a phone's, less a margin)
+        val width = minOf(dp(600f).toInt(), activity.resources.displayMetrics.widthPixels - dp(32f).toInt())
+        val buttons = choices.map { c ->
+            pill(activity, c.label, dp) {
                 dialog.dismiss()
                 c.action()
             }
-            row.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48f).toInt()).apply {
-                if (i > 0) marginStart = dp(12f).toInt()
-            })
-            if (i == 0) first = button
         }
-        card.addView(row)
+        // (side by side where they fit, else one under another: on a phone the last one was squeezed and cut off)
+        val needed = buttons.sumOf { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); it.measuredWidth } +
+            dp(12f).toInt() * (buttons.size - 1)
+        val stacked = needed > width - card.paddingLeft - card.paddingRight - row.paddingLeft - row.paddingRight
+        if (stacked) row.orientation = LinearLayout.VERTICAL
+        buttons.forEachIndexed { i, button ->
+            row.addView(button, LinearLayout.LayoutParams(if (stacked) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, dp(48f).toInt()).apply {
+                if (i > 0) { if (stacked) topMargin = dp(10f).toInt() else marginStart = dp(12f).toInt() }
+            })
+        }
+        card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         dialog.setContentView(card)
         dialog.window?.let { w ->
             w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             w.setDimAmount(0.65f)
-            // (a TV's width or a phone's, less a margin)
-            val screen = activity.resources.displayMetrics.widthPixels
-            w.setLayout(minOf(dp(600f).toInt(), screen - dp(32f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         dialog.setOnDismissListener { onDismiss() }
         dialog.show()
-        first?.requestFocus()
+        buttons.firstOrNull()?.requestFocus()
         return dialog
     }
 
