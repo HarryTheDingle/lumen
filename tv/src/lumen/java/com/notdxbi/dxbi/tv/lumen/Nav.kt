@@ -443,7 +443,11 @@ fun LumenClock(modifier: Modifier = Modifier) {
     ) {
         Text(
             now, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+            // (the shadow: pages scroll under it, and white on a bright poster couldn't be read; on black it isn't seen)
+            style = androidx.compose.ui.text.TextStyle(
+                fontFeatureSettings = "tnum",
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 10f),
+            ),
         )
     }
 }

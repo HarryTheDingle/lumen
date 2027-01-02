@@ -142,6 +142,8 @@ class LineWatch {
 
     /** The film that one connection doesn't keep up with (its address) */
     @Volatile private var splitting: String? = null
+    /** The film's read over several connections: its server holds each one back, which says nothing of the line */
+    val several get() = splitting != null
     /** And one whose server wouldn't have so many */
     @Volatile private var single: String? = null
     @Volatile private var http: OkHttpClient? = null

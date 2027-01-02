@@ -282,7 +282,7 @@ class XtreamClient(private val http: HttpClient) {
     ): List<EpgProgramme> {
         return root["epg_listings"].arr().mapNotNull { it.obj() }.mapNotNull { item ->
             val rawTitle = item.str("title") ?: return@mapNotNull null
-            val title = decodeBase64Utf8(rawTitle).trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val title = tidyProgramme(decodeBase64Utf8(rawTitle)).takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val desc = item.str("description")?.let { decodeBase64Utf8(it).trim().takeIf(String::isNotBlank) }
             val startMs = item.long("start_timestamp")?.takeIf { it > 0L }?.let { it * 1000L }
                 ?: item.str("start")?.let(::parseIsoUtcMillis)

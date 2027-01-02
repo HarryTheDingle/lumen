@@ -461,7 +461,8 @@ class PlayerActivity : AppCompatActivity() {
                     stallStarted = 0L
                     android.util.Log.i("lumen-play", "${if (afterSeek) "seek" else "stall"} over after $took ms, line %.1f Mbps".format(line))
                     // (a real stall, not a blink: what the line really gave goes to the network's memory, so the next pick fits it)
-                    if (!afterSeek && took >= 1500 && stallsReported < 3 && line > 0) {
+                    // (not when it was that film's server, holding each connection back: picks were held down for three days)
+                    if (!afterSeek && took >= 1500 && stallsReported < 3 && line > 0 && !watch.several) {
                         stallsReported++
                         Phone.pageCall("phone.lighter", org.json.JSONArray().put(line).put(streamMbps(exo))) {}
                     }

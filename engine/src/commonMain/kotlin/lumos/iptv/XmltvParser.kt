@@ -201,7 +201,7 @@ object XmltvParser {
         return EpgProgramme(
             id = "$channelId:$startMs",
             channelId = channelId,
-            title = title,
+            title = tidyProgramme(title),
             subtitle = subtitle,
             description = description,
             category = category,

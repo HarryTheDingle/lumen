@@ -1,7 +1,8 @@
 package lumos.iptv
 
 private val NON_LIVE_SPORT_REGEX = Regex(
-    """(?i)\b(highlights?|replay|repeat|classic|documentary|news|roundup|review|preview|countdown|podcast|magazine|gossip)\b"""
+    // (old matches shown again, under Sky's and TNT's names for them: "Retro EFL Cup 14", "Darts Gold:", "Cricket Reload")
+    """(?i)\b(highlights?|replay|repeat|classics?|documentary|news|roundup|review|preview|countdown|podcast|magazine|gossip|retro|rewind|reload(?:ed)?|greatest|temples\s+of\s+sport)\b|\bgold\s*:"""
 )
 
 private val LIVE_MARKER_REGEX = Regex(
@@ -27,6 +28,24 @@ private val SPORT_CATEGORIES = listOf(
 )
 
 private val GENERIC_SPORT_REGEX = Regex("""(?i)\b(live\s*sport|sports?)\b""")
+
+private val STARRED = Regex("""\*\*+\s*([^*]+?)\s*\*\*+""")
+
+/**
+ * A programme's name without the listings' own marks: "**Visually Signed** Mixmups" → "Mixmups (Visually Signed)", its name
+ * first as the guide's boxes are small; "..programmes start at 7.00pm" → "Programmes start at 7.00pm"
+ */
+internal fun tidyProgramme(raw: String): String {
+    val note = STARRED.find(raw)?.groupValues?.get(1)
+    val name = (if (note != null) raw.replace(STARRED, " ") else raw).replace(Regex("""\s+"""), " ").trim()
+    val dotted = Regex("""^\.\.+\s*""")
+    val plain = if (dotted.containsMatchIn(name)) name.replace(dotted, "").replaceFirstChar { it.uppercase() } else name
+    return when {
+        note == null -> plain.ifEmpty { raw.trim() }
+        plain.isEmpty() -> note
+        else -> "$plain ($note)"
+    }
+}
 
 /** Detects live sport status and normalized sport discipline tag from EPG text fields. */
 internal fun detectSportTag(

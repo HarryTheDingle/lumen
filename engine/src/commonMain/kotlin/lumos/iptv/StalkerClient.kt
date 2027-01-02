@@ -209,7 +209,7 @@ class StalkerClient(private val http: HttpClient) {
     }
 
     private fun parseStalkerProgramme(item: JsonObject, fallbackChannelId: String): EpgProgramme? {
-        val title = (item.str("name") ?: item.str("title"))?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val title = (item.str("name") ?: item.str("title"))?.let(::tidyProgramme)?.takeIf { it.isNotBlank() } ?: return null
         val startMs = item.long("start_timestamp")?.takeIf { it > 0L }?.let { it * 1000L }
             ?: item.str("time")?.let(::parseIsoUtcMillis)
             ?: return null

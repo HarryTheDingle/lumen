@@ -1263,4 +1263,21 @@ class EpgAndClientsTest {
         assertFalse(load.reports.single().success)
         assertEquals("Alex: Connection timed out (check internet or VPN)", load.reports.single().error)
     }
+
+    @Test
+    fun programmeNamesAreTidied() {
+        assertEquals("Mixmups (Visually Signed)", tidyProgramme("**Visually Signed** Mixmups"))
+        assertEquals("Programmes start at 7.00pm", tidyProgramme("..programmes start at 7.00pm"))
+        assertEquals("Ant & Dec's Limitless Win", tidyProgramme(" Ant & Dec's Limitless Win "))
+        assertEquals("M*A*S*H", tidyProgramme("M*A*S*H"))
+        assertEquals("...", tidyProgramme("..."))
+    }
+
+    @Test
+    fun oldMatchesArentLive() {
+        for (old in listOf("Retro EFL Cup 14:Man City v S'land", "Darts Gold: Lloyd v Van Barneveld", "TNT Sports Cricket Reload", "Football's Greatest", "Temples of Sport: Melbourne Cricket Ground"))
+            assertEquals(false, detectSportTag(old, category = "Live sport").first, old)
+        assertEquals(true to "Tennis", detectSportTag("Live United Cup Tennis: ITA v DEN"))
+        assertEquals(true to "Football", detectSportTag("Live Football: Gold Cup Final, Mexico v USA"))
+    }
 }
