@@ -320,7 +320,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     // screen its name sits well clear of the picture's edge, whatever the screen's shape (it was a fixed 0.4, which left a few
     // points, as the name also lifts 10 when the card under it is chosen). Worked out from the row's height once it's measured
     val rise = remember { androidx.compose.runtime.mutableFloatStateOf(0.4f) }
-    val clear = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
+    val clear = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
     LaunchedEffect(list, clear) {
         androidx.compose.runtime.snapshotFlow {
             val info = list.layoutInfo
@@ -849,8 +849,8 @@ private fun Billboard(
         TitleInfo(
             current,
             detailed = false,
-            // (high enough that the picture's edge comes up under the buttons, not through them, with the first row chosen)
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f + 12.dp)
+            // (with the first row chosen, the picture's edge sits halfway between these buttons and the row's name: [rise]'s 34)
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f + 20.dp)
                 .graphicsLayer { alpha = firstWords.value; translationY = (1f - firstWords.value) * firstRise },
             animated = true,
             // (the logo of the slide showing: Home's list can change as it loads, and another slide's logo had let them in)
