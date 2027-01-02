@@ -93,13 +93,19 @@ class EngineTest {
             "tt3" to show("tt3", Triple(1, 1, "2026-01-01"), Triple(1, 2, "2026-01-08"), Triple(2, 1, "2026-12-10")),
             "tt4" to show("tt4", Triple(1, 1, "2020-01-01"), Triple(2, 1, "2022-01-10")),
             "tt5" to show("tt5", Triple(1, 1, "2026-01-01"), Triple(2, 1, "2026-12-10")),
+            // marked watched as a whole: a new season since; nothing since; (tt8 is a film)
+            "tt6" to show("tt6", Triple(1, 1, "2026-01-01"), Triple(1, 2, "2026-01-08"), Triple(2, 1, "2026-12-20"), Triple(2, 2, "2026-12-27")),
+            "tt7" to show("tt7", Triple(1, 1, "2026-01-01"), Triple(1, 2, "2026-01-08")),
         )
         var asked = 0
         val http = HttpClient(MockEngine { req ->
             val url = req.url.toString()
             val id = Regex("/meta/series/(tt\\d)").find(url)?.groupValues?.get(1)
             when {
-                url.endsWith("manifest.json") -> respond("""{"id":"m","name":"Meta","types":["series"],"idPrefixes":["tt"],"resources":["meta"]}""", HttpStatusCode.OK, jsonHeaders)
+                url.endsWith("manifest.json") -> respond("""{"id":"m","name":"Meta","types":["series"],"idPrefixes":["tt"],"resources":["meta"],
+                    "catalogs":[{"type":"series","id":"last-videos","extra":[{"name":"lastVideosIds","isRequired":true}]}]}""", HttpStatusCode.OK, jsonHeaders)
+                url.contains("lastVideosIds") -> respond("""{"metasDetailed":[null,{"id":"tt6","videos":[{"released":"2026-12-20T00:00:00.000Z"},{"released":"2026-12-27T00:00:00.000Z"}]},
+                    {"id":"tt7","videos":[{"released":"2026-01-08T00:00:00.000Z"}]}]}""", HttpStatusCode.OK, jsonHeaders)
                 id != null -> { asked++; respond(shows.getValue(id), HttpStatusCode.OK, jsonHeaders) }
                 else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
             }
@@ -113,9 +119,10 @@ class EngineTest {
         lumos.setWatchedAll(listOf("tt5:1:1"), true, then)
         lumos.setUpNext("tt5", "tt5:2:1", "tt5", null, day("2026-12-11"))
         lumos.forget("tt5", day("2026-12-12"))
+        for (id in listOf("tt6", "tt7", "tt8")) lumos.setWatched(id, true, then)
         assertTrue(lumos.continueWatching().isEmpty())
         assertTrue(lumos.phone.backWithNewEpisodes(now))
-        assertEquals(listOf("tt1" to "tt1:2:1"), lumos.continueWatching().map { it.id to it.video })
+        assertEquals(setOf("tt1" to "tt1:2:1", "tt6" to "tt6:2:1"), lumos.continueWatching().map { it.id to it.video }.toSet())
         // (not asked again the same day)
         val before = asked
         assertEquals(false, lumos.phone.backWithNewEpisodes(now + 3_600_000))

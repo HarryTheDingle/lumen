@@ -36,6 +36,17 @@ class Engine(
         return null
     }
 
+    /** When these shows' latest episodes came out, from the first addon that can say for many at once (Cinemeta does) */
+    suspend fun latestEpisodes(ids: List<String>): Map<String, List<Long>> {
+        for ((a, m) in manifests()) {
+            val c = m.catalogs.firstOrNull { it.type == "series" && Addon.LATEST in it.requiredExtras } ?: continue
+            return ids.chunked(100).fold(emptyMap()) { all, some ->
+                all + (withTimeoutOrNull(CATALOG_MS) { runCatching { a.latestEpisodes(c.type, c.id, some) }.getOrNull() } ?: emptyMap())
+            }
+        }
+        return emptyMap()
+    }
+
     companion object {
         const val MANIFEST_MS = 6_000L
         const val CATALOG_MS = 10_000L

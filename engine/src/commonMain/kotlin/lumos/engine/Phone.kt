@@ -340,8 +340,9 @@ class Phone(private val lumos: Lumos) {
     /**
      * Shows watched as far as they went that have more out since (a new season, mostly) go back in Continue Watching, on
      * the next episode. A show leaves it once there's nothing more to watch, and nothing brought it back. One taken out by
-     * hand (✕) stays out: what came next was already there to watch. So does one whose new season is old news. Asked at most twice a day, for the [CAUGHT_UP_MOST]
-     * shows watched last, a few at a time. True when any came back
+     * hand (✕) stays out: what came next was already there to watch. So does one whose new season is old news. A show
+     * marked watched as a whole counts as watched up to what was out that day. Asked at most twice a day, for the
+     * [CAUGHT_UP_MOST] shows watched last, a few at a time. True when any came back
      */
     @Throws(Exception::class)
     suspend fun backWithNewEpisodes(now: Long): Boolean {
@@ -353,7 +354,7 @@ class Phone(private val lumos: Lumos) {
         val shows = marks.entries.mapNotNull { (id, at) -> showOf(id)?.let { it to at } }.groupBy({ it.first }, { it.second })
             .mapValues { (id, ats) -> maxOf(ats.max(), lumos.placeAt(id) ?: 0L) }
             .filter { (id, at) -> id !in going && id !in marks && at > 0 }
-            .entries.sortedByDescending { it.value }.take(CAUGHT_UP_MOST)
+            .entries.sortedByDescending { it.value }.take(CAUGHT_UP_MOST).map { it.key to it.value } + wholeShowsWithMore(marks, going, now)
         var any = false
         for (some in shows.chunked(3)) {
             val metas = coroutineScope { some.map { (id, _) -> async { withTimeoutOrNull(10_000) { runCatching { lumos.engine.meta("series", id) }.getOrNull() } } }.awaitAll() }
@@ -362,7 +363,8 @@ class Phone(private val lumos: Lumos) {
             some.forEachIndexed { i, (id, left) ->
                 val meta = metas[i] ?: return@forEachIndexed
                 val eps = episodes(meta)
-                val last = eps.indexOfLast { it.id in marks }
+                val whole = marks[id]
+                val last = eps.indexOfLast { e -> e.id in marks || (whole != null && Dates.millis(e.released)?.let { it <= whole } == true) }
                 val next = (if (last >= 0) eps.getOrNull(last + 1) else null) ?: return@forEachIndexed
                 val out = Dates.millis(next.released) ?: return@forEachIndexed
                 // (started again while this was asked: that's where they are)
@@ -372,6 +374,19 @@ class Phone(private val lumos: Lumos) {
             }
         }
         return any
+    }
+
+    /**
+     * Shows marked watched as a whole that have had an episode since, and when they were last seen to. The marks don't say
+     * which are films, so the addon is asked about them all at once: only shows come back
+     */
+    private suspend fun wholeShowsWithMore(marks: Map<String, Long>, going: Set<String>, now: Long): List<Pair<String, Long>> {
+        val episodesAt = marks.entries.mapNotNull { (id, at) -> showOf(id)?.let { it to at } }.groupBy({ it.first }, { it.second })
+        val whole = marks.filterKeys { it.startsWith("tt") && ':' !in it && it !in going }
+            .mapValues { (id, at) -> maxOf(at, episodesAt[id]?.max() ?: 0L, lumos.placeAt(id) ?: 0L) }
+        if (whole.isEmpty()) return emptyList()
+        val latest = lumos.engine.latestEpisodes(whole.entries.sortedByDescending { it.value }.take(WHOLE_MOST).map { it.key })
+        return whole.entries.filter { (id, at) -> latest[id].orEmpty().any { it > at && it in (now - NEW_LATELY_MS)..now } }.map { it.key to it.value }
     }
 
     /** The episode Play starts: the one left part-way, else the one after the last watched, else the first */
@@ -828,6 +843,7 @@ class Phone(private val lumos: Lumos) {
         const val WARM_CAP = 24
         /** How many finished shows are asked about for new episodes */
         private const val CAUGHT_UP_MOST = 30
+        private const val WHOLE_MOST = 300
         /** A new episode or season from the last four months */
         private const val NEW_LATELY_MS = 120 * 86_400_000L
         const val QUIET_MS = 2 * 60_000L

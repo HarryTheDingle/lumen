@@ -72,6 +72,11 @@ class Addon(url: String, private val http: HttpClient) {
         .let { if (it.startsWith("stremio://")) "https://" + it.removePrefix("stremio://") else it }
         .removeSuffix("/manifest.json").trimEnd('/')
 
+    companion object {
+        /** What a catalog that gives the latest episodes of many shows at once asks for (Cinemeta's "last-videos") */
+        const val LATEST = "lastVideosIds"
+    }
+
     private var manifest: Manifest? = null
 
     suspend fun manifest(): Manifest = manifest ?: Manifest.parse(get("$base/manifest.json") ?: error("No manifest at $base")).also { manifest = it }
@@ -102,6 +107,15 @@ class Addon(url: String, private val http: HttpClient) {
                 )
             },
         )
+    }
+
+    /** When each of these shows' latest episodes came out, in one request ([ids] at most 100; films among them are left out) */
+    suspend fun latestEpisodes(type: String, catalog: String, ids: List<String>): Map<String, List<Long>> {
+        val o = get(resourceUrl("catalog", type, catalog, mapOf(LATEST to ids.joinToString(",")))) ?: return emptyMap()
+        return (o["metasDetailed"] ?: o["metas"]).arr().mapNotNull { it.obj() }.mapNotNull { m ->
+            val id = m.str("id") ?: return@mapNotNull null
+            id to m["videos"].arr().mapNotNull { Dates.millis(it.obj()?.str("released")) }
+        }.toMap()
     }
 
     /** [id] is the title's for a movie, the episode's (`tt0944947:1:1`) for a series */
