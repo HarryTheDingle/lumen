@@ -98,6 +98,7 @@ import com.notdxbi.dxbi.tv.phone.Row
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.episodeLabel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.wrapContentSize
@@ -315,6 +316,24 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 } }
     val still = rememberStillness(trailerShowing && atTop)
     val uiAlpha = still.alpha()
+    // How much faster than the page the billboard's picture lifts away: enough that with the first row in the middle of the
+    // screen its name sits well clear of the picture's edge, whatever the screen's shape (it was a fixed 0.4, which left a few
+    // points, as the name also lifts 10 when the card under it is chosen). Worked out from the row's height once it's measured
+    val rise = remember { androidx.compose.runtime.mutableFloatStateOf(0.4f) }
+    val clear = with(androidx.compose.ui.platform.LocalDensity.current) { 42.dp.toPx() }
+    LaunchedEffect(list, clear) {
+        androidx.compose.runtime.snapshotFlow {
+            val info = list.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull { it.index == 0 && it.key == "billboard" }
+            val row = info.visibleItemsInfo.firstOrNull { it.index == 1 }
+            if (first == null || row == null) null else Triple(info.viewportSize.height, row.offset - first.offset, row.size)
+        }.distinctUntilChanged().collect { m ->
+            val (height, start, size) = m ?: return@collect
+            val rowTop = (height - size) / 2f
+            val moved = start - rowTop
+            if (moved > 0f) rise.floatValue = ((height - (rowTop - clear)) / moved - 1f).coerceIn(0.4f, 0.8f)
+        }
+    }
 
     BoxWithConstraints(
         Modifier
@@ -327,7 +346,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                 // painting is 4 or 5 ms, and the billboard's frames, drawn all the time for its moving dot, were at 30 a second)
                 if (!trailerShowing) {
                     val up = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
-                    val artBottom = (size.height - up * 1.4f).coerceIn(0f, size.height)
+                    val artBottom = (size.height - up * (1f + rise.floatValue)).coerceIn(0f, size.height)
                     return@drawBehind drawRect(Dx.Background, topLeft = androidx.compose.ui.geometry.Offset(0f, artBottom))
                 }
                 val billboardBottom = size.height * 0.84f
@@ -368,6 +387,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
                             onFocusChange = { onBillboard.value = it },
                             scroll = { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 1e6f },
                             artHeight = screen,
+                            rise = { rise.floatValue },
                             onFocused = {
                                 // back up onto the billboard: the page glides to the top, once
                                 if (!removing) pageScroller.toTop()
@@ -654,6 +674,8 @@ private fun Billboard(
     scroll: () -> Float,
     /** The picture's height: the whole screen's, so it runs on under the rows below the words (which sit [height] down) */
     artHeight: androidx.compose.ui.unit.Dp,
+    /** How much faster than the page the picture lifts away */
+    rise: () -> Float,
     /** Shows whose next episode for them hasn't aired: tagged Upcoming Episode */
     upcoming: Set<String> = emptySet(),
     /** The row under it is there to move down to */
@@ -757,7 +779,7 @@ private fun Billboard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationY = -scroll().coerceAtMost(artPx.toFloat()) * 0.4f }
+                .graphicsLayer { translationY = -scroll().coerceAtMost(artPx.toFloat()) * rise() }
                 // (the picture's box is exactly the screen's shape, so a backdrop shows whole and not zoomed in: it moves slower than
                 // the page, so its top is always above the screen, and needs no spare picture to slide into view)
                 // The picture lifts away a little faster than the page does (as Apple TV's), so its bottom edge and the line along it
@@ -827,7 +849,8 @@ private fun Billboard(
         TitleInfo(
             current,
             detailed = false,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f)
+            // (high enough that the picture's edge comes up under the buttons, not through them, with the first row chosen)
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = Dx.Gutter, bottom = height * 0.0625f + 12.dp)
                 .graphicsLayer { alpha = firstWords.value; translationY = (1f - firstWords.value) * firstRise },
             animated = true,
             // (the logo of the slide showing: Home's list can change as it loads, and another slide's logo had let them in)
@@ -876,7 +899,7 @@ private fun Billboard(
         Box(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).graphicsLayer {
                 val moved = scroll().coerceAtMost(artPx.toFloat())
-                translationY = -moved * 0.4f
+                translationY = -moved * rise()
                 alpha = (1f - moved / (artPx * 0.25f)).coerceIn(0f, 1f)
             },
         ) { Dots(titles.size, index, counting = !trailerOn && !muted) }

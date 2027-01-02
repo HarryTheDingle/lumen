@@ -59,9 +59,12 @@ export function labelOf(facts, today, rank) {
     const f = ago(facts.first);
     if (f != null && f >= 0 && f <= 30) return "New Show";
     if (f != null && f < 0) return coming(facts.first);
-    const l = facts.last ? ago(facts.last.date) : null;
-    if (l != null && l >= 0 && l <= 7) return facts.last.e === 1 ? "New Season" : "New Episode";
+    // (TMDB can go on calling an episode "next" for days after it's out, and facts are kept two days: once its day has
+    // passed it's the latest one, or The Traitors had no label the day after its new season started)
     const n = facts.next ? ago(facts.next.date) : null;
+    const latest = n != null && n > 0 ? facts.next : facts.last;
+    const l = latest ? ago(latest.date) : null;
+    if (l != null && l >= 0 && l <= 7) return latest.e === 1 ? "New Season" : "New Episode";
     if (n != null && n < 0 && n >= -42 && facts.next.e === 1) return "Returning";
   }
   return rank ? `#${rank} Today` : null;
