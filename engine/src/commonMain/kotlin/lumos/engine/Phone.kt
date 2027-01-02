@@ -342,12 +342,14 @@ class Phone(private val lumos: Lumos) {
      * the next episode. A show leaves it once there's nothing more to watch, and nothing brought it back. One taken out by
      * hand (✕) stays out: what came next was already there to watch. So does one whose new season is old news. A show
      * marked watched as a whole counts as watched up to what was out that day. Asked at most twice a day, for the
-     * [CAUGHT_UP_MOST] shows watched last, a few at a time. True when any came back
+     * [CAUGHT_UP_MOST] shows watched last, a few at a time. The ones already in the row with an episode just out come to the
+     * front of it ([Lumos.lookForEpisodesOut]). True when any came back or moved
      */
     @Throws(Exception::class)
     suspend fun backWithNewEpisodes(now: Long): Boolean {
         val viewer = lumos.viewer
-        if (now - (caughtUp[viewer] ?: 0L) < 12 * 3_600_000L) return false
+        val moved = lumos.lookForEpisodesOut(now)
+        if (lumos.viewer != viewer || now - (caughtUp[viewer] ?: 0L) < 12 * 3_600_000L) return moved
         caughtUp[viewer] = now
         val marks = lumos.watchedAt()
         val going = lumos.continueWatching().map { it.id }.toSet()
@@ -355,7 +357,7 @@ class Phone(private val lumos: Lumos) {
             .mapValues { (id, ats) -> maxOf(ats.max(), lumos.placeAt(id) ?: 0L) }
             .filter { (id, at) -> id !in going && id !in marks && at > 0 }
             .entries.sortedByDescending { it.value }.take(CAUGHT_UP_MOST).map { it.key to it.value } + wholeShowsWithMore(marks, going, now)
-        var any = false
+        var any = moved
         for (some in shows.chunked(3)) {
             val metas = coroutineScope { some.map { (id, _) -> async { withTimeoutOrNull(10_000) { runCatching { lumos.engine.meta("series", id) }.getOrNull() } } }.awaitAll() }
             // (someone else's turn to watch meanwhile: these were the last one's shows)

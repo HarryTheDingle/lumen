@@ -93,6 +93,7 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
     val myList by stremio.myList.collectAsState()
     val forYou by stremio.forYou.collectAsState()
     val picks by stremio.picks.collectAsState()
+    val sequels by stremio.newFilms.collectAsState()
     // (nothing watched yet to recommend from: what they said they like, from setup, stands in for the picks, as iOS's tasteRows)
     val taste = LocalTaste.current?.rows.orEmpty()
     val lead = if (picks.isNotEmpty()) picks else taste
@@ -105,12 +106,15 @@ fun HomeScreen(stremio: Stremio, layout: AppLayout, bottomSpace: Dp, onProfile: 
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     // What they're watching, taking turns with suggestions (Top Picks for You, then what's popular) that they aren't
-    // watching and haven't put in their Library: four of each at most (iOS: billboardTitles)
-    val slides = remember(resuming, billboard, myList, picks, described) {
+    // watching and haven't put in their Library: four of each at most (iOS: billboardTitles). A new film in a series they've
+    // watched, just out to stream, goes first
+    val slides = remember(resuming, billboard, myList, picks, described, sequels) {
         val watching = resuming.filter { it.title.type in WATCHABLE }.take(4).map { stremio.filledIn(it.title) }
         val taken = (resuming.map { it.title.id } + myList.flatMap { r -> r.items.map { it.id } }).toMutableSet()
+        val fresh = sequels.filter { s -> resuming.none { it.title.id == s.id } }.take(2).map { stremio.filledIn(it) }
+        taken += fresh.map { it.id }
         val suggested = (picks.firstOrNull()?.items.orEmpty() + billboard).filter { it.type in WATCHABLE && it.backdrop != null && taken.add(it.id) }.take(4).map { stremio.filledIn(it) }
-        buildList { for (i in 0 until maxOf(watching.size, suggested.size)) { watching.getOrNull(i)?.let(::add); suggested.getOrNull(i)?.let(::add) } }
+        buildList { addAll(fresh); for (i in 0 until maxOf(watching.size, suggested.size)) { watching.getOrNull(i)?.let(::add); suggested.getOrNull(i)?.let(::add) } }
     }
     // Play on the billboard for what's in progress: "Resume S2 E5", "Play S3 E1"
     val playLabels = remember(resuming) {

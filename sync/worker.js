@@ -22,6 +22,7 @@ import { readLists, refreshLists } from "./lists.js";
 import { resolveArt, warmArt, wrongArt } from "./art.js";
 import { handlePicks, handleAsk } from "./picks.js";
 import { resolveLabels } from "./labels.js";
+import { handleSequels } from "./sequels.js";
 import { handleScores } from "./scores.js";
 import { enrichEpgProgramme, pruneEpg, readUkEpg, refreshUkEpg } from "./epg.js";
 import { handleF1Standings, handleF1Weekend, handleGolf, handleSportsArt, handleSportsFixtures, handleSportsMatch, handleSportsTable, handleTeamsSchedule, handleTeamsSearch, handleTennis, handleUfc } from "./sports.js";
@@ -562,6 +563,7 @@ async function handle(request, env) {
     case "/scores": return reply(200, await handleScores(body, env));
     case "/labels": return reply(200, await resolveLabels(env, body.ids, undefined, body.facts === true));
     case "/picks": { const r = await handlePicks(body, env, me.account, now); return reply(r.status, r.body); }
+    case "/sequels": { const r = await handleSequels(body, env, me.account, now); return reply(r.status, r.body); }
     case "/ask": { const r = await handleAsk(body, env, me.account, now); return reply(r.status, r.body); }
     case "/epg/uk": return reply(200, await readUkEpg(env, body, now));
     case "/epg/refresh": return reply(200, await refreshUkEpg(env, now, fetch, body.force === true));

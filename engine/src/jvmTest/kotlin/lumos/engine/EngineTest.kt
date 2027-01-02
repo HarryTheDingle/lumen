@@ -129,6 +129,57 @@ class EngineTest {
         assertEquals(before, asked)
     }
 
+    /** A show with an episode just out comes to the front of Continue Watching, on the episode they're up to, and not before it's out */
+    @Test fun aNewEpisodeBringsItsShowToTheFront() = runBlocking {
+        fun day(d: String) = Dates.millis(d)!!
+        var now = day("2027-01-03")
+        var asked = 0
+        var up = true
+        val http = HttpClient(MockEngine { req ->
+            val url = req.url.toString()
+            when {
+                url.endsWith("manifest.json") -> respond("""{"id":"m","name":"Meta","types":["series"],"idPrefixes":["tt"],"resources":["meta"],
+                    "catalogs":[{"type":"series","id":"last-videos","extra":[{"name":"lastVideosIds","isRequired":true}]}]}""", HttpStatusCode.OK, jsonHeaders)
+                url.contains("lastVideosIds") && up -> { asked++; respond("""{"metasDetailed":[{"id":"tt1","videos":[{"released":"2026-12-26T04:00:00.000Z"},{"released":"2027-01-04T04:00:00.000Z"}]},
+                    {"id":"tt2","videos":[{"released":"2025-05-01T00:00:00.000Z"}]}]}""", HttpStatusCode.OK, jsonHeaders) }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+            }
+        })
+        fun make() = Lumos("https://sync.test").apply { clock = { now }; engine = Engine(listOf("https://meta.test/manifest.json"), null, http) }
+        val lumos = make()
+        // (two episodes behind on tt1, which was watched longest ago)
+        lumos.saveProgress("tt1", "series", "tt1:1:1", "Behind", null, 600.0, 3000.0, day("2026-12-27"))
+        lumos.setUpNext("tt2", "tt2:1:2", "Old", null, day("2027-01-01"))
+        lumos.saveProgress("tt3", "movie", "tt3", "Film", null, 600.0, 3000.0, day("2027-01-02"))
+        fun row(l: Lumos = lumos) = l.continueWatching().map { it.id }
+        assertEquals(listOf("tt3", "tt2", "tt1"), row())
+        up = false
+        assertEquals(false, lumos.lookForEpisodesOut(now))
+        // (not out until tomorrow: nothing moves, and the answer that didn't come is asked for again)
+        up = true
+        assertEquals(false, lumos.lookForEpisodesOut(now))
+        assertEquals(1, asked)
+        assertEquals(listOf("tt3", "tt2", "tt1"), row())
+        // the day it's out: first, with nothing asked again, still on their own episode; the same after a restart
+        now = day("2027-01-04") + 5 * 3_600_000
+        assertEquals(listOf("tt1", "tt3", "tt2"), row())
+        assertEquals("tt1:1:1", lumos.continueWatching().first().video)
+        assertEquals(1, asked)
+        assertEquals(listOf("tt1", "tt3", "tt2"), row(make().apply { restore(lumos.state()) }))
+        // something watched since goes ahead of it
+        now += 3_600_000
+        lumos.saveProgress("tt3", "movie", "tt3", "Film", null, 900.0, 3000.0, now)
+        assertEquals(listOf("tt3", "tt1", "tt2"), row())
+        // found out while the app's open: it says so
+        val late = make().apply { restore(lumos.state().replace(Regex(""""episodesOut":\{[^}]*\}"""), """"episodesOut":{}""")) }
+        assertEquals(listOf("tt3", "tt2", "tt1"), row(late))
+        assertTrue(late.lookForEpisodesOut(now))
+        assertEquals(listOf("tt3", "tt1", "tt2"), row(late))
+        // taken out by hand: stays out
+        lumos.forget("tt1", now)
+        assertEquals(listOf("tt3", "tt2"), row())
+    }
+
     @Test fun picksTheEpisodeFile() {
         val files = listOf(
             TorBox.File(1, "Show.S01E01.1080p.mkv", 2_000, null),

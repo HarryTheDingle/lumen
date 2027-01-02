@@ -100,7 +100,8 @@ struct HomeView: View {
     }
 
     /**
-     * The billboard, as the TV's: first what's new for them (a show they're watching with a new episode out), then
+     * The billboard, as the TV's: first what's new for them (a show they're watching with a new episode out, a
+     * new film in a series they've watched), then
      * suggestions, films and shows taken in turn: a title from each picks row in turn, then the first list's, leaving
      * out what's in Continue Watching (the row just under) and what's been watched. Continue Watching only with nothing else.
      */
@@ -109,7 +110,8 @@ struct HomeView: View {
         let fresh = stremio.continueWatching.filter { c in
             c.title.type != "movie" && (c.newEpisodes > 0 || stremio.airing.contains { $0.id == c.id && $0.out })
         }
-        let newOnes = fresh.prefix(4).map { stremio.filledIn($0.title) }
+        let sequels = stremio.newFilms.filter { !watching.contains($0.id) && !stremio.isWatched($0) }
+        let newOnes = (fresh.prefix(3).map(\.title) + sequels + fresh.dropFirst(3).map(\.title)).prefix(4).map { stremio.filledIn($0) }
         var pool: [Title] = []
         var seen = Set<String>()
         let pickRows = stremio.picks.map(\.items)

@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv
 
-import android.animation.LayoutTransition
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -25,9 +24,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * A player button as Live TV's: a round icon on glass that turns white and opens out into a pill with its name beside the
- * icon while the remote is on it ("Subtitles", "Audio"), the buttons beside it moving along to make room, and back to a
- * circle when the remote moves on.
+ * A player button as Live TV's: a round icon on glass that turns white, with its name beside the icon, while the remote is
+ * on it ("Subtitles", "Audio"), and back to a circle when the remote moves on. It changes shape at once, its name fading in
+ * over a tenth of a second and the button growing slightly: sliding it open laid the whole row out again on every frame, over the film, which a Mi Box can't keep up
+ * with, and Android's own transition held the name back 0.3 seconds besides.
  */
 class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout(context) {
     private val image = ImageView(context)
@@ -52,8 +52,6 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
         name.maxLines = 1
         name.visibility = View.GONE
         addView(name, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8); marginEnd = dp(4) })
-        // (the name eases in as the pill widens, and the buttons beside it slide along)
-        layoutTransition = LayoutTransition().apply { enableTransitionType(LayoutTransition.CHANGING); setDuration(220L) }
         paint(false)
         setOnFocusChangeListener { _, has -> paint(has); onFocus?.invoke(has) }
     }
@@ -61,7 +59,9 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
     /** Also told when the remote arrives or leaves (the controls use it to remember where it was) */
     var onFocus: ((Boolean) -> Unit)? = null
 
-    fun setIcon(res: Int) = image.setImageResource(res).also { paint(isFocused) }
+    private var icon = 0
+    /** Its picture (asked twice a second while the controls are up: nothing's drawn again unless it's another one) */
+    fun setIcon(res: Int) { if (icon != res) { icon = res; image.setImageResource(res) } }
 
     /** Its name (Play or Pause, as what OK would do) */
     fun setLabel(text: String) { if (name.text != text) { name.text = text; contentDescription = text } }
@@ -71,9 +71,10 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
         val ink = if (focused) Color.BLACK else Color.WHITE
         image.setColorFilter(ink)
         name.setTextColor(ink)
+        if (focused && name.visibility != View.VISIBLE) { name.alpha = 0f; name.animate().alpha(1f).setDuration(100L).start() }
         name.visibility = if (focused) View.VISIBLE else View.GONE
         animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f)
-            .setInterpolator(PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).setDuration(220L).start()
+            .setInterpolator(PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).setDuration(130L).start()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -108,10 +109,6 @@ class GlassPill(context: Context, icon: Drawable?, label: String) : LinearLayout
                     up.clipChildren = false
                     up.clipToPadding = false
                     up = up.parent as? ViewGroup
-                }
-                // (the rows slide their buttons along as one opens out)
-                if (parent is LinearLayout && parent.layoutTransition == null) {
-                    parent.layoutTransition = LayoutTransition().apply { enableTransitionType(LayoutTransition.CHANGING); setDuration(220L) }
                 }
             }
         }

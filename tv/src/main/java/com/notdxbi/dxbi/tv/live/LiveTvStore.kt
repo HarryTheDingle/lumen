@@ -225,6 +225,21 @@ class LiveTvStore(
     private val _sources = MutableStateFlow<List<IptvSource>>(emptyList())
     val sources: StateFlow<List<IptvSource>> = _sources.asStateFlow()
 
+    /**
+     * A TV provider is set up, as last known: kept between launches, so the menu has Live TV from the start (it came in
+     * only once the saved channels had been read back, seconds after the app opened)
+     */
+    private val providerKept = appContext.getSharedPreferences("live-tv", Context.MODE_PRIVATE)
+    private val _hasProvider = MutableStateFlow(providerKept.getBoolean("has-provider", false))
+    val hasProvider: StateFlow<Boolean> = _hasProvider.asStateFlow()
+
+    private fun tellSources(list: List<IptvSource>) {
+        _sources.value = list
+        val has = list.any { it.enabled }
+        if (has != _hasProvider.value) providerKept.edit().putBoolean("has-provider", has).apply()
+        _hasProvider.value = has
+    }
+
     private val _sourceReports = MutableStateFlow<List<SourceLoadReport>>(emptyList())
     val sourceReports: StateFlow<List<SourceLoadReport>> = _sourceReports.asStateFlow()
 
@@ -246,13 +261,15 @@ class LiveTvStore(
         scope.launch {
             val firstLoad = warmLoaded.compareAndSet(false, true)
             if (firstLoad) {
+                // (the providers first: they're at hand, and the saved channels take a second or more to read)
+                tellSources(readEngineState().first)
                 restoreWarmCaches()
             }
 
             val (syncedSources, syncedPrefs, viewerId) = readEngineState()
             val viewerChanged = activeViewer != null && activeViewer != viewerId
             activeViewer = viewerId
-            _sources.value = syncedSources
+            tellSources(syncedSources)
             val hasGuideChannels = synchronized(epgLock) {
                 repo.updateSources(syncedSources)
                 repo.epg.guideChannels().isNotEmpty()
@@ -366,7 +383,7 @@ class LiveTvStore(
                     val countGrew = latestSources.size > baselineSources.size
                     val changedNonEmpty = latestRaw != null && latestRaw != baselineRaw && latestSources.isNotEmpty()
                     if (countGrew || changedNonEmpty) {
-                        _sources.value = latestSources
+                        tellSources(latestSources)
                         _setupPairing.value = null
                         runRefresh(forceEpg = false)
                         return@launch
@@ -1199,7 +1216,7 @@ class LiveTvStore(
             runCatching { engine.syncIptvNow() }
             val (currentSources, currentPrefs, viewerId) = readEngineState()
             activeViewer = viewerId
-            _sources.value = currentSources
+            tellSources(currentSources)
             _prefs.value = currentPrefs
 
             val now = System.currentTimeMillis()
@@ -1430,7 +1447,7 @@ class LiveTvStore(
         val now = System.currentTimeMillis()
         val encoded = IptvCodec.encodeSources(updated)
         engine.withIptvCore { core -> core.setIptvSourcesJson(encoded, now) }
-        _sources.value = updated
+        tellSources(updated)
         engine.syncIptvNow()
         runRefresh(forceEpg = false)
     }

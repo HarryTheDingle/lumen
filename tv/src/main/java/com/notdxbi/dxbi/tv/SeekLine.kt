@@ -13,9 +13,9 @@ class SeekLine(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG)
     var accent = Color.parseColor("#E50914")
     var played = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        set(value) { val to = value.coerceIn(0f, 1f); if (to != field) { field = to; invalidate() } }
     var loaded = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        set(value) { val to = value.coerceIn(0f, 1f); if (to != field) { field = to; invalidate() } }
     /** Where a seek will go, while it's being chosen (else -1): the knob's there instead */
     var scrub = -1f
         set(value) { field = value; invalidate() }

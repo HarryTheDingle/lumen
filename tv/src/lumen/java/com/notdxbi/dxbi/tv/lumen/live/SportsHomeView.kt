@@ -979,11 +979,7 @@ private fun SportTileButton(
             horizontalArrangement = Arrangement.Center,
         ) {
             androidx.tv.material3.Icon(tile.icon, contentDescription = tile.label, modifier = Modifier.size(18.dp))
-            androidx.compose.animation.AnimatedVisibility(
-                visible = focused,
-                enter = com.notdxbi.dxbi.tv.lumen.ButtonMotion.open,
-                exit = com.notdxbi.dxbi.tv.lumen.ButtonMotion.close,
-            ) {
+            if (focused) com.notdxbi.dxbi.tv.lumen.ButtonName {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tile.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp, end = if (favourite) 4.dp else 3.dp))
                     if (favourite) androidx.tv.material3.Icon(Icons.Filled.Star, contentDescription = "Favourite", modifier = Modifier.padding(end = 2.dp).size(11.dp))

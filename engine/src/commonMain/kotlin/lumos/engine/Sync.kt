@@ -252,6 +252,9 @@ class Sync(private val server: String, private val http: HttpClient, var session
     @Throws(Exception::class)
     suspend fun picks(viewer: String): String = call("/picks", buildJsonObject { put("viewer", viewer) }, signed = true).toString()
 
+    /** New films in series this profile has watched (sync/sequels.js): {films: [title], partial?}. partial: ask again for the rest */
+    internal suspend fun sequels(viewer: String): JsonObject = call("/sequels", buildJsonObject { put("viewer", viewer) }, signed = true)
+
     /** AI search for a profile (sync/picks.js): {titles: [{id, type, name, poster}]} */
     @Throws(Exception::class)
     suspend fun ask(viewer: String, prompt: String): String = call("/ask", buildJsonObject { put("viewer", viewer); put("prompt", prompt) }, signed = true).toString()

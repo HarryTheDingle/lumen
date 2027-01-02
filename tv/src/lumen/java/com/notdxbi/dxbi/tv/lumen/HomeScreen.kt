@@ -123,6 +123,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     val myList by stremio.myList.collectAsState()
     val forYou by stremio.forYou.collectAsState()
     val allPicks by stremio.picks.collectAsState()
+    val sequels by stremio.newFilms.collectAsState()
     val picks = remember(allPicks) { allPicks.take(4) }
     val tasteRows = LocalTaste.current?.rows.orEmpty()
     val airing by stremio.airing.collectAsState()
@@ -195,9 +196,9 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     // (It used to lead with Continue Watching and show suggestions only when nothing was in progress: the same titles twice)
     val described by stremio.described.collectAsState()
     // (first, what's new for them: a show they're watching with a new episode or season out, and a film in My List that's
-    // newly out, by the cards' own labels, which are asked for here rather than only once their cards are drawn)
-    LaunchedEffect(continueWatching, myList) {
-        (continueWatching.map { it.title.id } + myList.flatMap { r -> r.items.map { it.id } }).distinct().forEach { Labels.want(it) }
+    // newly out, or the next in a series they've watched, by the cards' own labels, which are asked for here rather than only once their cards are drawn)
+    LaunchedEffect(continueWatching, myList, sequels) {
+        (continueWatching.map { it.title.id } + sequels.map { it.id } + myList.flatMap { r -> r.items.map { it.id } }).distinct().forEach { Labels.want(it) }
     }
     // (a show whose next episode for them hasn't aired yet, as Rivals with tomorrow's: "Upcoming Episode", and when, not
     // "New Episode", which only means one aired in the last week; by the server's TMDB dates for the show)
@@ -222,7 +223,7 @@ fun HomeScreen(stremio: Stremio, nav: Nav, onPlay: (Title) -> Unit) {
     val newEpisodes = continueWatching.map { it.title }.filter { it.type != "movie" && Labels.known[it.id] in NewForShows }
         .sortedBy { it.id in upcoming }
     val newFilms = myList.flatMap { it.items }.filter { it.type == "movie" && Labels.known[it.id] == "New Movie" && !it.watched }
-    val newOnes = (newEpisodes + newFilms).distinctBy { it.id }.take(4)
+    val newOnes = (newEpisodes.take(3) + sequels.filter { s -> !s.watched && continueWatching.none { it.title.id == s.id } } + newFilms + newEpisodes.drop(3)).distinctBy { it.id }.take(4)
     var extras by remember { mutableStateOf<Map<String, Title>>(emptyMap()) }
     var episodeStories by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         val billboard = remember(continueWatching, described, suggestions, allPicks, newOnes) {

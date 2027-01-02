@@ -714,18 +714,24 @@ final class Page: NSObject {
                     var stored = answer
                     if answer.bool("partial") && answer.objects("rows").count < had, var kept = memo?.answer { kept["partial"] = true; stored = kept }
                     picksMemo[v] = (Self.now, stored)
-                    if v == core.viewer { tell("picks", ["rows": withoutTurnedDown(stored.objects("rows")), "stale": stored.bool("partial")]) }
+                    if v == core.viewer { tell("picks", ["rows": withoutTurnedDown(stored.objects("rows")), "stale": stored.bool("partial")].merging(newFilms(stored)) { $1 }) }
                 } catch {
                     picksFailed = Self.now
                 }
             }
         }
-        let current: JSON = ["rows": withoutTurnedDown(memo?.answer.objects("rows") ?? []), "stale": !fresh]
+        let current: JSON = ["rows": withoutTurnedDown(memo?.answer.objects("rows") ?? []), "stale": !fresh].merging(newFilms(memo?.answer)) { $1 }
         tell("picks", current)
         return current
     }
 
     /** Picks without what this profile turned down (Not for Me, hidden) or has watched */
+    /** The new films in series they've watched that came with the picks, without any watched or turned down since; empty if none came */
+    private func newFilms(_ answer: JSON?) -> JSON {
+        guard let films = answer?["newFilms"] as? [Any] else { return [:] }
+        return ["newFilms": withoutTurnedDown([["items": films]]).first?.objects("items") ?? []]
+    }
+
     private func withoutTurnedDown(_ rows: [JSON]) -> [JSON] {
         var out = Set(core.watchedIds())
         for h in (core.value(key: "hidden:" + core.viewer).flatMap { Json.decode($0) as? [Any] } ?? []).compactMap({ $0 as? JSON }) {

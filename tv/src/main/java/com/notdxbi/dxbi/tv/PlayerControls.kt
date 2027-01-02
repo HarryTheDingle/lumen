@@ -233,12 +233,15 @@ class PlayerControls(
             is ImageButton -> p.setImageResource(icon)
         }
         val duration = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-        timeNow.text = time(exo.currentPosition)
-        timeLeft.text = if (duration > 0) "-" + time(duration - exo.currentPosition) else "--:--"
+        // (only when they've changed: each setting of them lays the controls out again)
+        say(timeNow, time(exo.currentPosition))
+        say(timeLeft, if (duration > 0) "-" + time(duration - exo.currentPosition) else "--:--")
         line.played = if (duration > 0) exo.currentPosition.toFloat() / duration else 0f
         line.loaded = if (duration > 0) exo.bufferedPosition.toFloat() / duration else 0f
-        stats?.let { it.text = statsText() }
+        stats?.let { say(it, statsText()) }
     }
+
+    private fun say(view: TextView, text: String) { if (view.text.toString() != text) view.text = text }
 
     private fun time(ms: Long): String {
         val total = (ms.coerceAtLeast(0) / 1000).toInt()

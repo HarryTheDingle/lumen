@@ -283,8 +283,10 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     var focused by remember { mutableStateOf(false) }
     var everFocused by remember { mutableStateOf(false) }
     val open = !expands || focused || (!everFocused && label != "Look Again")
-    // (the sides ease in and out with the words, rather than jumping)
-    val padX by androidx.compose.animation.core.animateDpAsState(if (open) 16.dp else 10.dp, ButtonMotion.springDp, label = "pad")
+    val padX = if (open) 16.dp else 10.dp
+    // (its size eases only as the streams come in; the remote arriving or leaving changes it at once)
+    var settling by remember { mutableStateOf(true) }
+    LaunchedEffect(loading, label) { settling = true; kotlinx.coroutines.delay(600); settling = false }
     Button(
         onClick = onClick,
         modifier = modifier.onFocusChanged {
@@ -307,7 +309,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             targetState = if (loading) null else label to icon,
             transitionSpec = {
                 (fadeIn(tween(320, delayMillis = 90, easing = Dx.Ease)) togetherWith fadeOut(tween(160, easing = Dx.Ease)))
-                    .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 260f) })
+                    .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> if (settling) androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 260f) else androidx.compose.animation.core.snap() })
             },
             contentAlignment = androidx.compose.ui.Alignment.Center,
             label = "play",
@@ -317,11 +319,7 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             } else {
                 androidx.compose.foundation.layout.Row(Modifier.height(PLAY_CONTENT_HEIGHT), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Icon(shown.second, contentDescription = shown.first, modifier = Modifier.size(22.dp))
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = open,
-                        enter = ButtonMotion.open,
-                        exit = ButtonMotion.close,
-                    ) {
+                    if (open) ButtonName {
                         Text(shown.first, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
@@ -331,20 +329,14 @@ fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 /**
- * How the title page's buttons open out and close (their names sliding in beside the icon): springs that settle without
- * a bounce, as Apple TV's do, and can turn round mid-way when the remote moves on quickly (fixed-length curves couldn't)
+ * A chosen button's name: there at once, its button the right shape straight away, only fading in over a tenth of a second.
+ * (It slid open on a spring, which laid the row out again on every frame: too much for a Mi Box, over a film above all)
  */
-internal object ButtonMotion {
-    private const val STIFF = 320f // ≈ 0.35 s
-    val springDp = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = 1f, stiffness = STIFF)
-    val open = androidx.compose.animation.expandHorizontally(
-        androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = STIFF),
-        expandFrom = androidx.compose.ui.Alignment.Start,
-    ) + fadeIn(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 200f))
-    val close = androidx.compose.animation.shrinkHorizontally(
-        androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = STIFF),
-        shrinkTowards = androidx.compose.ui.Alignment.Start,
-    ) + fadeOut(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 900f))
+@Composable
+internal fun ButtonName(content: @Composable () -> Unit) {
+    val seen = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { seen.animateTo(1f, tween(100, easing = Dx.Ease)) }
+    androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = seen.value }) { content() }
 }
 
 /** Play's inside, turning or not: one height, so the button never grows while the streams come in */
@@ -375,8 +367,9 @@ private fun Turning(modifier: Modifier) {
 /** The round button beside Play: +, ✓, … */
 @Composable
 fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.White, expands: Boolean = false) {
-    // [expands]: chosen, it opens out into a pill with its name beside the icon ("Add to Library", "Rate"), the buttons
-    // beside it moving along to make room, as Apple TV's do; back to a circle when the remote moves on
+    // [expands]: chosen, it's a pill with its name beside the icon ("Add to Library", "Rate"), and back to a circle when the
+    // remote moves on: at once, growing slightly (sliding open laid the row out again on every frame, over the film in the
+    // players, more than a Mi Box can keep up with)
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     androidx.tv.material3.Surface(
@@ -408,13 +401,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
                 },
                 label = "round-icon",
             ) { ic -> Icon(ic, contentDescription = label, modifier = Modifier.size(20.dp)) }
-            if (expands) androidx.compose.animation.AnimatedVisibility(
-                visible = focused,
-                enter = ButtonMotion.open,
-                exit = ButtonMotion.close,
-            ) {
-                Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
-            }
+            if (expands && focused) ButtonName { Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp)) }
         }
     } }
 }

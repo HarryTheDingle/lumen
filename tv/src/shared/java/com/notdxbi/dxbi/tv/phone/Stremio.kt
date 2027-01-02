@@ -65,6 +65,8 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     val viewers = MutableStateFlow(saved("x.viewers").objects().map(::viewerOf))
     val viewer = MutableStateFlow(viewers.value.let { list -> list.firstOrNull { it.id == cache.getString("x.viewer", null) } ?: list.firstOrNull() })
     /** Top Picks for You, then Because you watched … (the plugin's recommender) */
+    /** New films out to stream in series they've watched one of: Home's big picture leads with them */
+    val newFilms = MutableStateFlow(saved("x.newFilms").objects().map(Title::from))
     val picks = MutableStateFlow(saved("x.picks").objects().map { ListRow(it.optString("name"), it.optJSONArray("items").objects().map(Title::from)) }.filter { it.items.isNotEmpty() })
     /** Who's watching? has been answered since the app opened (or there's only one to be) */
     // (also when the app's screen was closed while the player had the TV, and comes back as the player ends: asked once already)
@@ -161,6 +163,11 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         // (changed only when there's something new: swapped every time, the rows on Home kept vanishing and coming back)
         if (rows != picks.value && (rows.isNotEmpty() || !answer.optBoolean("stale"))) picks.value = rows
         cache.edit().putString("x.picks", answer.optJSONArray("rows").toString()).apply()
+        // (none sent: they couldn't be had this time, so the ones shown stay)
+        answer.optJSONArray("newFilms")?.let { films ->
+            newFilms.value = films.objects().map(Title::from)
+            cache.edit().putString("x.newFilms", films.toString()).apply()
+        }
         if (!answer.optBoolean("stale")) {
             noHistory.value = rows.isEmpty()
             if (rows.isNotEmpty()) forYou.value = null
@@ -822,6 +829,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         viewers.value.firstOrNull { it.id == id }?.let { viewer.value = it }
         dx("viewers.select", id)
         picks.value = emptyList()
+        newFilms.value = emptyList()
         forYou.value = null
         noHistory.value = false
         refreshExtras()

@@ -504,6 +504,11 @@ class Engine(context: Context) {
         return kept
     }
 
+    /** The new films in series they've watched that came with the picks, without any watched or turned down since; null if none came */
+    private fun newFilmsIn(answer: JSONObject): JSONArray? = answer.optJSONArray("newFilms")?.let { films ->
+        withoutTurnedDown(JSONArray().put(JSONObject().put("items", films))).optJSONObject(0)?.optJSONArray("items") ?: JSONArray()
+    }
+
     private fun picksAnswer(): JSONObject {
         val v = core.viewer
         val memo = picksMemo[v]
@@ -526,7 +531,7 @@ class Engine(context: Context) {
                 else JSONObject(memo!!.second.toString()).put("partial", true)
                 picksMemo[v] = now() to stored
                 if (v == core.viewer) {
-                    tell("picks", JSONObject().put("rows", withoutTurnedDown(stored.optJSONArray("rows") ?: JSONArray())).put("stale", stored.optBoolean("partial")))
+                    tell("picks", JSONObject().put("rows", withoutTurnedDown(stored.optJSONArray("rows") ?: JSONArray())).put("newFilms", newFilmsIn(stored)).put("stale", stored.optBoolean("partial")))
                 }
                 android.util.Log.i("lumos-picks", "picks: ${answer.optJSONArray("rows")?.length() ?: 0} rows${if (answer.optBoolean("partial")) ", more to come" else ""}${if (answer.optBoolean("ai")) ", curated" else ""}")
             } catch (e: Exception) {
@@ -536,7 +541,7 @@ class Engine(context: Context) {
                 picksAsking.remove(v)
             }
         }
-        val current = JSONObject().put("rows", withoutTurnedDown(memo?.second?.optJSONArray("rows") ?: JSONArray())).put("stale", !fresh)
+        val current = JSONObject().put("rows", withoutTurnedDown(memo?.second?.optJSONArray("rows") ?: JSONArray())).put("newFilms", memo?.second?.let(::newFilmsIn)).put("stale", !fresh)
         tell("picks", current)
         return current
     }

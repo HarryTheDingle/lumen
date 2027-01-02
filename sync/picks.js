@@ -31,7 +31,7 @@ const days = (now, at) => Math.max(0, (now - at) / 86400e3);
 const recent = (now, at) => 0.15 + Math.exp(-days(now, at) / 120);
 
 /** The profile's synced values that matter here */
-async function load(env, account, viewer) {
+export async function load(env, account, viewer) {
   const keys = ["progress", "watched", "myList", "ratings", "taste", "cwDismissed", "hidden"].map((k) => `${k}:${viewer}`);
   const rows = (await env.DB.prepare(`SELECT k, v FROM entries WHERE account = ? AND k IN (${keys.map(() => "?").join(",")})`).bind(account, ...keys).all()).results || [];
   const out = {};
@@ -96,7 +96,7 @@ function skipOf(data) {
 }
 
 /** What they said they're not interested in: [{id, type, name}], latest first */
-function hiddenOf(data) {
+export function hiddenOf(data) {
   // (Lumen kept some as {key: "movie:tt…"}, with no id)
   return (Array.isArray(data.hidden) ? data.hidden : [])
     .map((h) => (h && !h.id && typeof h.key === "string" ? { ...h, id: h.key.split(":").slice(1).join(":") } : h))

@@ -1,6 +1,9 @@
 package lumos.engine
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,6 +86,8 @@ class Lumos(private val syncServer: String) {
         viewer = "main"
         viewerChosen = false
         choices.clear()
+        episodesOut.clear()
+        episodesAsked.clear()
         linked.clear()
         linkSince.clear()
         stremio = null
@@ -229,9 +234,29 @@ class Lumos(private val syncServer: String) {
         return Imported(titles, addons, key)
     }
 
-    /** Top Picks for a profile, from the sync server (see [Sync.picks]) */
+    /**
+     * Top Picks for a profile, from the sync server (see [Sync.picks]), and with them newFilms: [title], the films just out to
+     * stream in series they've watched ([Sync.sequels]; left out when they couldn't be had: the app keeps the ones it has)
+     */
     @Throws(Exception::class)
-    suspend fun picks(viewer: String): String = linkedProfile(viewer)?.let { linkSync(it).picks(it.remote) } ?: sync.picks(viewer)
+    suspend fun picks(viewer: String): String = coroutineScope {
+        val link = linkedProfile(viewer)
+        val films = async {
+            var last: JsonObject? = null
+            // (a long history takes the server a few asks, the first time)
+            withTimeoutOrNull(SEQUELS_MS) {
+                for (i in 0 until 6) {
+                    last = runCatching { link?.let { linkSync(it).sequels(it.remote) } ?: sync.sequels(viewer) }.getOrNull() ?: break
+                    if (last?.bool("partial") != true) break
+                }
+            }
+            last
+        }
+        val rows = link?.let { linkSync(it).picks(it.remote) } ?: sync.picks(viewer)
+        val found = films.await()?.get("films") as? JsonArray ?: return@coroutineScope rows
+        val answer = runCatching { json.parseToJsonElement(rows).jsonObject }.getOrNull() ?: return@coroutineScope rows
+        JsonObject(answer + ("newFilms" to found)).toString()
+    }
 
     /** AI search for a profile, from the sync server (see [Sync.ask]) */
     @Throws(Exception::class)
@@ -312,7 +337,33 @@ class Lumos(private val syncServer: String) {
      * episode's finished, the next one at 0). A place forgotten (Continue Watching's ✕) is the show's own id at 0: left out
      */
     fun continueWatching(): List<Resume> = progress().mapNotNull { (id, v) -> v.obj()?.let(::resume)?.copy(id = id) }
-        .filter { (it.position > 0 && it.fraction < FINISHED) || upNext(it) }.sortedByDescending { it.at }
+        .filter { (it.position > 0 && it.fraction < FINISHED) || upNext(it) }.sortedByDescending(::latest)
+
+    /**
+     * What Continue Watching goes by: when it was last watched, or when its newest episode came out if that's since. A show
+     * with an episode out today comes first, on whichever episode they're up to
+     */
+    private fun latest(r: Resume): Long {
+        val now = clock()
+        return maxOf(r.at, episodesOut[r.id]?.filter { it <= now }?.maxOrNull() ?: 0L)
+    }
+
+    /** When the latest episodes of the shows in Continue Watching came out, or come out (kept between launches) */
+    private val episodesOut = mutableMapOf<String, List<Long>>()
+    private val episodesAsked = mutableMapOf<String, Long>()
+
+    /** Asks when the shows in Continue Watching have episodes out, all in one request, each at most every three hours. True when that moved any */
+    internal suspend fun lookForEpisodesOut(now: Long): Boolean {
+        val before = continueWatching().map { it.id }
+        val ids = continueWatching().filter { it.type == "series" && it.id.startsWith("tt") }.map { it.id }.filter { now - (episodesAsked[it] ?: 0L) >= 3 * 3_600_000L }
+        if (ids.isEmpty()) return false
+        val found = engine.latestEpisodes(ids)
+        // (nothing came at all: no connection, most likely, so asked again next time)
+        if (found.isEmpty()) return false
+        ids.forEach { episodesAsked[it] = now }
+        found.forEach { (id, dates) -> episodesOut[id] = dates.filter { it < now + 14 * 86_400_000L }.sorted().takeLast(6) }
+        return continueWatching().map { it.id } != before
+    }
 
     private fun upNext(r: Resume) = r.type == "series" && r.position <= 0 && r.video.startsWith("${r.id}:") && r.video.count { it == ':' } == 2 &&
         titles("watched:$viewer")[r.video]?.obj()?.bool("on") != true
@@ -496,6 +547,7 @@ class Lumos(private val syncServer: String) {
         } }))
         put("values", JsonObject(values.mapValues { (_, e) -> buildJsonObject { put("t", e.t); put("v", e.v) } }))
         put("networks", speed.state())
+        put("episodesOut", JsonObject(episodesOut.mapValues { (_, dates) -> JsonArray(dates.map(::JsonPrimitive)) }))
     }.toString()
 
     fun restore(saved: String) {
@@ -512,6 +564,7 @@ class Lumos(private val syncServer: String) {
         }
         o["values"].obj()?.forEach { (k, e) -> e.obj()?.let { values[k] = Entry(k, it.long("t") ?: 0, it["v"] ?: kotlinx.serialization.json.JsonNull) } }
         speed.restore(o["networks"].obj())
+        o["episodesOut"].obj()?.forEach { (id, dates) -> episodesOut[id] = dates.arr().mapNotNull { (it as? JsonPrimitive)?.content?.toLongOrNull() } }
     }
 
     // ----
@@ -645,6 +698,7 @@ class Lumos(private val syncServer: String) {
 
     companion object {
         const val FINISHED = 0.92
+        private const val SEQUELS_MS = 15_000L
         private val MERGED = setOf("progress", "watched", "myList")
     }
 }

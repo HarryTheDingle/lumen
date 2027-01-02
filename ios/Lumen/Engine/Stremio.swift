@@ -30,6 +30,8 @@ final class Stremio {
     var viewer: Viewer?
     /** Top Picks for You, then Because you watched … (the plugin's recommender) */
     var picks: [ListRow] = []
+    /** New films out to stream in series they've watched one of: Home's big picture leads with them */
+    var newFilms: [Title] = []
     /** What this profile said it likes (nil: not asked), and the rows Home shows from it until real picks exist */
     var taste: Taste?
     var tasteRows: [ListRow] = []
@@ -115,6 +117,7 @@ final class Stremio {
         billboard = (savedList("x.billboard") ?? []).map(Title.init)
         myList = (savedList("x.myList") ?? []).map(ListRow.init)
         forYou = savedList("x.forYou")?.first.map(ListRow.init).flatMap { $0.items.isEmpty ? nil : $0 }
+        newFilms = (savedList("x.newFilms") ?? []).map(Title.init)
         picks = (savedList("x.picks") ?? []).map(ListRow.init).filter { !$0.items.isEmpty }
         described = (cache.string(forKey: "x.described").flatMap { Json.decode($0) as? JSON } ?? [:]).compactMapValues { $0 as? JSON }
         viewers = (savedList("x.viewers") ?? []).map(Viewer.init)
@@ -323,6 +326,11 @@ final class Stremio {
                     // answer while a fresh one was made, the rows on Home kept vanishing and coming back)
                     if rows != picks && (!rows.isEmpty || !answer.bool("stale")) { picks = rows }
                     cache.set(Json.encode(answer.objects("rows")), forKey: "x.picks")
+                    // (none sent: they couldn't be had this time, so the ones shown stay)
+                    if answer["newFilms"] != nil {
+                        newFilms = answer.objects("newFilms").map(Title.init)
+                        cache.set(Json.encode(answer.objects("newFilms")), forKey: "x.newFilms")
+                    }
                     if !answer.bool("stale") { picksNoHistory = rows.isEmpty; break }
                 }
                 try? await Task.sleep(for: .seconds(1.5))
@@ -1175,6 +1183,7 @@ final class Stremio {
                 // (Home waits on the page: this person's rows come from the same page)
                 continueWatching = []
                 picks = []
+                newFilms = []
                 forYou = nil
                 taste = nil
                 tasteRows = []
@@ -1234,12 +1243,12 @@ final class Stremio {
     /** Everything on show belongs to the account being left: gone while the page starts again with the other */
     func clearScreens() {
         account = nil
-        continueWatching = []; rows = []; allRows = []; billboard = []; myList = []; forYou = nil; picks = []; airing = []
+        continueWatching = []; rows = []; allRows = []; billboard = []; myList = []; forYou = nil; picks = []; newFilms = []; airing = []
         taste = nil; tasteRows = []; tuning = false; tuningPending = false; described = [:]
         library = []; inLibrary = []; watchedIds = []; marksKnown = false; viewers = []; viewer = nil; details = nil
         torBoxPollTask?.cancel(); torBoxPollTask = nil; torBoxDownloads = []
         profileChosen = false
-        for key in ["state.ctx", "state.board", "state.continue_watching_preview", "x.billboard", "x.myList", "x.forYou", "x.picks", "x.airing", "x.layout", "x.viewers", "x.viewer", "x.described"] {
+        for key in ["state.ctx", "state.board", "state.continue_watching_preview", "x.billboard", "x.myList", "x.forYou", "x.picks", "x.newFilms", "x.airing", "x.layout", "x.viewers", "x.viewer", "x.described"] {
             cache.removeObject(forKey: key)
         }
     }
