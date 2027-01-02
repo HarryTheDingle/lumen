@@ -155,13 +155,13 @@ class Engine(context: Context) {
         boxLimits()
     }
 
-    private val smallTvBox by lazy {
+    // (worked out each time, not kept in a field: settings are applied while this is still being made, before its fields are)
+    private fun smallTvBox() =
         app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) && com.notdxbi.dxbi.tv.SmallBox.isSmall(app)
-    }
 
     /** A TV box with little memory (the Mi Box): Play picks what it has played for hours without stopping, Dolby Vision first */
     private fun boxLimits() {
-        if (!smallTvBox) return
+        if (!smallTvBox()) return
         core.steadyMbps = com.notdxbi.dxbi.tv.SmallBox.STEADY_MBPS
         // (asked each time: the TV may have been off, or another one plugged in)
         core.dolbyVisionFirst = runCatching {
