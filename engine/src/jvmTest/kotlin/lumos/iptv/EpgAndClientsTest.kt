@@ -1280,4 +1280,14 @@ class EpgAndClientsTest {
         assertEquals(true to "Tennis", detectSportTag("Live United Cup Tennis: ITA v DEN"))
         assertEquals(true to "Football", detectSportTag("Live Football: Gold Cup Final, Mexico v USA"))
     }
+
+    @Test
+    fun lumensOwnGuideIsTidiedToo() {
+        val repo = IptvRepository(HttpClient(MockEngine { respond("") }))
+        fun p(title: String, at: Long) = """{"title":"$title","startMs":$at,"endMs":${at + 1000},"category":"Sport","isSport":true}"""
+        repo.loadUkEpgJson("""{"channels":{"uk.sky.sports.football":[${p("Retro EFL Cup 14:Man City v S'land", 1000)},${p("Live United Cup Tennis: ITA v DEN", 2000)},${p("Sky Sports News", 3000)}],"uk.bbc.three":[${p("..programmes start at 7.00pm", 1000)}]}}""")
+        val football = repo.epg.programmesInRange("uk.sky.sports.football", 0, 9000)
+        assertEquals(listOf(false, true, true), football.map { it.isLiveSport })
+        assertEquals("Programmes start at 7.00pm", repo.epg.programmesInRange("uk.bbc.three", 0, 9000).single().title)
+    }
 }

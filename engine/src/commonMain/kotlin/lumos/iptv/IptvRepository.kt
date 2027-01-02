@@ -617,7 +617,7 @@ class IptvRepository(
                 ?: obj.str("channel")
                 ?: fallbackChannelId
                 ?: continue
-            val title = obj.str("title") ?: obj.str("name") ?: continue
+            val title = (obj.str("title") ?: obj.str("name"))?.let(::tidyProgramme) ?: continue
 
             val startMs = obj.long("startMs")
                 ?: obj.long("start_ms")
@@ -636,7 +636,8 @@ class IptvRepository(
             val category = obj.str("category") ?: obj.str("genre")
             val iconUrl = obj.str("iconUrl") ?: obj.str("icon_url") ?: obj.str("icon")
             val (detectedSport, detectedTag) = detectSportTag(title, category = category, subtitle = subtitle)
-            val isLiveSport = obj.bool("isLiveSport") ?: obj.bool("is_live_sport") ?: obj.bool("isSport") ?: detectedSport
+            val isLiveSport = !isOldMatch(title) &&
+                (obj.bool("isLiveSport") ?: obj.bool("is_live_sport") ?: obj.bool("isSport") ?: detectedSport)
             val sportTag = obj.str("sportTag") ?: obj.str("sport_tag") ?: detectedTag
             val hasCatchup = obj.bool("hasCatchup") ?: obj.bool("has_catchup") ?: false
 

@@ -5,6 +5,13 @@ private val NON_LIVE_SPORT_REGEX = Regex(
     """(?i)\b(highlights?|replay|repeat|classics?|documentary|news|roundup|review|preview|countdown|podcast|magazine|gossip|retro|rewind|reload(?:ed)?|greatest|temples\s+of\s+sport)\b|\bgold\s*:"""
 )
 
+private val OLD_MATCH_REGEX = Regex(
+    """(?i)\b(highlights?|replay|repeat|classics?|retro|rewind|reload(?:ed)?|greatest|temples\s+of\s+sport)\b|\bgold\s*:"""
+)
+
+/** An old match shown again: Lumen's own guide marks everything on a sports channel as sport, these too */
+internal fun isOldMatch(title: String): Boolean = OLD_MATCH_REGEX.containsMatchIn(title)
+
 private val LIVE_MARKER_REGEX = Regex(
     """(?i)(?:\blive\b|\bvs\.?\b|\bv\s+[A-Z0-9]|\bgrand\s*prix\b|\bufc\s*\d+\b|\bfight\s*night\b|\bsuper\s*sunday\b|\bmonday\s*night\s*football\b|\bfriday\s*night\s*football\b|\btest\s*match\b|\bsix\s*nations\b|\bmatchday\s*live\b)"""
 )
