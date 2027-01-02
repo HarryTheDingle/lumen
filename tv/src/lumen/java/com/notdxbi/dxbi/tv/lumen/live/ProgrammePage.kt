@@ -169,7 +169,7 @@ internal fun GuideBackdrop(
         if (glow > 0.01f) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.4f to Color.Black.copy(alpha = 0.35f), 1f to Dx.Background)))
         androidx.compose.animation.Crossfade(
             targetState = art, animationSpec = androidx.compose.animation.core.tween(Dx.Slow), label = "guide-art",
-            modifier = Modifier.fillMaxWidth(GuideArt.WIDTH).fillMaxHeight().align(Alignment.TopEnd),
+            modifier = Modifier.fillMaxWidth(GUIDE_ART_WIDTH).fillMaxHeight().align(Alignment.TopEnd),
         ) { url ->
             if (url != null) {
                 var failed by remember(url) { mutableStateOf(false) }
@@ -193,39 +193,6 @@ internal fun guideArt(selection: HeroSelection): String? {
         else -> null to null
     }
     return more?.backdrop?.takeIf { it.isNotBlank() } ?: prog?.iconUrl?.takeIf { it.isNotBlank() }
-}
-
-/**
- * The guide's picture with its fades into the black already in it (dark to the left for the words, and to the foot for the
- * rows), painted once as it loads. Laid over it as layers they were drawn again on every frame the guide moved, a third
- * of all the guide's drawing
- */
-private object GuideArt : coil3.transform.Transformation() {
-    /** How much of the screen's width it takes, from the right */
-    const val WIDTH = 0.8f
-    override val cacheKey = "guide-art-1"
-
-    override suspend fun transform(input: android.graphics.Bitmap, size: coil3.size.Size): android.graphics.Bitmap {
-        val w = (size.width as? coil3.size.Dimension.Pixels)?.px ?: input.width
-        val h = (size.height as? coil3.size.Dimension.Pixels)?.px ?: input.height
-        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(out)
-        // (filling the space, its top kept, as ContentScale.Crop from the top)
-        val k = maxOf(w / input.width.toFloat(), h / input.height.toFloat())
-        val left = (w - input.width * k) / 2f
-        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
-        c.drawColor(android.graphics.Color.BLACK)
-        c.drawBitmap(input, null, android.graphics.RectF(left, 0f, left + input.width * k, input.height * k), paint)
-        fun black(a: Float) = android.graphics.Color.argb((a * 255).toInt(), 0, 0, 0)
-        // (the stops are across the whole screen; this is its right [WIDTH])
-        fun x(at: Float) = (at - (1f - WIDTH)) / WIDTH
-        paint.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(black(1f), black(0.5f), black(0f), black(0f)), floatArrayOf(0f, x(0.5f), x(0.9f), 1f), android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
-        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(black(0.35f), black(0.35f), black(1f)), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
-        // (kept in the graphics memory alone, where it's drawn from, rather than there and in the app's too)
-        return out.copy(android.graphics.Bitmap.Config.HARDWARE, false)?.also { out.recycle() } ?: out
-    }
 }
 
 private data class Quad(val a: EpgProgramme?, val b: String?, val c: String?, val d: String?)

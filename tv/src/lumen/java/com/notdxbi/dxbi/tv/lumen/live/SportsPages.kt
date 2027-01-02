@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
+import coil3.request.transformations
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -128,17 +129,12 @@ internal fun BillboardBackdrop(art: String?, lists: LazyListState, page: String 
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
             if (url != null) {
                 var failed by remember(url) { mutableStateOf(false) }
+                val context = androidx.compose.ui.platform.LocalContext.current
                 if (!failed) AsyncImage(
-                    model = url, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                    model = remember(url) { coil3.request.ImageRequest.Builder(context).data(url).transformations(SportsArt).build() },
+                    contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
                     onError = { failed = true },
-                    modifier = Modifier
-                        .fillMaxWidth(0.74f).fillMaxHeight()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.42f to Color.Black), blendMode = BlendMode.DstIn)
-                            drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                        },
+                    modifier = Modifier.fillMaxWidth(0.74f).fillMaxHeight(),
                 )
             }
             }

@@ -1,5 +1,9 @@
 package com.notdxbi.dxbi.tv.lumen.live
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1131,12 +1135,21 @@ private fun fixtureForTitle(title: String, list: List<SportsFixture>, startMs: L
 private fun SportsGlow(a: Color, b: Color) {
     val ca by androidx.compose.animation.animateColorAsState(a, androidx.compose.animation.core.tween(Dx.Slow), label = "glow-a")
     val cb by androidx.compose.animation.animateColorAsState(b, androidx.compose.animation.core.tween(Dx.Slow), label = "glow-b")
+    // (kept as a picture a quarter of the size each way, painted again only when the colours change: three screen-wide blends
+    // on every frame the page moved were most of this page's drawing)
+    val kept = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Box(
         // (up under the page's tag strip too, so the glow has no edge at the top)
-        Modifier.fillMaxWidth().height(396.dp).offset(y = (-66).dp).drawBehind {
-            drawRect(Brush.radialGradient(0f to cb.copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(size.width * 0.8f, size.height * 0.12f), radius = size.width * 0.5f))
-            drawRect(Brush.radialGradient(0f to ca.copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(size.width * 0.25f, size.height * 0.06f), radius = size.width * 0.5f))
-            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.4f to Color.Black.copy(alpha = 0.25f), 1f to Dx.Background))
+        Modifier.fillMaxWidth().height(396.dp).offset(y = (-66).dp).drawWithCache {
+            val k = 0.25f
+            val small = Size(size.width * k, size.height * k)
+            kept.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
+            kept.record(this, layoutDirection, androidx.compose.ui.unit.IntSize(kotlin.math.ceil(small.width).toInt(), kotlin.math.ceil(small.height).toInt())) {
+                drawRect(Brush.radialGradient(0f to cb.copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(small.width * 0.8f, small.height * 0.12f), radius = small.width * 0.5f))
+                drawRect(Brush.radialGradient(0f to ca.copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(small.width * 0.25f, small.height * 0.06f), radius = small.width * 0.5f))
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.4f to Color.Black.copy(alpha = 0.25f), 1f to Dx.Background))
+            }
+            onDrawBehind { scale(1f / k, 1f / k, Offset.Zero) { drawLayer(kept) } }
         },
     )
 }
