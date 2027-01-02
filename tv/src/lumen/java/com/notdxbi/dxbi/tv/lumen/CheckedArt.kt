@@ -158,9 +158,9 @@ object CheckedArt {
     object Swap : Interceptor {
         override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
             val data = chain.request.data as? String ?: return chain.proceed()
-            // (the billboard's, marked #big: the checked picture at its original size, which fills a 1080p screen)
+            // (the billboard's, marked #big: the checked picture at the size of the screen)
             val big = data.endsWith(BIG)
-            val to = resolve(data.removeSuffix(BIG))?.let { if (big) it.replace("/t/p/w1280/", "/t/p/original/") else it }
+            val to = resolve(data.removeSuffix(BIG))?.let { if (big) it.replace("/t/p/w1280/", SCREEN_SIZE) else it }
                 ?: return if (big) chain.withRequest(chain.request.newBuilder().data(data.removeSuffix(BIG)).memoryCacheKey(data).build()).proceed() else chain.proceed()
             return chain.withRequest(chain.request.newBuilder().data(to).memoryCacheKey(data).build()).proceed()
         }
@@ -188,11 +188,17 @@ private val IMDB_IN_URL = Regex("""/(tt\d+)/img""")
 const val BIG = "#big"
 
 /**
- * A full-screen billboard picture at the size of the screen: a TMDB backdrop at its original size (1920 wide or more)
- * rather than the 1280 the rows use, which looked soft filling a 1080p TV. (It's decoded at the screen's size, so no more memory)
+ * TMDB's size for a picture that fills the screen. A 4K TV's apps are still drawn at 1920 x 1080 (only films play in 4K), so
+ * that's all a picture can show: the original, often 3840 wide, was fetched and opened whole only to be shrunk
+ */
+private val SCREEN_SIZE = if (android.content.res.Resources.getSystem().displayMetrics.run { maxOf(widthPixels, heightPixels) } > 1920) "/t/p/original/" else "/t/p/w1920_and_h1080_multi_faces/"
+
+/**
+ * A full-screen billboard picture at the size of the screen, rather than the 1280 the rows use, which looked soft filling
+ * a 1080p one
  */
 fun billboardSize(url: String?): String? = url?.let {
-    if ("image.tmdb.org/t/p/w1280/" in it) it.replace("image.tmdb.org/t/p/w1280/", "image.tmdb.org/t/p/original/")
+    if ("image.tmdb.org/t/p/w1280/" in it) it.replace("/t/p/w1280/", SCREEN_SIZE)
     // (a Cinemeta picture: swapped for the checked TMDB one as it loads, at its biggest)
     else if (it.contains("metahub.space") && !it.endsWith(BIG)) it + BIG else it
 }

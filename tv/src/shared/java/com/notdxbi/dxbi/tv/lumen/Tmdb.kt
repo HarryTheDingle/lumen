@@ -271,9 +271,9 @@ object Tmdb {
      * vector one isn't taken: the picture loader can't draw it). null without a key, a match, or a logo
      */
     suspend fun logo(imdb: String): String? {
-        logos[imdb]?.let { return if (it === MISS) null else it as String }
+        logos[imdb]?.let { return if (it === MISS) null else sized(it as String) }
         if (!logosLoaded) withContext(Dispatchers.IO) { loadLogos() }
-        logos[imdb]?.let { return if (it === MISS) null else it as String }
+        logos[imdb]?.let { return if (it === MISS) null else sized(it as String) }
         val (k, id) = find(imdb) ?: return null
         val r = get("/$k/$id/images", "&include_image_language=en,null") ?: return null
         val best = r.optJSONArray("logos").objects()
@@ -287,8 +287,15 @@ object Tmdb {
         val url = best?.str("file_path")?.let { "$IMAGES/original$it" }
         logos[imdb] = url ?: MISS
         saveLogo(imdb, url.orEmpty())
-        return url
+        return url?.let(::sized)
     }
+
+    /**
+     * A logo no bigger than it's drawn (at most 760 wide on a TV, more on a phone's finer screen). The originals are often
+     * 3000 to 4000 wide: one was 7 MB, and while it came in, the billboard's picture waited
+     */
+    private fun sized(url: String) = url.replace("/t/p/original/", LOGO_SIZE)
+    private val LOGO_SIZE = if (android.content.res.Resources.getSystem().displayMetrics.run { maxOf(widthPixels, heightPixels) } > 1920) "/t/p/w1280/" else "/t/p/w780/"
 
     // Where each title's logo is, kept on disk: it was asked of TMDB again (two calls) on every start, so Home's billboard
     // and a title page waited seconds for a logo whose picture was already in the picture cache

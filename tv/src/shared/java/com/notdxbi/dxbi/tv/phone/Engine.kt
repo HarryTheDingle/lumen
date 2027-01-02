@@ -76,34 +76,6 @@ class Engine(context: Context) {
     /** Whether the TV still needs its stream addons (it has none, and wasn't told to go without) */
     val needsAddons = MutableStateFlow(false)
 
-    init {
-        core.clock = { System.currentTimeMillis() }
-        core.phone.onStreamsChanged = { onStreamsChanged() }
-        if (stateFile.exists()) runCatching { core.restore(stateFile.readText()) }
-        takeBackPlace()
-        val token = prefs.getString("token", null)
-        val account = prefs.getString("account", null)
-        if (token != null && account != null) core.useSession(token, account)
-        signedIn.value = core.signedIn
-        checkAddons()
-        core.useStremio(prefs.getString("stremio", null))
-        configure()
-        applySettings()
-        // (Match my internet speed: this network's speed read in, and a fresh test a little after the start)
-        core.phone.warmSpeed()
-        scope.launch {
-            tell("ctx", ctx())
-            tell("viewers", obj(core.phone.viewers()))
-            ready.value = true
-            android.util.Log.i("lumen-boot", "engine ready ${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()} ms after launch")
-            syncNow()
-            readMe()
-        }
-        if (!core.signedIn) watchWaiting()
-        // (every ten minutes: what other devices, and Lumen while it's still in use, have watched)
-        scope.launch { while (true) { delay(10 * 60_000L); syncNow() } }
-    }
-
     private var shownOnce = false
 
     /**
@@ -1196,6 +1168,36 @@ class Engine(context: Context) {
     }
 
     fun hasActiveTorBoxDownloads(): Boolean = core.phone.hasActiveDownloads()
+
+    // (last of all: what this starts runs at once on another thread, and anything of the class's written below it may not be
+    // there yet. It was near the top, and now and then the app closed as it opened)
+    init {
+        core.clock = { System.currentTimeMillis() }
+        core.phone.onStreamsChanged = { onStreamsChanged() }
+        if (stateFile.exists()) runCatching { core.restore(stateFile.readText()) }
+        takeBackPlace()
+        val token = prefs.getString("token", null)
+        val account = prefs.getString("account", null)
+        if (token != null && account != null) core.useSession(token, account)
+        signedIn.value = core.signedIn
+        checkAddons()
+        core.useStremio(prefs.getString("stremio", null))
+        configure()
+        applySettings()
+        // (Match my internet speed: this network's speed read in, and a fresh test a little after the start)
+        core.phone.warmSpeed()
+        scope.launch {
+            tell("ctx", ctx())
+            tell("viewers", obj(core.phone.viewers()))
+            ready.value = true
+            android.util.Log.i("lumen-boot", "engine ready ${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()} ms after launch")
+            syncNow()
+            readMe()
+        }
+        if (!core.signedIn) watchWaiting()
+        // (every ten minutes: what other devices, and Lumen while it's still in use, have watched)
+        scope.launch { while (true) { delay(10 * 60_000L); syncNow() } }
+    }
 
     companion object {
         const val SYNC = "https://lumos-sync.hedigital.workers.dev"
