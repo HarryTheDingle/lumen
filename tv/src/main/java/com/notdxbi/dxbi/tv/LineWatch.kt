@@ -90,6 +90,18 @@ class LineWatch {
             logged = now
             Log.i("lumen-net", "%d s in hand, line %s, film %.1f Mbps, opened %d times, %d fresh".format(reserveMs / 1000, line?.takeIf { it > 0 }?.let { "%.1f Mbps".format(it) } ?: "keeping up", needMbps, opens, fresh))
         }
+        // (as it starts, before the film's length is known: a server that hasn't answered, or is barely sending, is asked
+        // again on another connection. A 19 Mbps film took 13 seconds to start on one that gave 0.7)
+        if (needMbps <= 0 && stopped && reserveMs < 1000) {
+            opening?.let { if (now - it.openingAt > OPENING_MS) it.askAgain() }
+            val s = source
+            if (s != null && s.split == null && now - lastFresh > GAP_MS && now - s.since > STARTING_MS && s.slowSince(now)) {
+                Log.i("lumen-net", "barely sending as it starts: a fresh connection")
+                lastFresh = now
+                fresh++
+                s.again()
+            }
+        }
         if (line == null || needMbps <= 0) return
         // (the player isn't waiting for the server, or it's quicker than the film: whatever it was is over. Not by the
         // reserve alone: one saved up with the picture stopped says nothing of the line)
@@ -134,13 +146,16 @@ class LineWatch {
     @Volatile private var single: String? = null
     @Volatile private var http: OkHttpClient? = null
     private val made = ThreadLocal<Call?>()
+    /** The film being opened (no answer yet), and the one this thread is opening */
+    @Volatile private var opening: Source? = null
+    private val openingHere = ThreadLocal<Source?>()
     private val wantsFresh = ThreadLocal<Boolean>()
 
     /** [client]'s calls, each one known to what it's reading for; a fresh one never shares an open connection */
     fun calls(client: OkHttpClient): Call.Factory = Call.Factory { request ->
         http = client
         val c = if (wantsFresh.get() == true) client.newBuilder().connectionPool(ConnectionPool(1, 1, TimeUnit.MINUTES)).build() else client
-        c.newCall(request).also { made.set(it) }
+        c.newCall(request).also { made.set(it); openingHere.get()?.asking(it) }
     }
 
     fun over(online: DataSource.Factory): DataSource.Factory = DataSource.Factory { Source(online.createDataSource()) }
@@ -153,6 +168,26 @@ class LineWatch {
         @Volatile var split: SplitRead? = null
             private set
         private var splitAt = 0L
+        @Volatile var openingAt = 0L
+            private set
+        @Volatile private var asked: Call? = null
+        @Volatile private var askedAgain = false
+        /** When the file was opened here, and how much has come of it */
+        @Volatile var since = 0L
+            private set
+        private val came get() = position - (spec?.position ?: 0L)
+
+        fun asking(c: Call) { asked = c }
+
+        /** No answer for too long as it opens: that request's stopped, and open() makes another (once) */
+        fun askAgain() {
+            if (askedAgain) return
+            askedAgain = true
+            asked?.cancel()
+        }
+
+        /** Less has come since it was opened than any film needs */
+        fun slowSince(now: Long) = came * 8 / 1000.0 / maxOf(1, now - since) < STARTING_MBPS
 
         fun uri() = spec?.uri?.toString()
 
@@ -176,10 +211,26 @@ class LineWatch {
         private fun open(s: DataSpec, freshOne: Boolean): Long {
             made.set(null)
             wantsFresh.set(freshOne)
+            openingHere.set(this)
+            askedAgain = false
+            openingAt = now()
+            opening = this
             starts()
             try {
-                return online.open(s)
+                return try {
+                    online.open(s)
+                } catch (e: IOException) {
+                    if (!askedAgain) throw e
+                    Log.i("lumen-net", "no answer in ${now() - openingAt} ms: asked again")
+                    runCatching { online.close() }
+                    wantsFresh.set(true)
+                    online.open(s)
+                }
             } finally {
+                openingHere.set(null)
+                asked = null
+                if (opening === this) opening = null
+                since = now()
                 ends(0)
                 wantsFresh.set(false)
                 call = made.get()
@@ -269,6 +320,9 @@ class LineWatch {
         private const val BUSY = 0.7
         private const val GAP_MS = 10_000L
         private const val REFUSED_MS = 60_000L
+        private const val OPENING_MS = 5_000L
+        private const val STARTING_MS = 2_500L
+        private const val STARTING_MBPS = 4.0
         private const val THIN_MS = 10_000L
         private const val GAP_SLOW_LINE_MS = 300_000L
     }

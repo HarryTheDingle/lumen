@@ -23,6 +23,8 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
         val pieces = ArrayDeque<ByteArray>()
         var got = 0
         var call: Call? = null
+        /** Stopped here, to be asked for again on another connection: not the server failing */
+        var hurried = false
     }
 
     /** (one that goes quiet is asked for again, from where it had got to, well before the player runs dry) */
@@ -66,7 +68,7 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
                         if (closed) return
                         quiet++
                         // (one that gave something is still there)
-                        if (part.got > had) { had = part.got; tries = 0 }
+                        if (part.got > had || part.hurried) { had = part.got; tries = 0; part.hurried = false }
                         if (++tries >= TRIES) {
                             // (the server's gone, or won't: the player opens the file again from there, which finds another,
                             // while there's still film in hand)
@@ -134,7 +136,7 @@ class SplitRead(client: OkHttpClient, like: Request, from: Long, private val tot
             if (since == 0L) since = now
             if (part != null && now - since > SLOW_PART_MS) {
                 since = now
-                part.call?.let { slow -> again++; thread(name = "split-again") { slow.cancel() } }
+                part.call?.let { slow -> again++; part.hurried = true; thread(name = "split-again") { slow.cancel() } }
             }
             try {
                 lock.wait(250)
